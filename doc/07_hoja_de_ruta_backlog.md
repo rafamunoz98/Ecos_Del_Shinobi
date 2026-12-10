@@ -188,7 +188,7 @@ Pedido el 10-dic-2026 (y el 26-nov, arreglos). El jugador quiere **personajes ú
 - **Recompensa de cada jefe coherente con él**: aprender una técnica, un arma o el poder de una **bestia** (original). Sustituye a la 2.ª afinidad y a las Sendas que se habían propuesto; el jugador lo está pensando.
 - **Mapa del mundo** en lugar de bajar pisos (estilo Pokémon Mundo Misterioso): elegir destino y que cambie el estilo (bosque, cuevas, aldeas, volcán…). Sustituiría a la estructura de 6 sectores.
 - Pisos de jefe propios (solo el jefe) y más sectores por zona: dependen de la decisión anterior.
-**Aceptación:** *(439 pruebas automáticas; comprobado en Chromium de escritorio y móvil: selección, arranque con el personaje elegido, `?hero=`, reinicio con nueva selección, menú de técnicas con las del kit por desbloquear.)*
+**Aceptación:** *(440 pruebas automáticas; comprobado en Chromium de escritorio y móvil: selección, arranque con el personaje elegido, `?hero=`, reinicio con nueva selección, menú de técnicas con las del kit por desbloquear.)*
 
 ## Hito 7 — Progresión
 - [ ] Árbol de técnicas.

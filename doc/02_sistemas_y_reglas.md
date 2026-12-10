@@ -136,7 +136,7 @@ Las armas y vestimentas encontradas se ven como «Nombre (?)». Pueden ser corri
 11 pociones y 12 pergaminos con apariencias al azar por partida; se identifican al usarlos. Hay **Poción de Sanación** (15 de vida y limpia estados) y **Poción de Kiro Mayor** (12 de kiro) para recuperarse; se empieza solo con 5 shuriken. Cada afinidad reconoce de entrada una poción y un pergamino. Muchos son invocaciones (sapo, cuervos, clones de sombra) y sellos al estilo ninja. Tabla en `08_biblia_de_contenido.md` §6.3.
 
 ### 11.5 Subida de nivel controlada **[Implementado]**
-Solo se sube un nivel al **despejar un sector**: derrotar a todos sus enemigos no invocados (`floorKilled === floorEnemies`). Un sector da como mucho un nivel; el nivel 6 se alcanza tras despejar el quinto sector. Cada nivel desbloquea la técnica de nivel de la afinidad (niveles 2–5) y, tras el primer jefe, la siguiente de la segunda afinidad. Se pueden llevar **6 técnicas equipadas** (`BALANCE.techniqueSlots`); las que sobren van al grimorio y no hay que sustituir ninguna hasta llenar las 6.
+Solo se sube un nivel al **despejar un sector**: derrotar a todos sus enemigos no invocados (`floorKilled === floorEnemies`). Un sector da como mucho un nivel; el nivel 6 se alcanza tras despejar el quinto sector. Desde el Hito 6.11, cada nivel desbloquea la siguiente técnica del **kit del personaje** (§15) y, tras el primer jefe, la siguiente de la segunda afinidad. Se pueden llevar **3 técnicas equipadas** (`BALANCE.techniqueSlots`); las que sobren van al grimorio y sustituyen a una equipada.
 
 ### 11.6 Comparativa con Pixel Dungeon
 | Idea de Pixel Dungeon | Estado en Ecos del Shinobi |
