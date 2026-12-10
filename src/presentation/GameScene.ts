@@ -17,6 +17,7 @@ import { knownPath, travelInterrupted } from '../core/travel';
 import type { Command, GameEvent, GameState, Vec } from '../core/types';
 import { AffinityBox } from '../ui/affinityBox';
 import { CharacterSelect } from '../ui/characterSelect';
+import { PickBox } from '../ui/pickBox';
 import { CHARACTER_ORDER } from '../content/characters';
 import type { Affinity } from '../core/types';
 import { ChoiceBox } from '../ui/choice';
@@ -126,6 +127,7 @@ export class GameScene extends Phaser.Scene {
   private readonly shop = new ShopBox();
   private readonly affinityBox = new AffinityBox();
   private readonly select = new CharacterSelect();
+  private readonly pickBox = new PickBox();
   private readonly confirm = new ConfirmBox();
   private readonly chords = new DirectionChords((key) => this.handleKey(key));
   private travel: Travel | null = null;
@@ -205,6 +207,7 @@ export class GameScene extends Phaser.Scene {
     this.forge.onPurify = (npcId, itemId) => void this.dispatch({ type: 'Purify', npcId, itemId });
     this.shop.onBuy = (npcId, offerId) => void this.dispatch({ type: 'Buy', npcId, offerId });
     this.affinityBox.onChoose = (affinity) => void this.dispatch({ type: 'ChooseAffinity', affinity });
+    this.pickBox.onChoose = (choice) => void this.dispatch({ type: 'Pick', choice });
     this.menu.onRestart = () => this.requestRestart();
     this.rebuildTexture();
     this.newExpedition(this.initialSeed, new URLSearchParams(window.location.search).get('hero'));
@@ -231,6 +234,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.ctx || !this.tex || !this.state) return;
     // La elección de afinidad espera a que acabe el diálogo del jefe.
     if (!this.dialogue.isOpen || !this.state.affinityOffer) this.affinityBox.sync(this.state);
+    this.pickBox.sync(this.state);
     if (this.travel && now() >= this.travel.nextAt) this.stepTravel();
     if (this.searching && now() >= this.searching.nextAt) this.stepSearch();
     this.updateHover();
@@ -277,6 +281,7 @@ export class GameScene extends Phaser.Scene {
     this.forge.close();
     this.shop.close();
     this.affinityBox.close();
+    this.pickBox.close();
     this.world.resetPan();
     this.dialogue.clear();
     this.refreshHud();
@@ -310,7 +315,7 @@ export class GameScene extends Phaser.Scene {
 
   /** ¿Hay una ventana encima del mapa (menú, diálogo, tienda...)? */
   private get modalOpen(): boolean {
-    return this.menu.isOpen || this.dialogue.isOpen || this.select.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.confirm.isOpen;
+    return this.menu.isOpen || this.dialogue.isOpen || this.select.isOpen || this.pickBox.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.confirm.isOpen;
   }
 
   /** Reiniciar: si hay una expedición en marcha pregunta antes de abandonarla; sin nada que perder (turno 0 o ya terminada) reinicia sin más. */
@@ -339,6 +344,7 @@ export class GameScene extends Phaser.Scene {
     if (this.select.onKey(key)) return;
     if (this.dialogue.onKey(key)) return;
     if (this.affinityBox.onKey(key)) return;
+    if (this.pickBox.onKey(key)) return;
     if (this.choice.onKey(key)) return;
     if (this.forge.onKey(key)) return;
     if (this.shop.onKey(key)) return;

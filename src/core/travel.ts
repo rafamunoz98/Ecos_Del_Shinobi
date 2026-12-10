@@ -50,6 +50,7 @@ function visibleEnemyIds(s: GameState): Set<string> {
 export function travelInterrupted(prev: GameState, next: GameState, events: readonly GameEvent[], goalEnemyId?: string): boolean {
   if (next.status !== 'playing' || next.floor !== prev.floor) return true;
   if (next.affinityOffer && next.affinityOffer.length > 0) return true;
+  if (next.pick) return true;
   if (events.some((e) => !CALM_EVENTS.has(e.type))) return true;
   if (next.telegraphs.length > 0) return true;
   if (next.player.hp < prev.player.hp) return true;

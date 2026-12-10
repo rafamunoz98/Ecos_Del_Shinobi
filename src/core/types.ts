@@ -297,6 +297,8 @@ export interface GameState {
   bossesDefeated: number;
   /** Dos afinidades entre las que hay que elegir una nueva (recompensa del primer jefe). Mientras haya oferta, solo se puede elegir. */
   affinityOffer: Affinity[] | null;
+  /** Decisión pendiente con varias opciones (hoy: a qué objeto aplica el Pergamino de Revelación). Mientras exista, solo se puede elegir. */
+  pick: PendingPick | null;
   /** Diálogos que ya se mostraron y no deben repetirse solos (introducción del jefe, etc.). */
   seenDialogues: string[];
   /** Apariencia de cada poción y pergamino en esta partida: «pocion:sanacion» → «Poción ámbar». */
@@ -330,6 +332,8 @@ export type Command =
   | { type: 'Interact'; target: Vec }
   /** Elige una de las dos afinidades que ofrece el primer jefe. No gasta turno. */
   | { type: 'ChooseAffinity'; affinity: Affinity }
+  /** Resuelve la decisión pendiente (`state.pick`) eligiendo una de sus opciones. No gasta turno. */
+  | { type: 'Pick'; choice: string }
   /** Elige una opción de un maestro o altar (ver content/story). */
   | { type: 'Choose'; npcId: string; optionId: string }
   /** Mejora un arma en una mesa de forja adyacente, pagando con monedas o con esquirlas. */
@@ -368,6 +372,7 @@ export type InvalidReason =
   | 'exit_sealed'
   | 'tied'
   | 'affinity_pending'
+  | 'pick_pending'
   | 'not_offered'
   | 'locked_door'
   | 'locked_chest'
@@ -461,6 +466,12 @@ export interface CommandResult {
   /** Si la acción es inválida, es EXACTAMENTE el mismo objeto de entrada (no se consume turno). */
   state: GameState;
   events: GameEvent[];
+}
+
+/** Decisión que el jugador debe tomar antes de seguir: `options` son ids de objetos de su mochila o equipo. */
+export interface PendingPick {
+  kind: 'identify';
+  options: string[];
 }
 
 export interface NewGameOptions {

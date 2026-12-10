@@ -300,7 +300,7 @@ Inspirado en Pixel Dungeon, con motivos de ninjutsu (invocaciones, clones, sello
 | Sello de Inmovilidad | bueno | Ata las sombras de los enemigos que ves durante 5 rondas (los jefes se resisten). | 14 |
 | Pergamino de Genjutsu | bueno | Una ilusión aturde a los enemigos que ves durante 4 rondas (los jefes se resisten). | 14 |
 | Pergamino de Refuerzo | bueno | Tu arma equipada gana un nivel de forja gratis. | 24 |
-| Pergamino de Revelación | bueno | Identifica todo tu equipo y una poción o pergamino desconocido. | 14 |
+| Pergamino de Revelación | bueno | Identifica UN objeto a tu elección: arma, vestimenta, anillo o colgante, o una poción o pergamino desconocido. | 14 |
 | Pergamino de Estruendo | malo | Un trueno sin tormenta: todos los enemigos del sector sabrán dónde estás. | 4 |
 
 Pendientes de la biblia original: Pergamino de Ceniza (ataque de área de un uso), Sello de Retorno (extracción bajo condición), Talismán de Piedra (talismán), Aguja de Resonancia (revela trampas), Máscara del Eco (modifica una técnica con coste). Cuando existan las ranuras de talismán y sello se incorporarán.

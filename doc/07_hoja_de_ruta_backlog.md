@@ -180,7 +180,7 @@ Pedido el 10-dic-2026 (y el 26-nov, arreglos). El jugador quiere **personajes ú
 - [x] **Aviso de efectividad**: «¡Muy eficaz!» / «Poco eficaz» sobre el mapa y en el HUD cuando la afinidad cambia el daño (también el de aliados).
 - [x] **Armaduras ligera / media / pesada** (+1 / +2 / +4 de defensa) que exigen Fuerza 3 / 4 / 5.
 **Pendiente del 6.11**
-- [ ] Pergamino de Revelación: identificar **un solo objeto** a elegir (anillos y colgantes incluidos).
+- [x] Pergamino de Revelación: identifica **un solo objeto** a elegir (arma, vestimenta, anillo o colgante, poción o pergamino desconocido) mediante una ventana de elección (`state.pick`, orden libre `Pick`); con una única opción se aplica sin preguntar.
 - [ ] La tienda debe permitir **vender**.
 - [ ] Forma de **encantar armas** (objeto consumible y/o NPC).
 **Ideas del jugador por diseñar (sin decidir)**

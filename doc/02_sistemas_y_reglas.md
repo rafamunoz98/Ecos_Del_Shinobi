@@ -18,6 +18,7 @@ Las animaciones no deciden resultados de combate. El estado del juego es la fuen
 ## 2. Acciones
 - `Move(dx,dy)`: movimiento de una casilla en **8 direcciones**. Una diagonal solo se bloquea si **las dos** casillas contiguas son pared o puerta cerrada: con una libre se puede cortar la esquina. Atado impide moverse.
 - `ChooseAffinity(affinity)`: elegir la segunda afinidad ofrecida por el primer jefe. Es una decisión libre (no gasta turno) y es obligatoria antes de seguir jugando.
+- `Pick(choice)`: resuelve una decisión pendiente (`state.pick`, hoy la del Pergamino de Revelación: qué objeto identificar entre arma, vestimenta, joya, poción o pergamino sin conocer). También es libre y obligatoria: mientras exista, el resto de órdenes se rechazan con `pick_pending`.
 - `Wait`: pasar turno y recuperar 2 de kiro. Además el kiro se recupera solo (1 cada 3 rondas) y la vida, 1 cada 10.
 - `BasicAttack(target)`: ataque con arma o combate cuerpo a cuerpo.
 - `UseTechnique(techniqueId,target)`: técnica con coste, alcance, área y enfriamiento opcional.

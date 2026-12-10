@@ -894,6 +894,7 @@ button.use:disabled {
 #forge,
 #shop,
 #affinity,
+#pick,
 #confirm {
   position: fixed;
   inset: 0;
@@ -910,6 +911,7 @@ button.use:disabled {
 #forge[hidden],
 #shop[hidden],
 #affinity[hidden],
+#pick[hidden],
 #confirm[hidden] {
   display: none;
 }

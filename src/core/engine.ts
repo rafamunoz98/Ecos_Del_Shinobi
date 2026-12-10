@@ -9,7 +9,7 @@ import { hasPassive, kitAt, teachableFor } from '../content/characters';
 import { affinitiesOf, fusionFor, getTechnique, techniquesFor, type TechniqueDef } from '../content/techniques';
 import { companionKind, getAllyDef } from '../content/allies';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
-import { getArcana, getPotion, getScroll, isArcana, isPotion, POTIONS, RANDOM_POTION, RANDOM_SCROLL, rollArcana, SCROLLS, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
+import { getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
 import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
 import { getNpc, getNote, npcOptions, type NpcOption } from '../content/story';
 import { STATUS_NAMES } from '../content/describe';
@@ -55,7 +55,8 @@ export const REASON_TEXT: Record<InvalidReason, string> = {
   corner: 'No cabes por esa esquina: hay pared a los dos lados.',
   tied: 'Los hilos te sujetan: no puedes moverte (aún puedes atacar y usar técnicas).',
   affinity_pending: 'Primero elige la afinidad que aprenderás.',
-  not_offered: 'Esa afinidad no está entre las que se te ofrecen.',
+  pick_pending: 'Primero elige a qué objeto aplicas el pergamino.',
+  not_offered: 'Esa opción no está entre las que se te ofrecen.',
   out_of_bounds: 'Eso queda fuera del mapa.',
   blocked: 'Hay un obstáculo en el camino.',
   occupied: 'Esa casilla está ocupada.',
@@ -431,7 +432,10 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
   if (state.status !== 'playing') return 'run_over';
   const p = state.player;
   if (state.affinityOffer && cmd.type !== 'ChooseAffinity') return 'affinity_pending';
+  if (state.pick && cmd.type !== 'Pick') return 'pick_pending';
   switch (cmd.type) {
+    case 'Pick':
+      return state.pick?.options.includes(cmd.choice) ? null : 'not_offered';
     case 'ChooseAffinity':
       return state.affinityOffer?.includes(cmd.affinity) ? null : 'not_offered';
     case 'Move': {
@@ -1015,22 +1019,17 @@ function readScroll(ctx: Ctx, fx: ScrollEffect): void {
       return;
     }
     case 'identify': {
-      let n = 0;
-      for (const id of [...p.weapons, ...p.armors]) {
-        if (!p.identified.includes(id)) {
-          markIdentified(p, id);
-          ctx.events.push({ type: 'GearIdentified', itemId: id });
-          n += 1;
-        }
+      // Revela UN objeto a elección del jugador: cualquier arma, vestimenta o joya sin identificar, o una poción o
+      // pergamino de la mochila cuyo efecto aún no conozca. Con una sola opción se aplica sin preguntar.
+      const options = identifyCandidates(p);
+      if (options.length === 0) {
+        say(ctx, 'El pergamino brilla, pero no hay nada que revelar: todo lo que llevas ya lo conoces.');
+      } else if (options.length === 1) {
+        revealChoice(ctx, options[0]);
+      } else {
+        s.pick = { kind: 'identify', options };
+        say(ctx, 'El pergamino arde con una luz clara: elige qué objeto quieres revelar.');
       }
-      const unknown = [...Object.keys(POTIONS).map((k) => `pocion:${k}`), ...Object.keys(SCROLLS).map((k) => `pergamino:${k}`)].filter((k) => !p.known.includes(k) && (p.inventory[k] ?? 0) > 0);
-      if (unknown.length > 0) {
-        const k = unknown[Math.floor(rand(ctx) * unknown.length)];
-        p.known.push(k);
-        ctx.events.push({ type: 'ArcanaIdentified', itemId: k });
-        say(ctx, `Reconoces ${itemName(k, s)}.`);
-      }
-      say(ctx, n > 0 ? `Tu equipo revela sus secretos (${n} ${n === 1 ? 'pieza' : 'piezas'}).` : 'Todo tu equipo ya estaba identificado.');
       return;
     }
     case 'alarm':
@@ -1511,6 +1510,26 @@ function tickWear(ctx: Ctx): void {
 /** ¿Lleva algo (armas, vestimentas, joyas) sin identificar? */
 function hasUnidentified(p: Player): boolean {
   return [...p.weapons, ...p.armors, ...p.trinkets].some((id) => !p.identified.includes(id));
+}
+
+/** Objetos que el Pergamino de Revelación puede identificar: equipo y joyas sin identificar, y pociones/pergaminos desconocidos de la mochila. */
+export function identifyCandidates(p: Player): string[] {
+  const gear = [...p.weapons, ...p.armors, ...p.trinkets].filter((id, i, all) => all.indexOf(id) === i && !p.identified.includes(id));
+  const arcana = Object.keys(p.inventory).filter((id) => isArcana(id) && (p.inventory[id] ?? 0) > 0 && !p.known.includes(id));
+  return [...gear, ...arcana];
+}
+
+/** Identifica el objeto elegido (equipo, joya, poción o pergamino). */
+function revealChoice(ctx: Ctx, id: string): void {
+  const p = ctx.state.player;
+  if (isArcana(id)) {
+    if (!p.known.includes(id)) p.known.push(id);
+    ctx.events.push({ type: 'ArcanaIdentified', itemId: id });
+    say(ctx, `Reconoces ${itemName(id, ctx.state)}.`);
+    return;
+  }
+  delete p.wear[id];
+  revealPiece(ctx, id);
 }
 
 /** Revela de golpe todo lo que llevas sin identificar. */
@@ -2139,6 +2158,11 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
     case 'ChooseAffinity':
       learnAffinity(ctx, cmd.affinity);
       return;
+    case 'Pick': {
+      s.pick = null;
+      revealChoice(ctx, cmd.choice);
+      return;
+    }
     case 'UseTechnique':
       castTechnique(ctx, getTechnique(cmd.techniqueId) as TechniqueDef, cmd.target);
       return;
@@ -2872,7 +2896,7 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
   const s = ctx.state;
 
   // Elegir la afinidad de recompensa es una decisión libre: no gasta turno ni activa a los enemigos.
-  if (cmd.type === 'ChooseAffinity') {
+  if (cmd.type === 'ChooseAffinity' || cmd.type === 'Pick') {
     resolvePlayerAction(ctx, cmd);
     updateExplored(s);
     return { ok: true, state: s, events: ctx.events };

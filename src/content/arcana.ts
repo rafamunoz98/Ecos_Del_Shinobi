@@ -89,7 +89,7 @@ export const SCROLLS: Record<string, ArcanaDef<ScrollEffect>> = Object.fromEntri
       { id: 'inmovil', name: 'Sello de Inmovilidad', description: 'Ata las sombras de los enemigos que ves durante 5 rondas (los jefes se resisten).', good: true, weight: 3, price: 14, effect: { kind: 'bind', turns: 5 } },
       { id: 'genjutsu', name: 'Pergamino de Genjutsu', description: 'Una ilusión aturde a los enemigos que ves durante 4 rondas (los jefes se resisten).', good: true, weight: 3, price: 14, effect: { kind: 'stun', turns: 4 } },
       { id: 'refuerzo', name: 'Pergamino de Refuerzo', description: 'Tu arma equipada gana un nivel de forja gratis.', good: true, weight: 2, price: 24, effect: { kind: 'upgrade' } },
-      { id: 'revelacion', name: 'Pergamino de Revelación', description: 'Identifica todo tu equipo y una poción o pergamino desconocido.', good: true, weight: 3, price: 14, effect: { kind: 'identify' } },
+      { id: 'revelacion', name: 'Pergamino de Revelación', description: 'Identifica UN objeto a tu elección: un arma, una vestimenta, un anillo o colgante, o una poción o pergamino desconocido.', good: true, weight: 3, price: 14, effect: { kind: 'identify' } },
       { id: 'estruendo', name: 'Pergamino de Estruendo', description: 'Un trueno sin tormenta: todos los enemigos del sector sabrán dónde estás.', good: false, weight: 3, price: 4, effect: { kind: 'alarm' } },
     ] as ArcanaDef<ScrollEffect>[]
   ).map((d) => [d.id, d]),

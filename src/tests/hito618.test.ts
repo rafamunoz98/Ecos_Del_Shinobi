@@ -303,7 +303,7 @@ describe('la partida nueva', () => {
   it('sale sin la Poción de Fuerza identificada y con el sector 1 ya generado con sus charcos', () => {
     const g = createGame({ seed: 4, affinity: 'rayo' });
     expect(g.player.known).not.toContain('pocion:fuerza');
-    expect(g.schemaVersion).toBe(13);
+    expect(g.schemaVersion).toBe(14);
     expect(g.hazards.every((h) => h.kind === 'water')).toBe(true);
   });
 });
