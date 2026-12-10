@@ -124,3 +124,9 @@ Conviene mantener el principio del proyecto: **nombres, símbolos y diseños pro
 - ¿Hambre sí o no? (recomendación: **no**, usar campanas.)
 - ¿Ciclo de ventaja entre elementos? Si sí, ¿cuál? (recomendación: uno **propio**, distinto del de la serie.)
 - ¿Compañeros y rival con los otros cuatro protagonistas (§4), o reservar a los protagonistas solo como elección inicial?
+
+## Ideas del jugador (10-dic-2026), por diseñar
+- **Mapa del mundo estilo Pokémon Mundo Misterioso**: en vez de bajar pisos, un mapa donde se elige a dónde ir; cada destino cambia el estilo (bosque, cuevas, aldeas, volcán…).
+- **Jefes como organización de renegados** y **recompensas coherentes con cada jefe** (una técnica, un arma o el poder de una bestia). El jugador pidió usar a los personajes y a la organización de otra obra «por ahora»: no se puede (obra protegida), así que se diseñarán originales con los mismos arquetipos y el roster está en datos (`content/characters.ts`, `content/heroes.ts`) para cambiar nombres y aspecto más adelante.
+- Más personajes jugables (hoy 5, uno por afinidad): genjutsu, médico, marionetista, sensor, etc.
+

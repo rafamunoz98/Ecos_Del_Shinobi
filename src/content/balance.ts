@@ -54,7 +54,7 @@ export const BALANCE = {
   xpBase: 8,
   levelUp: { hp: 4, kiro: 1, powerEvery: 2 },
   /** Técnicas que se pueden llevar equipadas a la vez (el resto queda en el grimorio). Hasta llenarlas no hay que sustituir ninguna. */
-  techniqueSlots: 6,
+  techniqueSlots: 3,
   /** Rondas con una pieza de equipo o una joya puesta hasta descubrir qué esconde (las malditas se revelan al instante). */
   identifyTurns: 150,
   /** Lo que acorta el uso: cada golpe dado con el arma, cada golpe recibido con la vestimenta y cada combate con una joya suman estas rondas extra. */

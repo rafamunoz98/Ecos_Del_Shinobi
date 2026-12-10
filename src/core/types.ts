@@ -1,5 +1,6 @@
 // Tipos del núcleo. Todo el estado es serializable (JSON plano): sin Set, Map ni instancias de Phaser.
 
+import type { PassiveId } from '../content/characters';
 import type { EchoRecord } from '../content/echo';
 
 export interface Vec {
@@ -70,6 +71,8 @@ export interface Player {
   level: number;
   xp: number;
   affinity: Affinity;
+  /** Pasiva del personaje elegido (ver content/characters). Las pruebas la dejan en null para medir las reglas base. */
+  passive: PassiveId | null;
   /** Segunda afinidad: se aprende como recompensa del primer jefe (null hasta entonces). */
   affinity2: Affinity | null;
   /** Nivel de maestría de la segunda afinidad: empieza en 1 (su técnica más básica) y sube con cada nivel del jugador. */

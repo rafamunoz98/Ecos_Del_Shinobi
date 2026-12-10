@@ -3,7 +3,7 @@ import { AFFINITIES } from '../content/affinities';
 import { BALANCE } from '../content/balance';
 import { isBossFloor } from '../content/enemies';
 import { heroFor } from '../content/heroes';
-import { techniquesFor } from '../content/techniques';
+import { CHARACTERS, kitAt, startingStats } from '../content/characters';
 import { generateLevel } from '../dungeon/generator';
 import { levelFromRoom } from '../dungeon/ascii';
 import { computeVisible } from './grid';
@@ -13,7 +13,7 @@ import { trinketAppearances } from '../content/trinkets';
 import { nextRandom } from './rng';
 import type { GameState, NewGameOptions, RunStats } from './types';
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export const emptyStats = (): RunStats => ({
   kills: 0,
@@ -44,6 +44,7 @@ export function createGame(opts: NewGameOptions): GameState {
   const maxFloor = opts.floors ?? (opts.room ? 1 : BALANCE.maxFloors);
   const level = opts.room ? levelFromRoom(opts.room) : generateLevel({ seed: opts.seed, floor: 1, boss: maxFloor <= 1 || isBossFloor(1) });
 
+  const start = startingStats(affinity);
   const state: GameState = {
     schemaVersion: SCHEMA_VERSION,
     seed: opts.seed >>> 0,
@@ -54,19 +55,20 @@ export function createGame(opts: NewGameOptions): GameState {
     map: level.map,
     player: {
       pos: level.playerStart,
-      hp: BALANCE.player.maxHp,
-      maxHp: BALANCE.player.maxHp,
-      kiro: BALANCE.player.maxKiro,
-      maxKiro: BALANCE.player.maxKiro,
-      power: BALANCE.player.power,
-      defense: BALANCE.player.defense,
-      strength: BALANCE.player.strength,
+      hp: start.maxHp,
+      maxHp: start.maxHp,
+      kiro: start.maxKiro,
+      maxKiro: start.maxKiro,
+      power: start.power,
+      defense: start.defense,
+      strength: start.strength,
       level: 1,
       xp: 0,
       affinity,
+      passive: CHARACTERS[affinity].passive.id,
       affinity2: null,
       tier2: 0,
-      techniques: techniquesFor(affinity, 1),
+      techniques: kitAt(affinity, 1),
       grimoire: [],
       weapons: [],
       armors: [],

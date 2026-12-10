@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { getTechnique, needsAim, techniqueAffinity } from '../content/techniques';
 import { echoFromState } from '../content/echo';
 import { clearEcho, loadEcho, saveEcho } from './echoStore';
+import { loadHero, saveHero } from './heroStore';
 import { isPotion } from '../content/arcana';
 import { BALANCE } from '../content/balance';
 import { itemName } from '../content/names';
@@ -15,6 +16,9 @@ import { effectivenessNotice, interactTarget } from '../core/interactTarget';
 import { knownPath, travelInterrupted } from '../core/travel';
 import type { Command, GameEvent, GameState, Vec } from '../core/types';
 import { AffinityBox } from '../ui/affinityBox';
+import { CharacterSelect } from '../ui/characterSelect';
+import { CHARACTER_ORDER } from '../content/characters';
+import type { Affinity } from '../core/types';
 import { ChoiceBox } from '../ui/choice';
 import { ConfirmBox } from '../ui/confirm';
 import { ForgeBox } from '../ui/forge';
@@ -121,6 +125,7 @@ export class GameScene extends Phaser.Scene {
   private readonly forge = new ForgeBox();
   private readonly shop = new ShopBox();
   private readonly affinityBox = new AffinityBox();
+  private readonly select = new CharacterSelect();
   private readonly confirm = new ConfirmBox();
   private readonly chords = new DirectionChords((key) => this.handleKey(key));
   private travel: Travel | null = null;
@@ -202,7 +207,7 @@ export class GameScene extends Phaser.Scene {
     this.affinityBox.onChoose = (affinity) => void this.dispatch({ type: 'ChooseAffinity', affinity });
     this.menu.onRestart = () => this.requestRestart();
     this.rebuildTexture();
-    this.startRun(this.initialSeed);
+    this.newExpedition(this.initialSeed, new URLSearchParams(window.location.search).get('hero'));
   }
 
   /** Lienzo del tamaño de la pantalla (con la densidad de píxeles del dispositivo) mostrado como imagen. */
@@ -239,8 +244,26 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private startRun(seed: number): void {
-    this.state = createGame({ seed, echo: loadEcho() });
+  /**
+   * Prepara una expedición: abre la selección de personaje y, al elegir, empieza. Con `?hero=rayo` en la dirección (o un
+   * personaje ya elegido) se salta la pantalla. Detrás de la selección se muestra una partida provisional.
+   */
+  private newExpedition(seed: number, preset?: string | null): void {
+    const forced = CHARACTER_ORDER.find((a) => a === preset);
+    if (forced) {
+      this.startRun(seed, forced);
+      return;
+    }
+    this.startRun(seed, loadHero() ?? undefined, true);
+    this.select.open(loadHero(), (hero) => {
+      saveHero(hero);
+      this.startRun(seed, hero);
+    });
+  }
+
+  /** `selecting`: partida provisional que se ve detrás de la pantalla de selección (sin prólogo ni música de juego). */
+  private startRun(seed: number, hero?: Affinity, selecting = false): void {
+    this.state = createGame({ seed, echo: loadEcho(), affinity: hero });
     this.aim = null;
     this.travel = null;
     this.hoverFor = null;
@@ -258,7 +281,7 @@ export class GameScene extends Phaser.Scene {
     this.dialogue.clear();
     this.refreshHud();
     audio.setMusic(moodFor(this.state));
-    if (!this.introShown) {
+    if (!selecting && !this.introShown) {
       this.introShown = true;
       this.dialogue.show('prologo');
     }
@@ -287,13 +310,13 @@ export class GameScene extends Phaser.Scene {
 
   /** ¿Hay una ventana encima del mapa (menú, diálogo, tienda...)? */
   private get modalOpen(): boolean {
-    return this.menu.isOpen || this.dialogue.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.confirm.isOpen;
+    return this.menu.isOpen || this.dialogue.isOpen || this.select.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.confirm.isOpen;
   }
 
   /** Reiniciar: si hay una expedición en marcha pregunta antes de abandonarla; sin nada que perder (turno 0 o ya terminada) reinicia sin más. */
   private requestRestart(): void {
     if (this.state.status !== 'playing' || this.state.turn === 0) {
-      this.startRun((Date.now() >>> 0) || 1);
+      this.newExpedition((Date.now() >>> 0) || 1);
       return;
     }
     this.menu.close();
@@ -302,7 +325,7 @@ export class GameScene extends Phaser.Scene {
       text: `Perderás el progreso de esta partida (sector ${this.state.floor}, nivel ${this.state.player.level}, turno ${this.state.turn}).`,
       yes: 'Sí, reiniciar',
       no: 'No, seguir',
-      onYes: () => this.startRun((Date.now() >>> 0) || 1),
+      onYes: () => this.newExpedition((Date.now() >>> 0) || 1),
     });
   }
 
@@ -313,6 +336,7 @@ export class GameScene extends Phaser.Scene {
     if (key === 'm') return void audio.toggleMusic();
     if (key === 'n') return void audio.toggleSfx();
     this.cancelTravel();
+    if (this.select.onKey(key)) return;
     if (this.dialogue.onKey(key)) return;
     if (this.affinityBox.onKey(key)) return;
     if (this.choice.onKey(key)) return;

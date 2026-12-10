@@ -1,6 +1,7 @@
 import { AFFINITY_NAMES } from '../content/affinities';
 import { STATUS_NAMES } from '../content/describe';
 import { ENEMIES } from '../content/enemies';
+import { CHARACTERS } from '../content/characters';
 import { heroFor } from '../content/heroes';
 import { companionKind, getAllyDef } from '../content/allies';
 import { NOTES, getRelic } from '../content/story';
@@ -94,7 +95,7 @@ export class Hud {
     const weapon = getWeapon(p.equipment.weapon);
     const armor = getEquipment(p.equipment.armor);
     el('meta').textContent = [
-      `${heroFor(p.affinity).name} · ${AFFINITY_NAMES[p.affinity]}${p.affinity2 ? ` + ${AFFINITY_NAMES[p.affinity2]}` : ''}`,
+      `${heroFor(p.affinity).name} · ${CHARACTERS[p.affinity].role} · ${AFFINITY_NAMES[p.affinity]}${p.affinity2 ? ` + ${AFFINITY_NAMES[p.affinity2]}` : ''}`,
       `Sector ${state.floor}/${state.maxFloor} · Turno ${state.turn}`,
       `Arma: ${weapon && p.equipment.weapon ? `${gearLabel(p.equipment.weapon, weaponLevel(p, p.equipment.weapon), state)} (+${weapon.bonus + weaponLevel(p, p.equipment.weapon) + (getMod(p.equipment.weapon)?.power ?? 0)})` : 'Puños'} · Fuerza ${p.strength}`,
       `Vestimenta: ${armor && p.equipment.armor ? `${gearLabel(p.equipment.armor, 0, state)} (+${armor.bonus + (getMod(p.equipment.armor)?.defense ?? 0)})` : '—'}`,

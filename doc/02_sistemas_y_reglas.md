@@ -215,3 +215,33 @@ Técnica **aprendible** de Rayo (kiro 4, objetivo `dash` de 3 casillas): el ninj
 
 ### 14.5 Presentación (sin efecto en las reglas)
 Los eventos nuevos o usados por la presentación son `PlayerSearched { found }` (cada ronda de Buscar; no interrumpe el viaje) y los ya existentes `SecretFound`, etc. El **sonido** y la **música** (§5 de `05_direccion_artistica_audio.md`) escuchan esos eventos y el estado, pero el núcleo no sabe que existen: no consumen el generador ni cambian el guardado.
+
+## 15. Personajes jugables **[Implementado]**
+
+### 15.1 Qué es un personaje
+Antes la afinidad de partida se sorteaba con la semilla. Ahora se **elige** al shinobi antes de empezar (`CharacterSelect`) y la expedición arranca con **uno solo**. El id del personaje coincide con su afinidad de nacimiento (`Player.affinity`), de modo que el ciclo de afinidades, el eco y los compañeros siguen funcionando igual. Cada `CharacterDef` (`content/characters.ts`) trae:
+- **Rol y estilo de juego** (una frase).
+- **Ajustes de estadísticas** sobre `BALANCE.player` (vida, kiro, poder, defensa, Fuerza), aplicados al crear la partida (`startingStats`).
+- **Una pasiva** guardada en `Player.passive` (las pruebas la dejan en `null`).
+- **Un kit de 3 técnicas** con su nivel de desbloqueo (`kitAt`): la primera desde el nivel 1; las siguientes al subir de nivel (al despejar sectores).
+
+### 15.2 Reparto
+| Personaje | Rol · afinidad | Vida/Kiro/Poder/Def/Fuerza | Pasiva | Kit (nivel) |
+|---|---|---|---|---|
+| Momoka Iwase | Tanque · Piedra | 30/7/4/2/4 | **Piel de Granito**: cada golpe recibido hace 1 menos (mínimo 1) | Muro de Pizarra (1), Piel de Roca (2), Golpe Sísmico (4) |
+| Mizuna Aoyagi | Apoyo defensivo · Marea | 22/14/3/1/3 | **Marea Viva**: +1 vida cada 4 rondas; toda curación rinde +50 % | Velo de Corriente (1), Rocío Restaurador (2), Aguja de Agua (4) |
+| Jūrō Kurobane | Hechicero · Ascua | 16/16/4/0/3 | **Brasa Callada**: técnicas de daño +2 | Brasa Circular (1), Lengua de Fuego (2), Pulso del Cráter (4) |
+| Tōma Shirasagi | Asesino · Rayo | 18/10/5/1/3 | **Relámpago Blanco**: golpe furtivo ×3 (en vez de ×2) | Aguja Resonante (1), Garra de Relámpago (2), Paso Relámpago (4) |
+| Ren Sorae | Invocador · Vendaval | 20/12/3/1/3 | **Mil Sombras**: aliados invocados duran +50 % y golpean +1 | Clon de Sombra (1), Sustitución (2), Corte de Aire (4) |
+
+### 15.3 Técnicas: máximo 3
+`BALANCE.techniqueSlots = 3`. El kit se aprende solo con los niveles. Lo demás (maestros, manuales, la 2.ª afinidad) se enseña con `teachableFor`: técnicas **aprendibles** y comunes de tus afinidades y las de tu afinidad de nacimiento que **no** están en tu kit (antes salían por nivel). Si no hay ranura libre, va al grimorio y sustituye a una equipada (gasta un turno). Las técnicas de la 2.ª afinidad siguen su propio ritmo por nivel (`tier2`) mientras se decide la recompensa definitiva de los jefes.
+
+### 15.4 Armaduras por clase
+Ligera (Chaleco acolchado, +1, Fuerza 3), media (Cota de láminas, +2, Fuerza 4) y pesada (Coraza de pizarra, +4, Fuerza 5). `EquipArmor` se rechaza con `too_weak` si falta Fuerza (`canWear`). La Poción de Fuerza (una por jefe) y el tanque (Fuerza 4 de salida) abren las clases más pesadas.
+
+### 15.5 Otros arreglos
+- Escalera: `interactTarget` (núcleo, probado) prioriza bajar si estás sobre la salida y no está sellada; el mercader del jefe se coloca a más de 2 casillas de ella.
+- Efectividad: `DamageApplied.mult` se muestra como texto flotante («¡Muy eficaz!», «Poco eficaz», «¡Tu punto débil!», «Lo resistes») y `effectivenessNotice` lo lleva al HUD.
+- Guardado: `SCHEMA_VERSION = 13` (nuevo `Player.passive`).
+

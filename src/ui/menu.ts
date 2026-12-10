@@ -7,8 +7,9 @@ import { ARMOR_CLASS_NAMES, CURRENCY, KEYS, getEquipment } from '../content/item
 import { gearLabel, iconIdFor, itemName } from '../content/names';
 import { getTrinket, isCursedTrinket, trinketDescription } from '../content/trinkets';
 import { NOTES, getNote, getRelic } from '../content/story';
-import { TECHNIQUES, affinitiesOf, fusionFor, getTechnique, techniqueIconId, techniquesFor, type TechniqueDef } from '../content/techniques';
+import { TECHNIQUES, fusionFor, getTechnique, techniqueIconId, techniquesFor, type TechniqueDef } from '../content/techniques';
 import { FISTS, FISTS_ID, THROWABLES, getWeapon } from '../content/weapons';
+import { CHARACTERS, teachableFor } from '../content/characters';
 import { armorReq, canWear, canWield, effectiveDefense, effectivePower, strengthOf, weaponLevel, weaponReq } from '../core/combat';
 import type { GameState } from '../core/types';
 import { heroFor } from '../content/heroes';
@@ -185,6 +186,8 @@ export class Menu {
     const aff = h('div', 'aff');
     aff.append(icon(p.affinity, 40), h('span', undefined, `Afinidad ${AFFINITY_NAMES[p.affinity]}`));
     left.append(aff);
+    const ch = CHARACTERS[p.affinity];
+    left.append(h('div', 'sub', ch.role), h('div', 'muted', p.passive ? `Pasiva · ${ch.passive.name}: ${ch.passive.description}` : ''));
     if (p.affinity2) {
       const aff2 = h('div', 'aff');
       aff2.append(icon(p.affinity2, 40), h('span', undefined, `Afinidad ${AFFINITY_NAMES[p.affinity2]}`));
@@ -273,7 +276,7 @@ export class Menu {
     return r;
   }
 
-  private card(def: TechniqueDef, opts: { slot?: number; kiro: number; level: number; locked?: boolean; extra?: HTMLElement[]; pick?: boolean }): HTMLElement {
+  private card(def: TechniqueDef, opts: { slot?: number; kiro: number; level: number; locked?: boolean; extra?: HTMLElement[]; pick?: boolean; kitLevel?: number }): HTMLElement {
     const { slot = -1, kiro, level, locked = false } = opts;
     const c = h('div', `card${locked ? ' locked' : ''}${opts.pick ? ' pick' : ''}`);
     const top = h('div', 'ctop');
@@ -281,6 +284,7 @@ export class Menu {
     const t = h('div', 'rt');
     const origin = def.fusion
       ? `fusión ${def.fusion.map((a) => AFFINITY_NAMES[a]).join(' + ')}: se aprende con un Manual de Fusión`
+      : opts.kitLevel ? `tu técnica propia: la aprendes en el nivel ${opts.kitLevel}`
       : def.learnable ? 'se aprende (manual o maestro)' : `se desbloquea en el nivel ${def.minLevel}`;
     t.append(h('b', undefined, def.name), h('span', undefined, `${def.kiroCost} de kiro${locked ? ` · ${origin}` : ''}`));
     top.append(t);
@@ -298,7 +302,7 @@ export class Menu {
         this.actions.cast(slot);
       });
       c.append(b);
-    } else if (locked && !def.learnable && !def.fusion) {
+    } else if (locked && (opts.kitLevel || (!def.learnable && !def.fusion))) {
       c.append(h('div', 'muted', `Nivel actual: ${level}`));
     }
     for (const x of opts.extra ?? []) c.append(x);
@@ -312,7 +316,7 @@ export class Menu {
       h(
         'p',
         'lead',
-        `${p.affinity2 ? `Afinidades ${AFFINITY_NAMES[p.affinity]} y ${AFFINITY_NAMES[p.affinity2]}` : `Afinidad ${AFFINITY_NAMES[p.affinity]}`}. Llevas ${p.techniques.length} de ${BALANCE.techniqueSlots} técnicas (teclas 1-${BALANCE.techniqueSlots}); no hace falta sustituir ninguna hasta llenar las ${BALANCE.techniqueSlots}. Las que no caben quedan en el grimorio: cambiar una gasta un turno. El kiro vuelve solo con el tiempo y esperando.`,
+        `${p.affinity2 ? `Afinidades ${AFFINITY_NAMES[p.affinity]} y ${AFFINITY_NAMES[p.affinity2]}` : `Afinidad ${AFFINITY_NAMES[p.affinity]}`}. Llevas ${p.techniques.length} de ${BALANCE.techniqueSlots} técnicas como máximo (teclas 1-${BALANCE.techniqueSlots}): tu kit propio se desbloquea con los niveles y lo que aprendas de más sustituye a una equipada. Las que no caben quedan en el grimorio: cambiar una gasta un turno. El kiro vuelve solo con el tiempo y esperando.`,
       ),
     );
     out.push(h('h4', undefined, 'Equipadas'));
@@ -357,12 +361,17 @@ export class Menu {
     }
 
     const known = new Set([...p.techniques, ...p.grimoire]);
-    const mine = affinitiesOf(p);
-    const unlocked = new Set([...techniquesFor(p.affinity, p.level), ...(p.affinity2 ? techniquesFor(p.affinity2, p.tier2) : [])]);
-    const byLevel = Object.values(TECHNIQUES).filter((t) => t.affinity !== null && mine.includes(t.affinity) && !t.learnable && !known.has(t.id) && !unlocked.has(t.id));
-    if (byLevel.length > 0) {
+    const kit = CHARACTERS[p.affinity].kit;
+    const unlocked2 = new Set(p.affinity2 ? techniquesFor(p.affinity2, p.tier2) : []);
+    const byLevel = Object.values(TECHNIQUES).filter((t) => p.affinity2 !== null && t.affinity === p.affinity2 && !t.learnable && !known.has(t.id) && !unlocked2.has(t.id));
+    const kitLocked = kit.filter((k) => k.level > p.level && !known.has(k.techniqueId));
+    if (kitLocked.length > 0 || byLevel.length > 0) {
       out.push(h('h4', undefined, 'Por desbloquear con el nivel'));
       const g = h('div', 'cards');
+      for (const k of kitLocked) {
+        const def = getTechnique(k.techniqueId);
+        if (def) g.append(this.card(def, { kiro: p.kiro, level: p.level, locked: true, kitLevel: k.level }));
+      }
       for (const def of byLevel) g.append(this.card(def, { kiro: p.kiro, level: p.level, locked: true }));
       out.push(g);
     }
@@ -374,7 +383,7 @@ export class Menu {
       g.append(this.card(fusion, { kiro: p.kiro, level: p.level, locked: true }));
       out.push(g);
     }
-    const toLearn = Object.values(TECHNIQUES).filter((t) => t.learnable && (t.affinity === null || mine.includes(t.affinity)) && !known.has(t.id));
+    const toLearn = teachableFor(p).map((id) => TECHNIQUES[id]).filter((t) => t && !known.has(t.id));
     if (toLearn.length > 0) {
       out.push(h('h4', undefined, 'Por aprender'));
       out.push(h('div', 'muted', 'Se consiguen en manuales (cofres lacados y cámaras selladas, o a la venta), enseñadas por maestros como Sayoko.'));

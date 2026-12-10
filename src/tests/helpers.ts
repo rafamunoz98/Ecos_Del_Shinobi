@@ -1,3 +1,4 @@
+import { BALANCE } from '../content/balance';
 import { createGame } from '../core/newGame';
 import type { Affinity, Command, GameState, TerrainKind, Vec } from '../core/types';
 
@@ -8,6 +9,8 @@ export function makeGame(
   opts: { seed?: number; affinity?: Affinity } = {},
 ): GameState {
   const s = createGame({ seed: opts.seed ?? 1, room: rows, affinity: opts.affinity ?? 'ascua' });
+  // Las pruebas miden las reglas base: sin los ajustes ni la pasiva del personaje (eso se prueba en characters.test.ts).
+  neutralizeHero(s);
   // Por defecto, despejar la sala no sube de nivel (eso se prueba aparte); un test puede fijar floorEnemies.
   s.floorEnemies = 99;
   tweak?.(s);
@@ -33,3 +36,15 @@ export const OPEN_ROOM = [
   '#....E..#',
   '#########',
 ];
+
+/** Deja al jugador con las estadísticas base y sin pasiva, como antes de existir los personajes. */
+export function neutralizeHero(s: GameState): void {
+  const b = BALANCE.player;
+  const p = s.player;
+  p.passive = null;
+  p.maxHp = p.hp = b.maxHp;
+  p.maxKiro = p.kiro = b.maxKiro;
+  p.power = b.power;
+  p.defense = b.defense;
+  p.strength = b.strength;
+}

@@ -248,9 +248,9 @@ describe('objetos y tienda', () => {
     for (const table of ALL_LOOT_TABLES) for (const e of table) expect(JSON.stringify(e)).not.toMatch(/tonico|unguento/);
   });
 
-  it('hay una poción que recupera kiro y se puede aprender hasta 6 técnicas', () => {
+  it('hay una poción que recupera kiro y se llevan como mucho 3 técnicas', () => {
     expect(POTIONS.kiro_mayor.effect).toEqual({ kind: 'kiro', amount: 12 });
-    expect(BALANCE.techniqueSlots).toBe(6);
+    expect(BALANCE.techniqueSlots).toBe(3);
     expect(Object.keys(TECHNIQUES).length).toBeGreaterThan(6);
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIES } from '../content/enemies';
-import { learnableFor } from '../content/techniques';
+import { kitAt, teachableFor } from '../content/characters';
 import { NOTES, NPCS, notesForFloor } from '../content/story';
 import { applyCommand, bossAlive, optionBlocker } from '../core/engine';
 import { createGame } from '../core/newGame';
@@ -226,12 +226,14 @@ describe('maestros, eventos y notas', () => {
     expect(c.defense).toBe(base.player.defense + 1);
     expect(c.maxHp).toBe(base.player.maxHp + 4);
     const l = applyCommand(base, choose('npc-0', 'leccion')).state.player;
-    expect(l.techniques.concat(l.grimoire)).toContain('pira_del_condenado');
+    // La maestra enseña lo que el nivel NO da: lo primero que no es de tu kit (en Ascua, Aliento Ardiente).
+    expect(l.techniques.concat(l.grimoire)).toContain(teachableFor(base.player)[0]);
+    expect(kitAt('ascua', 99)).not.toContain(teachableFor(base.player)[0]);
   });
 
   it('la lección adelantada no se puede pagar si ya conoces la técnica', () => {
     const s = makeGame(room, (g) => {
-      g.player.grimoire.push(...learnableFor('ascua'));
+      g.player.grimoire.push(...teachableFor(g.player));
     });
     expect(applyCommand(s, choose('npc-0', 'leccion')).reason).toBe('option_unavailable');
     const opt = NPCS.maestra_sayoko.options.find((o) => o.id === 'leccion');

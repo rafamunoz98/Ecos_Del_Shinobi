@@ -169,6 +169,27 @@ Pedido el 22-nov-2026 tras una partida con el Rayo. Se entregó en dos bloques (
 **Aceptación:** *(418 pruebas automáticas; comprobado en Chromium de escritorio y móvil: el contexto de audio arranca con el primer gesto, la música y los efectos suenan sin saturar —pico ≈ 0,18 con música y ≈ 0,15 con un efecto aislado—, M/N los silencian y se recuerda la elección. Los 48 efectos y la música se renderizaron además sin altavoces para medir nivel y descartar valores no válidos. **Limitación:** nadie ha podido oírlos; pendiente de una prueba de oído.)*
 **Pendiente de decidir con el equipo:** si la música generativa gusta o se compone música real; si debe haber un control de volumen (hoy solo activar/desactivar); si la Garra de Relámpago debe ser también una técnica por nivel; cuánto cuesta realmente identificar con 150 rondas en partidas largas.
 
+## Hito 6.11 — Personajes jugables y primeros arreglos **[En curso]**
+Pedido el 10-dic-2026 (y el 26-nov, arreglos). El jugador quiere **personajes únicos** con su forma propia de jugar en lugar de «afinidad al azar», un máximo de **3 técnicas** y una **pantalla de selección** antes de empezar.
+**Hecho**
+- [x] **Cinco personajes jugables** (los shinobi originales de siempre, ahora elegibles): **Momoka Iwase** (Tanque · Piedra), **Mizuna Aoyagi** (Apoyo defensivo · Marea), **Jūrō Kurobane** (Hechicero · Ascua), **Tōma Shirasagi** (Asesino · Rayo) y **Ren Sorae** (Invocador · Vendaval). Cada uno tiene un reparto de estadísticas propio, una **pasiva** que cambia las reglas (Piel de Granito, Marea Viva, Brasa Callada, Relámpago Blanco, Mil Sombras) y un **kit fijo de 3 técnicas** que aprende con los niveles (1.ª al empezar, 2.ª en el nivel 2, 3.ª en el nivel 4). Datos en `content/characters.ts`.
+- [x] **Pantalla de selección** (`ui/characterSelect.ts`) al abrir el juego y al reiniciar: tarjeta por personaje con retrato, rol, estadísticas, pasiva y kit; teclas 1-5 o clic; recuerda el último elegido; `?hero=rayo` en la dirección la salta.
+- [x] **Máximo de 3 técnicas equipadas** (`BALANCE.techniqueSlots = 3`). Lo que se aprende de más va al grimorio y sustituye a una equipada.
+- [x] **Maestros y manuales enseñan lo que el nivel NO da**: las técnicas aprendibles, las comunes y las de tu afinidad que no están en tu kit (`teachableFor`).
+- [x] **Escalera con vendedor al lado**: de pie sobre la escalera, la tecla de acción baja (antes hablaba con el vendedor); el mercader ya no aparece a ≤ 2 casillas de la salida.
+- [x] **Aviso de efectividad**: «¡Muy eficaz!» / «Poco eficaz» sobre el mapa y en el HUD cuando la afinidad cambia el daño (también el de aliados).
+- [x] **Armaduras ligera / media / pesada** (+1 / +2 / +4 de defensa) que exigen Fuerza 3 / 4 / 5.
+**Pendiente del 6.11**
+- [ ] Pergamino de Revelación: identificar **un solo objeto** a elegir (anillos y colgantes incluidos).
+- [ ] La tienda debe permitir **vender**.
+- [ ] Forma de **encantar armas** (objeto consumible y/o NPC).
+**Ideas del jugador por diseñar (sin decidir)**
+- Jefes como una **organización de renegados propia** (el jugador pidió los de otra obra; no se puede usar su material, así que se hará un grupo original con la misma función).
+- **Recompensa de cada jefe coherente con él**: aprender una técnica, un arma o el poder de una **bestia** (original). Sustituye a la 2.ª afinidad y a las Sendas que se habían propuesto; el jugador lo está pensando.
+- **Mapa del mundo** en lugar de bajar pisos (estilo Pokémon Mundo Misterioso): elegir destino y que cambie el estilo (bosque, cuevas, aldeas, volcán…). Sustituiría a la estructura de 6 sectores.
+- Pisos de jefe propios (solo el jefe) y más sectores por zona: dependen de la decisión anterior.
+**Aceptación:** *(439 pruebas automáticas; comprobado en Chromium de escritorio y móvil: selección, arranque con el personaje elegido, `?hero=`, reinicio con nueva selección, menú de técnicas con las del kit por desbloquear.)*
+
 ## Hito 7 — Progresión
 - [ ] Árbol de técnicas.
 - [ ] Desbloqueos permanentes.
@@ -194,7 +215,7 @@ Multijugador, PvP, ranking online, tienda con dinero real, cuentas, mundo abiert
 ## Pendientes conocidos del prototipo
 - Equilibrio: un bot ingenuo que carga contra todo muere casi siempre en el sector 1 o 2 (los enemigos ahora te persiguen desde lejos); el sector 1 se limitó a 5 enemigos. Falta probarlo con jugadores reales: todo está en `src/content/balance.ts` y `enemies.ts`.
 - Economía: monedas escasas a propósito; vigilar que la tienda (tras Sōkan y Yūgiri) ofrezca decisiones reales y no sea inalcanzable.
-- Grimorio: con 6 ranuras y dos afinidades (5 técnicas por nivel cada una), el grimorio se llenará en la segunda zona; valorar si hacen falta más ranuras desbloqueables en el Hito 7.
+- Grimorio: con 3 ranuras y un kit fijo por personaje, lo que se aprenda con maestros, manuales o la 2.ª afinidad irá al grimorio; valorar si hacen falta más ranuras desbloqueables en el Hito 7.
 - Un tirador que retrocede puede alargar la persecución si el jugador no tiene kiro; valorar si debe dejar de huir al quedarse sin espacio o tras N retrocesos.
 - Controles táctiles: hay cruceta, barra de acciones pulsables y toque sobre el mapa (mover, atacar, viajar); faltan zoom con pellizco, pulsación larga para inspeccionar y pruebas en dispositivos reales (Hito 8).
 - Arte: ya es propio y procedural (ver `05_direccion_artistica_audio.md`). Faltan más fotogramas de animación, altar y sprites de jefe.

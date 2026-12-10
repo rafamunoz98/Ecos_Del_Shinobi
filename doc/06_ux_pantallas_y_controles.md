@@ -1,6 +1,7 @@
 # UX, pantallas y controles
 
 ## 1. Pantallas
+0. **Selección de personaje** (implementada): al abrir el juego y al reiniciar. Cinco tarjetas con retrato, rol, estadísticas, pasiva y las 3 técnicas del kit (con el nivel en que se aprenden). Teclas 1-5 o clic/toque; marca «Tu último shinobi»; no se puede cerrar sin elegir. En móvil las tarjetas se apilan. `?hero=rayo` en la dirección la salta.
 1. Título: nueva expedición, continuar, opciones, créditos.
 2. Refugio: preparar equipo, hablar con maestros, desbloquear mejoras.
 3. Preparación: estilo, técnicas equipadas, consumibles.

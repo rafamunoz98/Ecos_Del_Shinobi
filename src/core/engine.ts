@@ -5,7 +5,8 @@ import { ENEMIES, getEnemy, isBossFloor, type EnemyDef, type SkillDef } from '..
 import { CHEST_LOOT, CURRENCY, KEYS, LACQUER_LOOT, MANUAL_FUSION, MANUAL_ITEM, coinAmount, getEquipment, isKey, lootTableFor, type LootEntry } from '../content/items';
 import { itemName } from '../content/names';
 import { AFFINITIES, AFFINITY_NAMES, affinityFactor, companionAffinityFor, scaleDamage } from '../content/affinities';
-import { affinitiesOf, fusionFor, getTechnique, learnableFor, techniquesFor, type TechniqueDef } from '../content/techniques';
+import { hasPassive, kitAt, teachableFor } from '../content/characters';
+import { affinitiesOf, fusionFor, getTechnique, techniquesFor, type TechniqueDef } from '../content/techniques';
 import { companionKind, getAllyDef } from '../content/allies';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { getArcana, getPotion, getScroll, isArcana, isPotion, POTIONS, RANDOM_POTION, RANDOM_SCROLL, rollArcana, SCROLLS, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
@@ -715,6 +716,11 @@ function damageEnemy(ctx: Ctx, enemy: Enemy, amount: number, source: string, mul
   updateBossPhase(ctx, enemy);
 }
 
+/** Marea Viva: toda curación rinde un 50 % más. */
+function boostHeal(p: Player, amount: number): number {
+  return hasPassive(p, 'marea_viva') ? Math.ceil(amount * 1.5) : amount;
+}
+
 function defeatPlayer(ctx: Ctx): void {
   if (ctx.state.status !== 'playing') return;
   ctx.state.status = 'lost';
@@ -737,7 +743,8 @@ function factorNote(factor: number, who: 'enemy' | 'you'): string {
 
 function damagePlayer(ctx: Ctx, rawAmount: number, source: string, mult = 1): void {
   const p = ctx.state.player;
-  const amount = rawAmount + (rawAmount > 0 ? (getMod(p.equipment.armor)?.damageTaken ?? 0) + (wornEffects(p.equipment).damageTaken ?? 0) : 0);
+  let amount = rawAmount + (rawAmount > 0 ? (getMod(p.equipment.armor)?.damageTaken ?? 0) + (wornEffects(p.equipment).damageTaken ?? 0) : 0);
+  if (amount > 1 && hasPassive(p, 'piel_de_granito')) amount -= 1; // Piel de Granito: un punto menos por golpe.
   p.hp = Math.max(0, p.hp - amount);
   ctx.state.stats.damageTaken += amount;
   ctx.events.push(mult === 1 ? { type: 'DamageApplied', targetId: 'player', amount, source } : { type: 'DamageApplied', targetId: 'player', amount, source, mult });
@@ -802,7 +809,7 @@ function drinkPotion(ctx: Ctx, fx: PotionEffect): void {
   const p = s.player;
   switch (fx.kind) {
     case 'heal': {
-      const gained = Math.min(fx.amount, p.maxHp - p.hp);
+      const gained = Math.min(boostHeal(p, fx.amount), p.maxHp - p.hp);
       p.hp += gained;
       ctx.events.push({ type: 'HealApplied', amount: gained, resource: 'hp' });
       say(ctx, `Recuperas ${gained} de vida.`);
@@ -1049,7 +1056,7 @@ function levelUp(ctx: Ctx): void {
   p.kiro += BALANCE.levelUp.kiro;
   if (p.level % BALANCE.levelUp.powerEvery === 0) p.power += 1;
   if (p.affinity2) p.tier2 += 1;
-  const unlocked = [...techniquesFor(p.affinity, p.level), ...(p.affinity2 ? techniquesFor(p.affinity2, p.tier2) : [])];
+  const unlocked = [...kitAt(p.affinity, p.level), ...(p.affinity2 ? techniquesFor(p.affinity2, p.tier2) : [])];
   const learned = unlocked.filter((id, i) => unlocked.indexOf(id) === i && !p.techniques.includes(id) && !p.grimoire.includes(id));
   ctx.events.push({ type: 'LevelUp', level: p.level, learned });
   say(ctx, `¡Sector despejado! Subes al nivel ${p.level}.`);
@@ -1077,7 +1084,7 @@ function fusionManualFor(p: Player): string | undefined {
 
 /** Primera técnica aprendible de tu afinidad (o común) que todavía no conoces ni llevas como manual. */
 function nextLearnable(p: Player): string | undefined {
-  return learnableFor(affinitiesOf(p)).find((id) => !p.techniques.includes(id) && !p.grimoire.includes(id) && !(p.inventory[MANUAL_PREFIX + id] > 0));
+  return teachableFor(p).find((id) => !p.techniques.includes(id) && !p.grimoire.includes(id) && !(p.inventory[MANUAL_PREFIX + id] > 0));
 }
 
 /** Cuenta una baja del sector; al caer el último enemigo (los convocados no cuentan) se sube de nivel, una vez por sector. */
@@ -1127,7 +1134,7 @@ function makeStock(ctx: Ctx): Offer[] {
   const bonus = (getWeapon(pick.id)?.bonus ?? getEquipment(pick.id)?.bonus ?? 1);
   add(makeGearId(pick.id, mod), (slot === 'weapon' ? SHOP_PRICES.weaponBase : SHOP_PRICES.armorBase) + bonus * SHOP_PRICES.perBonus + (mod ? SHOP_PRICES.enchantExtra : 0));
   // Un manual de técnica que aún no conozcas.
-  const pool2 = learnableFor(affinitiesOf(p)).filter((id) => !p.techniques.includes(id) && !p.grimoire.includes(id) && !(p.inventory[MANUAL_PREFIX + id] > 0));
+  const pool2 = teachableFor(p).filter((id) => !p.techniques.includes(id) && !p.grimoire.includes(id) && !(p.inventory[MANUAL_PREFIX + id] > 0));
   if (pool2.length > 0) add(MANUAL_PREFIX + pool2[Math.floor(rand(ctx) * pool2.length)], SHOP_PRICES.manual);
   const fm = fusionManualFor(p);
   if (fm) add(fm, SHOP_PRICES.fusion);
@@ -1347,7 +1354,7 @@ function castTechnique(ctx: Ctx, def: TechniqueDef, target: Vec): void {
     ctx.events.push({ type: 'StatusApplied', targetId: 'player', status: def.selfStatus.status, turns: def.selfStatus.turns });
   }
   if (def.heal) {
-    const gained = Math.min(def.heal, p.maxHp - p.hp);
+    const gained = Math.min(boostHeal(p, def.heal), p.maxHp - p.hp);
     p.hp += gained;
     ctx.events.push({ type: 'HealApplied', amount: gained, resource: 'hp' });
     say(ctx, `Recuperas ${gained} de vida.`);
@@ -1385,7 +1392,7 @@ function castTechnique(ctx: Ctx, def: TechniqueDef, target: Vec): void {
   }
 
   // Bonificación de nivel a las técnicas ofensivas: +1 cada dos niveles (nivel 1 = 0).
-  const levelBonus = Math.floor((p.level - 1) / 2);
+  const levelBonus = Math.floor((p.level - 1) / 2) + (hasPassive(p, 'brasa_callada') ? 2 : 0);
   for (const enemy of [...s.enemies]) {
     if (!cells.some((c) => equals(c, enemy.pos))) continue;
     if (def.damage) {
@@ -1658,7 +1665,7 @@ function collect(ctx: Ctx, rawId: string, count: number, verb: string, fixed = f
   }
   if (itemId === MANUAL_ITEM) {
     // El manual sin abrir se convierte en el de una técnica que aún no conoces.
-    const pool = learnableFor(affinitiesOf(p)).filter((id) => !p.techniques.includes(id) && !p.grimoire.includes(id) && !(p.inventory[MANUAL_PREFIX + id] > 0));
+    const pool = teachableFor(p).filter((id) => !p.techniques.includes(id) && !p.grimoire.includes(id) && !(p.inventory[MANUAL_PREFIX + id] > 0));
     if (pool.length === 0) {
       p.shards += 3;
       say(ctx, `${verb} un manual, pero ya dominas todo lo que enseña: lo desmontas (+3 esquirlas).`);
@@ -2019,7 +2026,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
         const factor = affinityFactor([getMod(p.equipment.weapon)?.affinity], enemy.affinity);
         let dmg = scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor);
         if (enemy.alert === 0) {
-          dmg *= BALANCE.sneakMultiplier;
+          dmg *= hasPassive(p, 'relampago_blanco') ? BALANCE.sneakMultiplier + 1 : BALANCE.sneakMultiplier;
           ctx.state.stats.sneakAttacks += 1;
           ctx.events.push({ type: 'SneakAttack', enemyId: enemy.id });
           say(ctx, `¡Golpe furtivo a ${enemyName(enemy)}! (${dmg} de daño).${factorNote(factor, 'enemy')}`);
@@ -2046,7 +2053,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
         const bonus = Math.floor((p.level - 1) / 2);
         let dmg = calcDamage(def.damage, bonus, def.ignoreDefense ? 0 : defenseOf(victim));
         if (victim.alert === 0) {
-          dmg *= BALANCE.sneakMultiplier;
+          dmg *= hasPassive(p, 'relampago_blanco') ? BALANCE.sneakMultiplier + 1 : BALANCE.sneakMultiplier;
           ctx.state.stats.sneakAttacks += 1;
           ctx.events.push({ type: 'SneakAttack', enemyId: victim.id });
           say(ctx, `¡Lanzamiento furtivo! ${def.name} hiere a ${enemyName(victim)} (${dmg} de daño).`);
@@ -2354,8 +2361,8 @@ function summonAllies(ctx: Ctx, kind: string, count: number, turns: number): voi
       pos: cells[i],
       hp: def.maxHp,
       maxHp: def.maxHp,
-      power: def.power + Math.floor((s.player.level - 1) / 2),
-      turns,
+      power: def.power + Math.floor((s.player.level - 1) / 2) + (hasPassive(s.player, 'mil_sombras') ? 1 : 0),
+      turns: hasPassive(s.player, 'mil_sombras') ? Math.ceil(turns * 1.5) : turns,
     };
     s.allies.push(ally);
     ctx.events.push({ type: 'AllySummoned', allyId: ally.id, pos: cells[i] });
@@ -2369,7 +2376,7 @@ function placeDecoy(ctx: Ctx, pos: Vec, turns: number): void {
   const s = ctx.state;
   const def = getAllyDef('tronco_senuelo');
   if (!def || !inBounds(s.map, pos) || s.allies.some((a) => equals(a.pos, pos)) || enemyAt(s, pos)) return;
-  const decoy = { id: `ally-${s.turn}-${s.allies.length}-tronco`, kind: def.id, pos: { ...pos }, hp: def.maxHp, maxHp: def.maxHp, power: 0, turns };
+  const decoy = { id: `ally-${s.turn}-${s.allies.length}-tronco`, kind: def.id, pos: { ...pos }, hp: def.maxHp, maxHp: def.maxHp, power: 0, turns: hasPassive(s.player, 'mil_sombras') ? Math.ceil(turns * 1.5) : turns };
   s.allies.push(decoy);
   ctx.events.push({ type: 'AllySummoned', allyId: decoy.id, pos: decoy.pos });
   say(ctx, 'Un tronco ocupa tu lugar: los que te persiguen se ensañarán con él.');
@@ -2894,6 +2901,10 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
     if (s.status === 'playing' && cmd.type !== 'Search') passiveDiscovery(ctx);
     // Regeneración natural lenta (la ronda que acaba es la número turn + 1).
     if (s.status === 'playing' && (s.turn + 1) % BALANCE.hpRegenEvery === 0 && s.player.hp < s.player.maxHp) {
+      s.player.hp += 1;
+      ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'hp' });
+    }
+    if (s.status === 'playing' && hasPassive(s.player, 'marea_viva') && (s.turn + 1) % 4 === 0 && s.player.hp < s.player.maxHp) {
       s.player.hp += 1;
       ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'hp' });
     }
