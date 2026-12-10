@@ -314,9 +314,113 @@ export function drawNpc(ctx: Ctx, kind: string, t: number, used: boolean): void 
   if (kind === 'altar_eco_roto') altar(ctx, t, used);
   else if (kind === 'mesa_forja') forja(ctx, t);
   else if (kind === 'mercader') mercader(ctx, t);
-  else if (kind === 'maestro_tobari') {
+  else if (kind === 'santuario_aldea') santuario(ctx, t);
+  else if (kind === 'cartel_mundo') cartel(ctx);
+  else if (kind === 'peregrina_aldea') {
+    ctx.save();
+    ctx.translate(0, Math.sin(t * 1.6) * 0.008);
+    drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { robe: ['#6f8f78', '#3c5546'], trim: '#e8d6a0', head: 'hat', gear: '#d8c690', weapon: 'staff', glow: '#ffe69a', scarf: '#b4452d' });
+    ctx.restore();
+  } else if (kind === 'maestro_tobari') {
     drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { robe: ['#8a7a58', '#4c4130'], trim: '#c9a24a', head: 'bald', weapon: 'staff', glow: '#9cff6a', scarf: used ? undefined : '#5d8a4a' });
   } else maestra(ctx, t, used);
+}
+
+/** Santuario de la aldea: una campanilla sin badajo entre dos farolillos, sobre un pedestal de piedra. */
+function santuario(ctx: Ctx, t: number): void {
+  shadow(ctx, 0.36, 0.1, 0.4, 0.34);
+  // Aro de luz en el suelo.
+  ctx.save();
+  ctx.translate(0, 0.3);
+  ctx.scale(1, 0.32);
+  ctx.strokeStyle = `rgba(255,214,130,${0.45 + 0.2 * Math.sin(t * 2)})`;
+  ctx.lineWidth = 0.035;
+  circle(ctx, 0, 0, 0.4);
+  ctx.stroke();
+  ctx.restore();
+  // Pedestal.
+  roundRectPath(ctx, -0.2, 0.1, 0.4, 0.22, 0.04);
+  ctx.fillStyle = vGrad(ctx, 0.1, 0.32, '#a69a88', '#5e5446');
+  ctx.fill();
+  stroke(ctx, 0.05);
+  // Dos postes con farolillo.
+  for (const x of [-0.26, 0.26]) {
+    ctx.strokeStyle = '#4a3422';
+    ctx.lineWidth = 0.04;
+    ctx.beginPath();
+    ctx.moveTo(x, 0.32);
+    ctx.lineTo(x, -0.2);
+    ctx.stroke();
+    glow(ctx, x, -0.26, 0.2, '255,190,90', 0.5 + 0.15 * Math.sin(t * 5 + x * 9));
+    roundRectPath(ctx, x - 0.05, -0.34, 0.1, 0.12, 0.03);
+    ctx.fillStyle = '#ffd98a';
+    ctx.fill();
+    stroke(ctx, 0.03);
+  }
+  // Viga y campana sin badajo.
+  ctx.strokeStyle = '#4a3422';
+  ctx.lineWidth = 0.04;
+  ctx.beginPath();
+  ctx.moveTo(-0.26, -0.18);
+  ctx.lineTo(0.26, -0.18);
+  ctx.stroke();
+  const sway = Math.sin(t * 1.4) * 0.05;
+  ctx.save();
+  ctx.translate(0, -0.18);
+  ctx.rotate(sway);
+  ctx.beginPath();
+  ctx.moveTo(-0.11, 0.2);
+  ctx.quadraticCurveTo(-0.12, 0.02, -0.04, -0.02);
+  ctx.lineTo(0.04, -0.02);
+  ctx.quadraticCurveTo(0.12, 0.02, 0.11, 0.2);
+  ctx.closePath();
+  ctx.fillStyle = vGrad(ctx, -0.02, 0.2, '#f0c474', '#8a5a1e');
+  ctx.fill();
+  stroke(ctx, 0.045);
+  ctx.restore();
+}
+
+/** Cartel del mundo: un poste con tablones que apuntan a cada camino y un mapa clavado. */
+function cartel(ctx: Ctx): void {
+  shadow(ctx, 0.3, 0.08, 0.38, 0.34);
+  ctx.strokeStyle = '#4a3422';
+  ctx.lineWidth = 0.06;
+  ctx.beginPath();
+  ctx.moveTo(0, 0.34);
+  ctx.lineTo(0, -0.36);
+  ctx.stroke();
+  stroke(ctx, 0.01);
+  // Tablones que señalan.
+  for (const [y, dir, c0, c1] of [
+    [-0.3, 1, '#c89a5a', '#8a6232'],
+    [-0.14, -1, '#b4864a', '#7a5428'],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(-0.26 * dir, y - 0.05);
+    ctx.lineTo(0.2 * dir, y - 0.05);
+    ctx.lineTo(0.3 * dir, y + 0.02);
+    ctx.lineTo(0.2 * dir, y + 0.09);
+    ctx.lineTo(-0.26 * dir, y + 0.09);
+    ctx.closePath();
+    ctx.fillStyle = vGrad(ctx, y - 0.05, y + 0.09, c0, c1);
+    ctx.fill();
+    stroke(ctx, 0.04);
+  }
+  // Mapa clavado.
+  roundRectPath(ctx, -0.17, -0.02, 0.34, 0.26, 0.02);
+  ctx.fillStyle = vGrad(ctx, -0.02, 0.24, '#ecdcae', '#c9b27a');
+  ctx.fill();
+  stroke(ctx, 0.04);
+  ctx.strokeStyle = '#7a4a2a';
+  ctx.lineWidth = 0.02;
+  ctx.beginPath();
+  ctx.moveTo(-0.12, 0.18);
+  ctx.quadraticCurveTo(-0.04, 0.02, 0.02, 0.12);
+  ctx.quadraticCurveTo(0.08, 0.2, 0.13, 0.04);
+  ctx.stroke();
+  ctx.fillStyle = '#c4241f';
+  circle(ctx, 0.13, 0.04, 0.025);
+  ctx.fill();
 }
 
 /** Mercader ambulante: fardo enorme a la espalda, sombrero de paja y un farolillo que se balancea. */

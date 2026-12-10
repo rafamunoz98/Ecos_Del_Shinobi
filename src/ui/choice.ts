@@ -79,10 +79,10 @@ export class ChoiceBox {
     const panel = h('div', 'choice-panel');
     const head = h('div', 'choice-head');
     const ico = h('img', 'ico');
-    ico.src = iconDataUrl(npc.kind === 'altar_eco_roto' ? 'campana' : isCaptiveKind(npc.kind) ? npc.kind.slice('cautivo_'.length) : 'pergamino', 48);
+    ico.src = iconDataUrl(npc.kind === 'altar_eco_roto' || npc.kind === 'santuario_aldea' ? 'campana' : isCaptiveKind(npc.kind) ? npc.kind.slice('cautivo_'.length) : 'pergamino', 48);
     ico.alt = '';
     const t = h('div');
-    t.append(h('b', undefined, def.name), h('span', 'muted', `${def.kindLabel} · elige una sola opción`));
+    t.append(h('b', undefined, def.name), h('span', 'muted', def.reusable ? def.kindLabel : `${def.kindLabel} · elige una sola opción`));
     head.append(ico, t);
     const close = h('button', 'close', '✕');
     close.type = 'button';

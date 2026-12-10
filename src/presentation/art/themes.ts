@@ -1,3 +1,5 @@
+import type { GameState } from '../../core/types';
+import { getZone } from '../../content/world';
 /**
  * Paletas y ambientes. La estética depende de cuántos jefes has derrotado: todos los sectores de una zona se ven igual y el
  * aspecto cambia al caer su jefe (ver `themeFor`).
@@ -111,3 +113,34 @@ const ROOTS: Theme = {
 /** Estética por jefes derrotados: 0 = Bosque del Umbral, 1 = Raíces Hundidas, 2 o más = Santuario de Ceniza. */
 export const ZONE_THEMES: readonly Theme[] = [THEMES[0], ROOTS, THEMES[2]];
 export const themeFor = (bossesDefeated: number): Theme => ZONE_THEMES[Math.min(Math.max(0, bossesDefeated), ZONE_THEMES.length - 1)];
+
+/** Aldea de Hotaru: tierra apisonada cálida, hierba y luciérnagas doradas (el único sitio seguro del mundo). */
+const VILLAGE: Theme = {
+  name: 'Aldea de Hotaru',
+  floorA: '#a39368',
+  floorB: '#b3a27a',
+  grout: '#54482c',
+  faceLight: '#8f6e4c',
+  faceDark: '#5c4430',
+  mortar: '#30241a',
+  roof: '#54402b',
+  roofDark: '#2a1e13',
+  lip: '#dbbd7c',
+  accent: '#8fca6c',
+  accent2: '#ffe27a',
+  fog: '#0b0906',
+  glow: '#ffdca8',
+  ambient: 'luciernagas',
+  ambientColor: '#ffe27a',
+  deco: 'hierba',
+};
+
+/**
+ * Estética de lo que se está viendo: con mundo, la de la zona (o la aldea); en el modo lineal, la que corresponde
+ * a los jefes derrotados.
+ */
+export function themeForState(s: Pick<GameState, 'world' | 'bossesDefeated'>): Theme {
+  if (!s.world) return themeFor(s.bossesDefeated);
+  const zone = s.world.zone ? getZone(s.world.zone) : undefined;
+  return zone ? ZONE_THEMES[Math.min(Math.max(0, zone.theme), ZONE_THEMES.length - 1)] : VILLAGE;
+}

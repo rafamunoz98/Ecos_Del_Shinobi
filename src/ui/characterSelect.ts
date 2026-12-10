@@ -5,6 +5,7 @@ import { HEROES } from '../content/heroes';
 import { getTechnique, techniqueIconId } from '../content/techniques';
 import type { Affinity } from '../core/types';
 import { drawNinja } from '../presentation/art/actors';
+import type { SaveSummary } from '../presentation/saveStore';
 import { iconDataUrl } from '../presentation/art/icons';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -23,6 +24,7 @@ export class CharacterSelect {
   private open_ = false;
   private onPick: (hero: Affinity) => void = () => undefined;
   private last: Affinity | null = null;
+  private resume: { summary: SaveSummary; onResume: () => void } | null = null;
 
   constructor() {
     const root = document.getElementById('select');
@@ -35,10 +37,11 @@ export class CharacterSelect {
   }
 
   /** Muestra la selección; `last` marca al personaje de la expedición anterior. */
-  open(last: Affinity | null, onPick: (hero: Affinity) => void): void {
+  open(last: Affinity | null, onPick: (hero: Affinity) => void, resume: { summary: SaveSummary; onResume: () => void } | null = null): void {
     this.open_ = true;
     this.last = last;
     this.onPick = onPick;
+    this.resume = resume;
     this.render();
   }
 
@@ -50,9 +53,19 @@ export class CharacterSelect {
 
   onKey(key: string): boolean {
     if (!this.open_) return false;
+    if ((key === 'c' || key === 'enter') && this.resume) {
+      this.resumeGame();
+      return true;
+    }
     const n = Number(key.startsWith('np') ? key.slice(2) : key);
     if (Number.isInteger(n) && n >= 1 && n <= CHARACTER_ORDER.length) this.pick(CHARACTER_ORDER[n - 1]);
     return true;
+  }
+
+  private resumeGame(): void {
+    const r = this.resume;
+    this.close();
+    r?.onResume();
   }
 
   private pick(hero: Affinity): void {
@@ -65,6 +78,19 @@ export class CharacterSelect {
     const head = h('div', 'select-head');
     head.append(h('h2', undefined, 'Elige a tu shinobi'), h('p', 'muted', `Cada uno juega distinto y lleva ${BALANCE.techniqueSlots} técnicas propias. Solo empiezas con uno.`));
     const grid = h('div', 'select-grid');
+    let resumeBox: HTMLElement | null = null;
+    if (this.resume) {
+      const { summary: sm } = this.resume;
+      resumeBox = h('button', 'resume-box');
+      (resumeBox as HTMLButtonElement).type = 'button';
+      const txt = h('span', 'txt');
+      txt.append(
+        h('b', undefined, 'Continuar tu partida'),
+        h('i', undefined, `${sm.hero} · nivel ${sm.level} · ${sm.where} · ${sm.cleared} ${sm.cleared === 1 ? 'zona completada' : 'zonas completadas'}${sm.defeats > 0 ? ` · ${sm.defeats} ${sm.defeats === 1 ? 'derrota' : 'derrotas'}` : ''}`),
+      );
+      resumeBox.append(h('kbd', undefined, 'C'), txt);
+      resumeBox.addEventListener('click', () => this.resumeGame());
+    }
     CHARACTER_ORDER.forEach((id, i) => {
       const hero = HEROES[id];
       const ch = CHARACTERS[id];
@@ -121,7 +147,9 @@ export class CharacterSelect {
       card.addEventListener('click', () => this.pick(id));
       grid.append(card);
     });
-    panel.append(head, grid, h('div', 'menu-foot', '1-5 o clic: elegir a tu shinobi'));
+    if (resumeBox) panel.append(head, resumeBox, h('p', 'muted resume-note', 'O empieza de cero con otro shinobi: sustituirá la partida guardada en cuanto llegues a un checkpoint.'), grid);
+    else panel.append(head, grid);
+    panel.append(h('div', 'menu-foot', this.resume ? 'C: continuar · 1-5 o clic: empezar de cero con ese shinobi' : '1-5 o clic: elegir a tu shinobi'));
     this.root.replaceChildren(panel);
     this.root.hidden = false;
   }

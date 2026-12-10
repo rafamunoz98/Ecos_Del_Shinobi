@@ -98,6 +98,13 @@ export function parseRoom(rows: readonly string[]): ParsedRoom {
           lockedChestStarts.push({ x, y });
           tiles.push('floor');
           break;
+        case 'V': // santuario de la aldea (checkpoint)
+        case 'W': // cartel del mundo
+        case 'P': // la Peregrina
+        case 'm': // mercader fijo de la aldea
+          npcStarts.push({ pos: { x, y }, kind: { V: 'santuario_aldea', W: 'cartel_mundo', P: 'peregrina_aldea', m: 'mercader' }[ch] as string });
+          tiles.push('floor');
+          break;
         case 'F': // mesa de forja
           npcStarts.push({ pos: { x, y }, kind: 'mesa_forja' });
           tiles.push('floor');

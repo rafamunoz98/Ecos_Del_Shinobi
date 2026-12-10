@@ -1,3 +1,4 @@
+import { VILLAGE_NAME, ZONES, getZone } from '../content/world';
 import { AFFINITY_NAMES } from '../content/affinities';
 import { STATUS_NAMES } from '../content/describe';
 import { ENEMIES } from '../content/enemies';
@@ -89,14 +90,15 @@ export class Hud {
     el('kiro-text').textContent = `${p.kiro}/${p.maxKiro}`;
     el('kiro-fill').style.width = `${(p.kiro / p.maxKiro) * 100}%`;
     const total = Math.max(1, state.floorEnemies);
-    el('xp-text').textContent = state.floorCleared ? `Nv ${p.level} · sector despejado` : `Nv ${p.level} · enemigos ${state.floorKilled}/${state.floorEnemies}`;
-    el('xp-fill').style.width = `${state.floorCleared ? 100 : (state.floorKilled / total) * 100}%`;
+    const village = !!state.world && !state.world.zone;
+    el('xp-text').textContent = village ? `Nv ${p.level} · a salvo en la aldea` : state.floorCleared ? `Nv ${p.level} · sector despejado` : `Nv ${p.level} · enemigos ${state.floorKilled}/${state.floorEnemies}`;
+    el('xp-fill').style.width = `${village || state.floorCleared ? 100 : (state.floorKilled / total) * 100}%`;
 
     const weapon = getWeapon(p.equipment.weapon);
     const armor = getEquipment(p.equipment.armor);
     el('meta').textContent = [
       `${heroFor(p.affinity).name} · ${CHARACTERS[p.affinity].role} · ${AFFINITY_NAMES[p.affinity]}${p.affinity2 ? ` + ${AFFINITY_NAMES[p.affinity2]}` : ''}`,
-      `Sector ${state.floor}/${state.maxFloor} · Turno ${state.turn}`,
+      `${placeLine(state)} · Turno ${state.turn}`,
       `Arma: ${weapon && p.equipment.weapon ? `${gearLabel(p.equipment.weapon, weaponLevel(p, p.equipment.weapon), state)} (+${weapon.bonus + weaponLevel(p, p.equipment.weapon) + (getMod(p.equipment.weapon)?.power ?? 0)})` : 'Puños'} · Fuerza ${p.strength}`,
       `Vestimenta: ${armor && p.equipment.armor ? `${gearLabel(p.equipment.armor, 0, state)} (+${armor.bonus + (getMod(p.equipment.armor)?.defense ?? 0)})` : '—'}`,
       `Joyas: ${p.equipment.ring ? itemName(p.equipment.ring, state) : '—'} · ${p.equipment.pendant ? itemName(p.equipment.pendant, state) : '—'}`,
@@ -206,7 +208,7 @@ export class Hud {
       c.append(img, text);
       return c;
     };
-    extra.append(chip('campana', `Jefes derrotados: ${state.bossesDefeated} / 2`));
+    extra.append(chip('campana', state.world ? `Zonas completadas: ${state.world.cleared.length} / ${ZONES.length}` : `Jefes derrotados: ${state.bossesDefeated} / 2`));
     for (const id of p.relics) extra.append(chip(id, getRelic(id)?.name ?? id));
   }
 
@@ -313,6 +315,15 @@ export class Hud {
 }
 
 /** «Compañero: Mizuna Aoyagi 12/18» (o «fuera de combate» hasta el siguiente sector). */
+/** Dónde estás: la aldea, un piso de una zona o el sector del modo lineal. */
+function placeLine(state: GameState): string {
+  const w = state.world;
+  if (!w) return `Sector ${state.floor}/${state.maxFloor}`;
+  const zone = w.zone ? getZone(w.zone) : undefined;
+  if (!zone) return VILLAGE_NAME;
+  return `${zone.name} · piso ${state.floor - zone.first + 1}/${zone.last - zone.first + 1}`;
+}
+
 function companionLine(state: GameState): string {
   const rec = state.companion;
   if (!rec) return '';

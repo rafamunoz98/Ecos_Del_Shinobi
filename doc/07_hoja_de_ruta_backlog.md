@@ -183,20 +183,23 @@ Pedido el 10-dic-2026 (y el 26-nov, arreglos). El jugador quiere **personajes ú
 - [x] Pergamino de Revelación: identifica **un solo objeto** a elegir (arma, vestimenta, anillo o colgante, poción o pergamino desconocido) mediante una ventana de elección (`state.pick`, orden libre `Pick`); con una única opción se aplica sin preguntar.
 - [ ] La tienda debe permitir **vender**.
 - [ ] Forma de **encantar armas** (objeto consumible y/o NPC).
-**Ideas del jugador por diseñar (sin decidir)**
-- Jefes como una **organización de renegados propia** (el jugador pidió los de otra obra; no se puede usar su material, así que se hará un grupo original con la misma función).
-- **Recompensa de cada jefe coherente con él**: aprender una técnica, un arma o el poder de una **bestia** (original). Sustituye a la 2.ª afinidad y a las Sendas que se habían propuesto; el jugador lo está pensando.
-- **Mapa del mundo** en lugar de bajar pisos (estilo Pokémon Mundo Misterioso): elegir destino y que cambie el estilo (bosque, cuevas, aldeas, volcán…). Sustituiría a la estructura de 6 sectores.
-- Pisos de jefe propios (solo el jefe) y más sectores por zona: dependen de la decisión anterior.
-**Aceptación:** *(440 pruebas automáticas; comprobado en Chromium de escritorio y móvil: selección, arranque con el personaje elegido, `?hero=`, reinicio con nueva selección, menú de técnicas con las del kit por desbloquear.)*
+**Ideas del jugador** → ahora recogidas y planificadas en el **Hito 7** (documento `14_hito7_mundo_aldea_circulo.md`): organización de renegados propia (el Círculo de la Campana Hueca), recompensa de jefe coherente con cada uno, mapa del mundo por zonas, plantel ampliado con desbloqueos y checkpoints en la aldea.
+**Aceptación:** *(Chromium de escritorio y móvil: selección, arranque con el personaje elegido, `?hero=`, reinicio con nueva selección, menú de técnicas con las del kit por desbloquear.)* El resto de pendientes (vender y encantar) pasa al 7.2.
 
-## Hito 7 — Progresión
-- [ ] Árbol de técnicas.
-- [ ] Desbloqueos permanentes.
-- [ ] Un linaje original.
-- [ ] Una transformación.
-- [ ] Refugio básico.
-**Aceptación:** una segunda expedición ofrece una opción nueva y perceptible.
+## Hito 7 — Mundo por zonas, aldea con checkpoint, el Círculo y plantel ampliado **[En curso]**
+Diseño completo en `14_hito7_mundo_aldea_circulo.md`. Pedido el 10-11 de diciembre de 2026.
+**7.1 — Base del mundo [Implementado]**
+- [x] **Aldea de Hotaru** (centro): santuario (checkpoint y curación), cartel del mundo (elegir destino), mercader, mesa de forja y la Peregrina (historia y consejos). Mapa fijo sin enemigos.
+- [x] **Mapa del mundo por zonas**: Bosque del Umbral (sectores 1–3, jefe Sōkan) y Raíces Hundidas (4–6, jefe Yūgiri); cada zona se abre al completar la anterior. Se elige destino desde el cartel (una opción por zona abierta).
+- [x] Al vencer al jefe y cruzar la salida **vuelves a la aldea** y se abre la zona siguiente. Una zona completada se puede **repetir** (otro mapa, sin jefe, sin los objetos garantizados de la primera vez).
+- [x] **Checkpoint y muerte**: la aldea es el checkpoint. Si caes, despiertas en ella curado, con la mitad de las monedas menos y sin llaves, y conservas nivel, técnicas, equipo y reliquias. Se cuentan las derrotas.
+- [x] **Guardado automático** (`localStorage`, `ecos_del_shinobi.save.v1`) en cada checkpoint y botón **Continuar tu partida** en la pantalla de selección (tecla C).
+- [x] Estética propia de la aldea y de cada zona; HUD con zona y piso; sprites de santuario, cartel y Peregrina; `?linear` conserva el modo de siempre.
+**7.2** El Círculo de la Campana Hueca: lore y diálogos, 3.ª zona y 3.ª Campana, recompensas de jefe coherentes, **vender** en la tienda y **encantar armas** (pendientes del 6.11).
+**7.3** Perfil y desbloqueos por hazañas/lugares, tarjetas veladas, `Player.hero` (personaje ≠ afinidad) y los primeros personajes nuevos.
+**7.4** Resto del plantel (~15), encuentros de historia con diálogo, zonas 4–6 y Ecos/pactos.
+**7.5** Pantalla propia del mapa del mundo, modo clásico (muerte permanente), equilibrio.
+**Aceptación 7.1:** *(459 pruebas automáticas; Chromium de escritorio y móvil: elegir héroe → aldea → cartel → zona, caer y despertar con la mitad de las monedas, recargar la página y continuar.)*
 
 ## Hito 8 — Beta web
 - [ ] Pruebas en navegadores principales.

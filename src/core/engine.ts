@@ -11,7 +11,9 @@ import { companionKind, getAllyDef } from '../content/allies';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
 import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
-import { getNpc, getNote, npcOptions, type NpcOption } from '../content/story';
+import { VILLAGE_NPCS, getNpc, getNote, npcOptions, type NpcOption } from '../content/story';
+import { VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
+import { villageLevel } from '../dungeon/village';
 import { STATUS_NAMES } from '../content/describe';
 import { FISTS, FISTS_ID, getThrowable, getWeapon, weaponLabel, type WeaponDef } from '../content/weapons';
 import { FORGE_KIND, echoFloorOf, generateLevel, type GeneratedLevel } from '../dungeon/generator';
@@ -39,6 +41,7 @@ import type {
   StatusId,
   Telegraph,
   Vec,
+  WorldState,
 } from './types';
 
 /*
@@ -400,6 +403,8 @@ export function optionBlocker(state: GameState, opt: NpcOption): string | null {
     return 'Ya conoces todas las técnicas que se pueden enseñar.';
   }
   if (opt.gains.some((g) => g.kind === 'companion') && state.companion) return 'Ya llevas un compañero.';
+  const trip = opt.gains.find((g) => g.kind === 'travel');
+  if (trip && !state.world?.unlocked.includes(trip.zone)) return 'Esa zona aún está cerrada.';
   if (opt.gains.some((g) => g.kind === 'identify') && !hasUnidentified(p)) return 'No llevas nada sin identificar.';
   return null;
 }
@@ -729,7 +734,7 @@ function defeatPlayer(ctx: Ctx): void {
   if (ctx.state.status !== 'playing') return;
   ctx.state.status = 'lost';
   ctx.events.push({ type: 'PlayerDefeated' });
-  say(ctx, 'Caes derrotado. La expedición termina.');
+  say(ctx, ctx.state.world ? 'Caes derrotado...' : 'Caes derrotado. La expedición termina.');
 }
 
 /** Multiplicador con que un enemigo te daña según su afinidad frente a tu afinidad de nacimiento (tu debilidad). */
@@ -1108,7 +1113,7 @@ function cancelTelegraphs(ctx: Ctx, ownerId: string): boolean {
 }
 
 /** Surtido del mercader: una poción de sanación y una de kiro, otra poción, un pergamino, una pieza de equipo y un manual (todo identificado, sin maldiciones). */
-function makeStock(ctx: Ctx): Offer[] {
+function makeStock(ctx: Ctx, depth = ctx.state.floor): Offer[] {
   const s = ctx.state;
   const p = s.player;
   const stock: Offer[] = [];
@@ -1122,7 +1127,7 @@ function makeStock(ctx: Ctx): Offer[] {
   const scroll = rollArcana('scroll', rand(ctx));
   add(scroll, getArcana(scroll)?.price ?? 14);
   // Equipo: de la tabla del cofre lacado según el sector; solo corriente o encantado.
-  const gear = lootTableFor(s.floor, LACQUER_LOOT);
+  const gear = lootTableFor(depth, LACQUER_LOOT);
   const owned = (id: string): boolean => p.weapons.some((w) => baseGearId(w) === id) || p.armors.some((a) => baseGearId(a) === id) || baseGearId(p.equipment.armor ?? '') === id;
   const fresh = gear.filter((e) => !owned(e.id));
   const pick = (fresh.length > 0 ? fresh : gear)[Math.floor(rand(ctx) * (fresh.length > 0 ? fresh : gear).length)];
@@ -1967,16 +1972,18 @@ function passiveDiscovery(ctx: Ctx): void {
   }
 }
 
-function descend(ctx: Ctx, fall = false): void {
+/** Semilla de los sectores de la zona actual: la primera vez es la de la partida; cada repetición de una zona completada es otra. */
+function levelSeed(s: GameState): number {
+  const inc = s.world?.zone ? (s.world.incursions[s.world.zone] ?? 0) : 0;
+  return inc > 0 ? mixSeed(s.seed, inc, 0x51ed) : s.seed;
+}
+
+/** Coloca un sector recién generado (o la aldea) como el sector actual. */
+function loadLevel(ctx: Ctx, level: GeneratedLevel, floor: number, pos: Vec): void {
   const s = ctx.state;
-  const bossFloor = isBossFloor(s.floor + 1) || s.floor + 1 >= s.maxFloor;
-  // El prisionero del sector 2 es de la afinidad que cubre tu debilidad (si aún no llevas compañero).
-  const companion = s.floor + 1 === BALANCE.companion.floor && !s.companion ? companionAffinityFor(s.player.affinity) : undefined;
-  const echo = s.echo && s.floor + 1 === echoFloorOf(s.seed) ? s.echo : undefined;
-  const level = generateLevel({ seed: s.seed, floor: s.floor + 1, boss: bossFloor, companion, echo });
-  s.floor += 1;
+  s.floor = floor;
   s.map = level.map;
-  s.player.pos = fall && !bossFloor ? landingSpot(ctx, level) : level.playerStart;
+  s.player.pos = pos;
   s.hazards = level.hazards.map((h) => ({ ...h, pos: { ...h.pos } }));
   s.challenge = level.challenge;
   s.hintedSecrets = [];
@@ -1999,10 +2006,115 @@ function descend(ctx: Ctx, fall = false): void {
     s.player.keys = [];
     say(ctx, 'Las llaves que no usaste se deshacen en polvo al cruzar.');
   }
-  ctx.events.push({ type: 'FloorChanged', floor: s.floor });
+  ctx.events.push({ type: 'FloorChanged', floor });
+}
+
+function descend(ctx: Ctx, fall = false): void {
+  const s = ctx.state;
+  const next = s.floor + 1;
+  const w = s.world;
+  const zone = w?.zone ? getZone(w.zone) : undefined;
+  // Repetir una zona ya completada: sin jefe, sin compañero ni eco, sin los objetos garantizados de la primera vez.
+  const revisit = !!(w && zone && w.cleared.includes(zone.id));
+  const bossFloor = w ? !!zone && next === zone.last && !revisit : isBossFloor(next) || next >= s.maxFloor;
+  // El prisionero del sector 2 es de la afinidad que cubre tu debilidad (si aún no llevas compañero).
+  const companion = !revisit && next === BALANCE.companion.floor && !s.companion ? companionAffinityFor(s.player.affinity) : undefined;
+  const echo = !revisit && s.echo && next === echoFloorOf(s.seed) ? s.echo : undefined;
+  const level = generateLevel({ seed: levelSeed(s), floor: next, boss: bossFloor, companion, echo, revisit });
+  loadLevel(ctx, level, next, fall && !bossFloor ? landingSpot(ctx, level) : level.playerStart);
   say(ctx, fall ? `Aterrizas en el sector ${s.floor}.` : `Desciendes al sector ${s.floor}.`);
-  if (s.bossesDefeated > 0 && isBossFloor(s.floor - 1)) say(ctx, `El aire cambia: has entrado en ${zoneName(s.bossesDefeated)}.`);
+  if (!w && s.bossesDefeated > 0 && isBossFloor(s.floor - 1)) say(ctx, `El aire cambia: has entrado en ${zoneName(s.bossesDefeated)}.`);
   for (const h of [...floorHints(s), ...terrainHints(s)]) say(ctx, h);
+}
+
+// ---------- Mundo: aldea, zonas y checkpoint (Hito 7) ----------
+
+/** Estado inicial del mundo: abierta solo la primera zona. */
+export function initialWorld(): WorldState {
+  return { zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0 };
+}
+
+/** Deja la aldea al día: el cartel ofrece las zonas abiertas y el mercader repone su género según lo lejos que hayas llegado. */
+function refreshVillage(ctx: Ctx): void {
+  const s = ctx.state;
+  const w = s.world;
+  if (!w) return;
+  const cartel = s.npcs.find((n) => n.kind === VILLAGE_NPCS.cartel);
+  if (cartel) cartel.offer = w.unlocked.map(travelOptionId);
+  const merchant = s.npcs.find((n) => n.kind === MERCHANT_KIND);
+  if (merchant) merchant.stock = makeStock(ctx, Math.max(1, ...w.unlocked.map((id) => getZone(id)?.first ?? 1)));
+}
+
+/** Prepara la aldea de una partida nueva con mundo (cartel y mercader). */
+export function initVillage(state: GameState): void {
+  refreshVillage({ state, events: [] });
+}
+
+/** Pone el juego en la aldea (la primera vez, al volver de una zona o al despertar tras caer). */
+function returnToVillage(ctx: Ctx): void {
+  const s = ctx.state;
+  const w = s.world as WorldState;
+  const level = villageLevel();
+  w.zone = null;
+  s.maxFloor = 0;
+  loadLevel(ctx, level, 0, level.playerStart);
+  s.explored.fill(true);
+  refreshVillage(ctx);
+  ctx.events.push({ type: 'CheckpointSaved' });
+  say(ctx, `Llegas a la ${VILLAGE_NAME}. La partida queda guardada.`);
+}
+
+/** Viaja desde el cartel a una zona: empiezas en su primer sector. */
+function enterZone(ctx: Ctx, zoneId: string): void {
+  const s = ctx.state;
+  const w = s.world as WorldState;
+  const z = getZone(zoneId);
+  if (!z) return;
+  if (w.cleared.includes(z.id)) w.incursions[z.id] = (w.incursions[z.id] ?? 0) + 1;
+  w.zone = z.id;
+  s.maxFloor = z.last;
+  s.floor = z.first - 1;
+  ctx.events.push({ type: 'ZoneEntered', zone: z.id });
+  say(ctx, `Partes hacia ${z.name}.`);
+  descend(ctx);
+}
+
+/** Cruzas la salida del sector del jefe: la zona queda completada, se abren las siguientes y vuelves a la aldea. */
+function completeZone(ctx: Ctx): void {
+  const s = ctx.state;
+  const w = s.world as WorldState;
+  const z = w.zone ? getZone(w.zone) : undefined;
+  if (z && !w.cleared.includes(z.id)) {
+    w.cleared.push(z.id);
+    const opened = zonesUnlockedBy(z.id).filter((n) => !w.unlocked.includes(n.id));
+    for (const n of opened) w.unlocked.push(n.id);
+    ctx.events.push({ type: 'ZoneCleared', zone: z.id, unlocked: opened.map((n) => n.id) });
+    say(ctx, `Has completado ${z.name}.`);
+    if (opened.length > 0) say(ctx, `Se abre en el cartel del mundo: ${opened.map((n) => n.name).join(', ')}.`);
+    else dialogueOnce(ctx, 'fin_primera_parte');
+  }
+  returnToVillage(ctx);
+}
+
+/** Caer en una zona no acaba la partida: despiertas en la aldea con la mitad de las monedas menos y sin llaves. */
+function wakeInVillage(ctx: Ctx): void {
+  const s = ctx.state;
+  const w = s.world as WorldState;
+  const p = s.player;
+  const where = w.zone ? getZone(w.zone)?.name : undefined;
+  ctx.events = ctx.events.filter((e) => e.type !== 'PlayerDefeated');
+  ctx.events.push({ type: 'PlayerFell' });
+  s.status = 'playing';
+  w.defeats += 1;
+  const lost = Math.floor(p.coins / 2);
+  p.coins -= lost;
+  p.keys = [];
+  p.hp = p.maxHp;
+  p.kiro = p.maxKiro;
+  p.statuses = [];
+  say(ctx, `Caes${where ? ` en ${where}` : ''} y todo se apaga... Despiertas en la aldea${lost > 0 ? `; has perdido ${lost} monedas` : ''}.`);
+  returnToVillage(ctx);
+  ctx.events.push({ type: 'Dialogue', id: 'despertar_aldea' });
 }
 
 function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
@@ -2206,7 +2318,10 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
         say(ctx, 'La llave de hierro gira: el candado cae y la puerta se abre.');
         return;
       }
-      if (s.floor >= s.maxFloor) {
+      if (s.world) {
+        if (s.floor >= s.maxFloor) completeZone(ctx);
+        else descend(ctx);
+      } else if (s.floor >= s.maxFloor) {
         s.status = 'won';
         ctx.events.push({ type: 'RunWon' });
         say(ctx, 'Cruzas la salida. ¡Has sobrevivido a la cripta!');
@@ -2287,7 +2402,28 @@ function applyOption(ctx: Ctx, npc: Npc, opt: NpcOption): void {
         if (isArcana(g.id) && !p.known.includes(g.id)) p.known.push(g.id);
         collect(ctx, g.id, g.count, 'Recibes', true);
         break;
+      case 'checkpoint':
+        p.hp = p.maxHp;
+        p.kiro = p.maxKiro;
+        p.statuses = [];
+        ctx.events.push({ type: 'CheckpointSaved' });
+        say(ctx, 'Rezas ante el santuario: te sientes completo y la partida queda guardada.');
+        break;
+      case 'dialogue':
+        ctx.events.push({ type: 'Dialogue', id: g.id });
+        break;
+      case 'travel':
+        enterZone(ctx, g.zone);
+        break;
     }
+  }
+  const def = getNpc(npc.kind);
+  if (def?.reusable) {
+    // Los PNJ de la aldea no se «gastan»; solo se recuerda que ya se oyó su presentación.
+    if (!ctx.state.seenDialogues.includes(def.introId)) ctx.state.seenDialogues.push(def.introId);
+    ctx.events.push({ type: 'NpcChoice', npcId: npc.id, optionId: opt.id });
+    if (!opt.gains.some((g) => g.kind === 'travel')) say(ctx, `${def.name}: ${opt.label}.`);
+    return;
   }
   npc.used = true;
   ctx.state.stats.decisions += 1;
@@ -2883,10 +3019,10 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
     const npc = npcAt(state, cmd.target);
     const def = npc ? getNpc(npc.kind) : undefined;
     if (npc && def) {
-      const events: GameEvent[] = [
-        { type: 'NpcTalked', npcId: npc.id },
-        { type: 'Dialogue', id: npc.used ? def.afterId : def.introId },
-      ];
+      const id = npc.used ? def.afterId : def.introId;
+      const events: GameEvent[] = [{ type: 'NpcTalked', npcId: npc.id }];
+      // Los PNJ de la aldea se presentan una sola vez; después se abre directamente su menú.
+      if (!(def.reusable && state.seenDialogues.includes(id))) events.push({ type: 'Dialogue', id });
       return { ok: true, state, events };
     }
     if (npc?.kind === FORGE_KIND || npc?.kind === MERCHANT_KIND) return { ok: true, state, events: [{ type: 'NpcTalked', npcId: npc.id }] };
@@ -2974,6 +3110,8 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
     reapDead(ctx);
   }
 
+  // Con mundo, caer no acaba la partida: despiertas en la aldea (el checkpoint).
+  if (s.world && s.status === 'lost') wakeInVillage(ctx);
   s.turn += 1; // paso 9
   updateExplored(s);
   return { ok: true, state: s, events: ctx.events };

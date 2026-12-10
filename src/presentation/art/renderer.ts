@@ -33,7 +33,7 @@ import {
 import { drawIcon } from './icons';
 import { isTeleport } from './motion';
 import { clamp, easeOut, hash2, rgba } from './noise';
-import { type Theme, themeFor } from './themes';
+import { type Theme, themeFor, themeForState } from './themes';
 import { E, N, NE, NW, S, SE, SW, W, barrierTile, bushTile, chasmTile, chestTile, crackOverlay, doorTile, floorTile, lockedDoorTile, stairsTile, thornsTile, wallTile } from './tileart';
 
 /** Qué casillas resaltar mientras se apunta una técnica o un lanzamiento. */
@@ -212,7 +212,7 @@ export class WorldRenderer {
   /** Empieza de cero con un estado nuevo (nueva expedición o nuevo sector). */
   reset(state: GameState, now: number): void {
     this.state = state;
-    this.theme = themeFor(state.bossesDefeated);
+    this.theme = themeForState(state);
     this.disp.clear();
     this.fx = [];
     this.texts = [];
@@ -697,7 +697,7 @@ export class WorldRenderer {
           add(ringFx(now + delay, ev.pos, '#9ec0ff', 0.9, 0.5));
           break;
         case 'BossDefeated': {
-          this.theme = themeFor(next.bossesDefeated);
+          this.theme = themeForState(next);
           this.themeFlashT0 = now + 0.1;
           const boss = prev.enemies.find((e) => e.id === ev.enemyId);
           if (boss) {

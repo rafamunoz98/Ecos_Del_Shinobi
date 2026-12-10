@@ -23,7 +23,7 @@ export function drawMinimap(canvas: HTMLCanvasElement, state: GameState): void {
   }
   for (const n of state.npcs) {
     if (!state.explored[n.pos.y * map.width + n.pos.x]) continue;
-    ctx.fillStyle = n.kind === 'mesa_forja' ? '#ff9a4a' : n.kind === 'mercader' ? '#ffe36a' : '#8fe3ff';
+    ctx.fillStyle = n.kind === 'mesa_forja' ? '#ff9a4a' : n.kind === 'mercader' ? '#ffe36a' : n.kind === 'santuario_aldea' ? '#ffd0a0' : n.kind === 'cartel_mundo' ? '#9cff9c' : '#8fe3ff';
     ctx.fillRect(ox + n.pos.x * scale, oy + n.pos.y * scale, scale, scale);
   }
   for (const c of state.chests) {

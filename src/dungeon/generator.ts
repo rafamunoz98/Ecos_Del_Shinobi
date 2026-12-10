@@ -71,6 +71,8 @@ export interface LevelParams {
   companion?: Affinity;
   /** Eco de la expedición anterior que espera en este sector (solo se pasa donde toca: ver `echoFloorOf`). */
   echo?: EchoRecord;
+  /** Repetición de una zona ya completada: sin los objetos garantizados de la primera vez (sanación, Fuerza, cámara oculta). */
+  revisit?: boolean;
 }
 
 const MAX_ATTEMPTS = 50;
@@ -836,9 +838,10 @@ export function generateLevel(params: LevelParams): GeneratedLevel {
   const width = params.width ?? BALANCE.level.width;
   const height = params.height ?? BALANCE.level.height;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const heal = healFloorOfPhase(params.seed, params.floor) === params.floor && !(params.boss ?? false);
-    const strength = strengthFloorOfPhase(params.seed, params.floor) === params.floor && !(params.boss ?? false);
-    const secret = secretFloorOfPhase(params.seed, params.floor) === params.floor && !(params.boss ?? false);
+    const plain = !(params.boss ?? false) && !params.revisit;
+    const heal = healFloorOfPhase(params.seed, params.floor) === params.floor && plain;
+    const strength = strengthFloorOfPhase(params.seed, params.floor) === params.floor && plain;
+    const secret = secretFloorOfPhase(params.seed, params.floor) === params.floor && plain;
     const level = buildLevel(new Rng(mixSeed(params.seed, params.floor, attempt)), width, height, params.floor, params.boss ?? false, heal, new Rng(mixSeed(params.seed, params.floor, attempt + 9001)), strength, secret);
     if (level) {
       // Qué ofrece cada altar (3 de las 9 opciones): se sortea con su propio generador, sin tocar el resto del sector.

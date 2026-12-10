@@ -1305,6 +1305,42 @@ button.note-item .ico {
 
 /* ---------- Selección de personaje ---------- */
 
+.resume-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 12px 14px;
+  border: 1px solid #d9b45a;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(217, 180, 90, 0.18), rgba(217, 180, 90, 0.07));
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.resume-box:hover {
+  background: linear-gradient(180deg, rgba(217, 180, 90, 0.28), rgba(217, 180, 90, 0.12));
+}
+.resume-box .txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.resume-box .txt b {
+  color: #f2d48a;
+}
+.resume-box .txt i {
+  font-style: normal;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+.resume-note {
+  margin: 0 0 10px;
+  font-size: 0.8em;
+}
+
 #select {
   position: fixed;
   inset: 0;

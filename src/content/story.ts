@@ -7,6 +7,7 @@
 import type { Affinity } from '../core/types';
 import { AFFINITIES, AFFINITY_NAMES } from './affinities';
 import { HEROES } from './heroes';
+import { VILLAGE_NAME, ZONES, travelOptionId } from './world';
 
 export interface DialogueDef {
   id: string;
@@ -24,6 +25,73 @@ export const DIALOGUES: Record<string, DialogueDef> = {
       'Siglos después de la Noche de las Mil Campanas, el Pulso aún late bajo estas ruinas.',
       'Los Custodios te han enviado a reparar un sello roto. Nadie ha vuelto de la última campana.',
       'Avanza con cuidado: lo que no te ve, no te persigue.',
+    ],
+  },
+  prologo_aldea: {
+    id: 'prologo_aldea',
+    speaker: VILLAGE_NAME,
+    lines: [
+      'Al pie del Bosque del Umbral, las luciérnagas aún encienden los faroles de los Custodios. Esta es la Aldea de Hotaru.',
+      'Desde la Noche de las Mil Campanas, el Círculo de la Campana Hueca reúne los fragmentos de campana que mantienen atados a los Ecos Primordiales. Quieren liberarlos.',
+      'Habla con la Peregrina, visita al mercader y al herrero, reza en el santuario cuando necesites descanso y elige destino en el cartel del mundo. Si caes, despertarás aquí.',
+    ],
+  },
+  santuario_intro: {
+    id: 'santuario_intro',
+    speaker: 'Santuario de Hotaru',
+    lines: ['Una campana pequeña, sin badajo, cuelga entre dos faroles. Dicen que quien reza aquí vuelve siempre.', 'Rezar te cura por completo y deja guardada tu partida.'],
+  },
+  cartel_intro: {
+    id: 'cartel_intro',
+    speaker: 'Cartel del mundo',
+    lines: ['Un mapa de madera clavado en un poste: caminos, tachaduras y notas de los Custodios.', 'Elige a dónde quieres ir. Cada zona termina en una Campana del Círculo.'],
+  },
+  peregrina_intro: {
+    id: 'peregrina_intro',
+    speaker: 'La Peregrina',
+    portrait: { kind: 'npc', id: 'maestra_sayoko' },
+    lines: ['Peregrina del Pulso, de paso por Hotaru. Pregunta lo que quieras: lo que sé me costó caminos enteros.'],
+  },
+  peregrina_circulo: {
+    id: 'peregrina_circulo',
+    speaker: 'La Peregrina',
+    portrait: { kind: 'npc', id: 'maestra_sayoko' },
+    lines: [
+      'El Círculo de la Campana Hueca son nueve: las Campanas. Cada una lleva un badajo, un trozo de campana que la ata a un Eco Primordial.',
+      'Creen que liberar a los Ecos hará «sonar de nuevo» el mundo. Lo que han sonado hasta ahora son aldeas vacías.',
+      'Si caes, sigue: cada Campana vencida deja un hueco que ya no cierran.',
+    ],
+  },
+  peregrina_ecos: {
+    id: 'peregrina_ecos',
+    speaker: 'La Peregrina',
+    portrait: { kind: 'npc', id: 'maestra_sayoko' },
+    lines: [
+      'Los Ecos Primordiales no son bestias: son sellos con forma, nacidos de siglos de Pulso apretado. Cada uno tiene su dominio, su carácter y un deseo.',
+      'Algunos pactan con quien los trata con respeto. Otros solo conocen la furia. Aprende a distinguirlos antes de acercarte.',
+    ],
+  },
+  peregrina_consejo: {
+    id: 'peregrina_consejo',
+    speaker: 'La Peregrina',
+    portrait: { kind: 'npc', id: 'maestra_sayoko' },
+    lines: [
+      'Antes de cada salida, pasa por el santuario: te cura y deja guardado tu camino.',
+      'Si caes en una zona, despertarás aquí con la mitad de las monedas menos y sin llaves, pero conservarás todo lo que aprendiste y llevas puesto.',
+      'Una zona que ya completaste puede repetirse: sin jefe, pero con botín y experiencia.',
+    ],
+  },
+  despertar_aldea: {
+    id: 'despertar_aldea',
+    speaker: VILLAGE_NAME,
+    lines: ['Todo se apaga... y despiertas junto al santuario de Hotaru, con sabor a ceniza en la boca.', 'Has perdido parte de tus monedas, pero lo que aprendiste y llevas contigo sigue siendo tuyo.'],
+  },
+  fin_primera_parte: {
+    id: 'fin_primera_parte',
+    speaker: 'Cartel del mundo',
+    lines: [
+      'Has silenciado a las dos primeras Campanas del Círculo. Quedan siete.',
+      'Más allá de las Raíces Hundidas el camino aún está sin dibujar. Repite zonas para entrenar y reunir recursos: pronto habrá más mapa.',
     ],
   },
   eco_derrota: {
@@ -163,7 +231,13 @@ export type Gain =
   /** Te da objetos (ya los reconoces). */
   | { kind: 'item'; id: string; count: number }
   /** Libera al prisionero: se une a ti como compañero (solo uno por expedición). */
-  | { kind: 'companion' };
+  | { kind: 'companion' }
+  /** Santuario de la aldea: recuperas vida y kiro, te curas de estados y la partida se guarda. */
+  | { kind: 'checkpoint' }
+  /** Cartel del mundo: viajas a una zona. */
+  | { kind: 'travel'; zone: string }
+  /** Solo cuenta algo (la Peregrina): muestra un diálogo cada vez. */
+  | { kind: 'dialogue'; id: string };
 
 /** Coste de una opción. `kiro: 'all'` gasta todo el kiro actual (exige al menos `minKiro`). */
 export interface Cost {
@@ -191,6 +265,8 @@ export interface NpcDef {
   introId: string;
   afterId: string;
   options: NpcOption[];
+  /** Se puede usar todas las veces que se quiera (los PNJ de la aldea): nunca queda «ya elegido». */
+  reusable?: boolean;
 }
 
 export const NPCS: Record<string, NpcDef> = {
@@ -372,6 +448,61 @@ for (const a of AFFINITIES) {
     ],
   };
 }
+
+// ---------- La aldea (Hito 7) ----------
+
+export const VILLAGE_NPCS = {
+  santuario: 'santuario_aldea',
+  cartel: 'cartel_mundo',
+  peregrina: 'peregrina_aldea',
+} as const;
+
+NPCS[VILLAGE_NPCS.santuario] = {
+  id: VILLAGE_NPCS.santuario,
+  name: 'Santuario de Hotaru',
+  kindLabel: 'Checkpoint',
+  introId: 'santuario_intro',
+  afterId: 'santuario_intro',
+  reusable: true,
+  options: [
+    {
+      id: 'rezar',
+      label: 'Rezar ante el santuario',
+      description: 'Recuperas toda la vida y el kiro, te curas de estados alterados y la partida queda guardada aquí.',
+      gains: [{ kind: 'checkpoint' }],
+    },
+  ],
+};
+
+NPCS[VILLAGE_NPCS.cartel] = {
+  id: VILLAGE_NPCS.cartel,
+  name: 'Cartel del mundo',
+  kindLabel: 'Elige destino',
+  introId: 'cartel_intro',
+  afterId: 'cartel_intro',
+  reusable: true,
+  // Una opción por zona; `npc.offer` (lo gestiona el motor) deja solo las ya abiertas.
+  options: ZONES.map((z) => ({
+    id: travelOptionId(z.id),
+    label: `Ir a ${z.name}`,
+    description: `${z.blurb} Sectores ${z.first}–${z.last}. Jefe: ${z.bossName}.`,
+    gains: [{ kind: 'travel', zone: z.id } as Gain],
+  })),
+};
+
+NPCS[VILLAGE_NPCS.peregrina] = {
+  id: VILLAGE_NPCS.peregrina,
+  name: 'La Peregrina',
+  kindLabel: 'Conversación',
+  introId: 'peregrina_intro',
+  afterId: 'peregrina_intro',
+  reusable: true,
+  options: [
+    { id: 'circulo', label: '¿Quién es el Círculo de la Campana Hueca?', description: 'Sus nueve Campanas y lo que buscan.', gains: [{ kind: 'dialogue', id: 'peregrina_circulo' }] },
+    { id: 'ecos', label: '¿Qué son los Ecos Primordiales?', description: 'Los sellos con forma que el Círculo quiere liberar.', gains: [{ kind: 'dialogue', id: 'peregrina_ecos' }] },
+    { id: 'consejo', label: 'Pedir un consejo para el camino', description: 'Sobre el santuario, caer en una zona y repetir zonas.', gains: [{ kind: 'dialogue', id: 'peregrina_consejo' }] },
+  ],
+};
 
 export function getNpc(kind: string): NpcDef | undefined {
   return Object.hasOwn(NPCS, kind) ? NPCS[kind] : undefined;

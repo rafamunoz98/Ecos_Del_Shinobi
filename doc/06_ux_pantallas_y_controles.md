@@ -2,6 +2,8 @@
 
 ## 1. Pantallas
 0. **Selección de personaje** (implementada): al abrir el juego y al reiniciar. Cinco tarjetas con retrato, rol, estadísticas, pasiva y las 3 técnicas del kit (con el nivel en que se aprenden). Teclas 1-5 o clic/toque; marca «Tu último shinobi»; no se puede cerrar sin elegir. En móvil las tarjetas se apilan. `?hero=rayo` en la dirección la salta.
+0b. **Continuar** (implementado): si hay una partida guardada, la pantalla de selección muestra arriba «Continuar tu partida» (héroe, nivel, lugar, zonas completadas, derrotas); tecla C o clic. Elegir un personaje empieza de cero y sustituye el guardado en cuanto se llega a un checkpoint.
+0c. **Aldea de Hotaru** (implementada): primer mapa de cada partida. Hablar con la Peregrina, el mercader, el herrero, el santuario (rezar = curar y guardar) y el **cartel del mundo** (elegir destino; una opción por zona abierta).
 1. Título: nueva expedición, continuar, opciones, créditos.
 2. Refugio: preparar equipo, hablar con maestros, desbloquear mejoras.
 3. Preparación: estilo, técnicas equipadas, consumibles.

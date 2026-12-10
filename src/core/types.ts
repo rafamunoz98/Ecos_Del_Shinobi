@@ -297,6 +297,8 @@ export interface GameState {
   bossesDefeated: number;
   /** Dos afinidades entre las que hay que elegir una nueva (recompensa del primer jefe). Mientras haya oferta, solo se puede elegir. */
   affinityOffer: Affinity[] | null;
+  /** Capa de mundo (Hito 7): aldea y zonas. Null en el modo lineal (pruebas y `?linear`). */
+  world: WorldState | null;
   /** Decisión pendiente con varias opciones (hoy: a qué objeto aplica el Pergamino de Revelación). Mientras exista, solo se puede elegir. */
   pick: PendingPick | null;
   /** Diálogos que ya se mostraron y no deben repetirse solos (introducción del jefe, etc.). */
@@ -451,6 +453,14 @@ export type GameEvent =
   | { type: 'BossDefeated'; enemyId: string }
   | { type: 'EnemyDefeated'; enemyId: string }
   | { type: 'FloorChanged'; floor: number }
+  /** Entras en una zona del mundo (desde el cartel de la aldea). */
+  | { type: 'ZoneEntered'; zone: string }
+  /** Cruzas la salida del sector del jefe: la zona queda completada. */
+  | { type: 'ZoneCleared'; zone: string; unlocked: string[] }
+  /** Llegas a la aldea o rezas en el santuario: la partida debe guardarse. */
+  | { type: 'CheckpointSaved' }
+  /** Caes en una zona y despiertas en la aldea (en el modo con mundo). */
+  | { type: 'PlayerFell' }
   | { type: 'PlayerFell'; damage: number }
   | { type: 'TerrainChanged'; cells: Vec[]; to: TerrainKind }
   | { type: 'HazardsChanged' }
@@ -468,6 +478,20 @@ export interface CommandResult {
   events: GameEvent[];
 }
 
+/** Estado del mundo: dónde estás y qué has abierto. */
+export interface WorldState {
+  /** Zona en la que estás; null = en la aldea. */
+  zone: string | null;
+  /** Zonas que ya se pueden visitar. */
+  unlocked: string[];
+  /** Zonas cuyo jefe ya cayó. */
+  cleared: string[];
+  /** Veces que has repetido cada zona ya completada (cambia el sector generado). */
+  incursions: Record<string, number>;
+  /** Veces que has despertado en la aldea tras caer. */
+  defeats: number;
+}
+
 /** Decisión que el jugador debe tomar antes de seguir: `options` son ids de objetos de su mochila o equipo. */
 export interface PendingPick {
   kind: 'identify';
@@ -480,6 +504,8 @@ export interface NewGameOptions {
   affinity?: Affinity;
   /** Sala en ASCII (pruebas y prototipos). Sin ella, se genera el sector 1 proceduralmente. */
   room?: readonly string[];
+  /** Empieza en la aldea con el mundo por zonas (el juego real). Sin esto es el modo lineal de siempre. */
+  world?: boolean;
   /** Número de sectores. Por defecto BALANCE.maxFloors (o 1 si se usa `room`). */
   floors?: number;
   /** El eco de la expedición anterior (lo guarda el navegador al caer): aparece como mini-jefe en un sector sin jefe. */

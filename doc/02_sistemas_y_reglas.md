@@ -246,3 +246,23 @@ Ligera (Chaleco acolchado, +1, Fuerza 3), media (Cota de láminas, +2, Fuerza 4)
 - Efectividad: `DamageApplied.mult` se muestra como texto flotante («¡Muy eficaz!», «Poco eficaz», «¡Tu punto débil!», «Lo resistes») y `effectivenessNotice` lo lleva al HUD.
 - Guardado: `SCHEMA_VERSION = 13` (nuevo `Player.passive`).
 
+## 16. Mundo, aldea y checkpoint **[Implementado en el Hito 7.1]**
+Capa opcional sobre el motor: `createGame({ world: true })` empieza en la **aldea** (`floor = 0`, `GameState.world`). Sin esa opción el juego es el lineal de siempre (lo usan las pruebas y `?linear`).
+
+### 16.1 Estado
+`WorldState = { zone, unlocked, cleared, incursions, defeats }`: la zona actual (null = aldea), las zonas abiertas y completadas, cuántas veces se ha repetido cada zona completada y cuántas veces has despertado tras caer. Las zonas son datos (`content/world.ts`): `id`, nombre, sectores `first..last`, estética, zona previa y jefe.
+
+### 16.2 Cómo se viaja
+La aldea tiene un cartel (`cartel_mundo`) cuyo menú ofrece una opción por zona abierta (el motor mantiene `npc.offer`). Elegirla (`Choose`) lleva al primer sector de la zona (`maxFloor = last`). Dentro de una zona se baja como siempre; el último sector tiene al jefe y la salida sellada mientras viva.
+
+### 16.3 Completar y repetir
+Cruzar la salida del último sector **completa** la zona, abre las que dependen de ella (`ZoneCleared`) y devuelve a la aldea. Una zona completada puede repetirse: cada repetición cambia la semilla de sus sectores, no hay jefe y no se generan los objetos garantizados de la primera vez (sanación, Poción de Fuerza, cámara oculta, compañero, eco).
+
+### 16.4 Caer
+Con mundo, perder toda la vida no acaba la partida: al final de la ronda se despierta en la aldea (`PlayerFell` en lugar de `PlayerDefeated`) con vida y kiro llenos, sin estados, **sin llaves y con la mitad de las monedas**. Se conservan nivel, técnicas, equipo, joyas, reliquias, afinidades y lo identificado. El progreso de la zona se pierde (se vuelve a entrar por su primer sector).
+
+### 16.5 PNJ de la aldea
+Santuario (`checkpoint`: cura por completo y emite `CheckpointSaved`), cartel (`travel`), Peregrina (`dialogue`: lore y consejos), mercader (repone el género cada vez que se vuelve, según la zona más lejana abierta) y mesa de forja. Los PNJ con `reusable` no se «gastan» y solo se presentan la primera vez.
+
+### 16.6 Guardado
+`SCHEMA_VERSION = 14`. El estado es JSON puro; la presentación lo guarda al recibir `CheckpointSaved` y lo recupera con «Continuar» (se descarta si la versión de esquema no coincide).

@@ -48,6 +48,13 @@ public/
 - El generador sigue sumando lo nuevo con semillas propias (`attempt + 9301` para las ofrendas del altar), de modo que no cambia el resto del mapa.
 - `SCHEMA_VERSION` = 12.
 
+### 3.3 Módulos añadidos en el Hito 7.1 (mundo)
+- `content/world.ts`: `ZONES` (datos), `getZone`, `zonesUnlockedBy`, `travelOptionId`. `content/story.ts`: PNJ de la aldea (`santuario_aldea`, `cartel_mundo`, `peregrina_aldea`, con `reusable`), ganancias `checkpoint` / `travel` / `dialogue` y sus diálogos.
+- `dungeon/village.ts`: mapa fijo de la aldea (ASCII, con los caracteres nuevos V W P m de `ascii.ts`). `LevelParams.revisit` apaga los objetos garantizados al repetir una zona.
+- Motor: `GameState.world: WorldState | null`; `loadLevel` (común a bajar, entrar en una zona y volver a la aldea), `enterZone`, `completeZone`, `returnToVillage`, `wakeInVillage`, `initVillage`. Eventos nuevos: `ZoneEntered`, `ZoneCleared`, `CheckpointSaved`, `PlayerFell`.
+- Presentación: `presentation/saveStore.ts` (guardado y resumen), `ui/characterSelect.ts` con «Continuar», `themeForState` (estética por zona y aldea), sprites del santuario, el cartel y la Peregrina en `art/bosses.ts`.
+- `SCHEMA_VERSION` = 14.
+
 ## 4. Modelo de datos
 Separar definiciones estáticas de instancias de partida. Estado serializable: runId, seed, floor, turn, map, player, enemies, summons, drops, effects y metaProgress. No guardar instancias Phaser.
 

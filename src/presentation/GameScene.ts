@@ -3,6 +3,8 @@ import { getTechnique, needsAim, techniqueAffinity } from '../content/techniques
 import { echoFromState } from '../content/echo';
 import { clearEcho, loadEcho, saveEcho } from './echoStore';
 import { loadHero, saveHero } from './heroStore';
+import { loadSave, saveGame, summarize } from './saveStore';
+import { getNpc } from '../content/story';
 import { isPotion } from '../content/arcana';
 import { BALANCE } from '../content/balance';
 import { itemName } from '../content/names';
@@ -147,6 +149,9 @@ export class GameScene extends Phaser.Scene {
   private texCount = 0;
   private ctx: CanvasRenderingContext2D | null = null;
 
+  /** `?linear` en la dirección: el modo de siempre, sin aldea ni mapa (pruebas y comparaciones). */
+  private readonly linear = new URLSearchParams(window.location.search).has('linear');
+
   constructor(private readonly initialSeed: number) {
     super('GameScene');
   }
@@ -259,15 +264,20 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.startRun(seed, loadHero() ?? undefined, true);
-    this.select.open(loadHero(), (hero) => {
-      saveHero(hero);
-      this.startRun(seed, hero);
-    });
+    const save = this.linear ? null : loadSave();
+    this.select.open(
+      loadHero(),
+      (hero) => {
+        saveHero(hero);
+        this.startRun(seed, hero);
+      },
+      save ? { summary: summarize(save), onResume: () => this.startRun(seed, undefined, false, save) } : null,
+    );
   }
 
   /** `selecting`: partida provisional que se ve detrás de la pantalla de selección (sin prólogo ni música de juego). */
-  private startRun(seed: number, hero?: Affinity, selecting = false): void {
-    this.state = createGame({ seed, echo: loadEcho(), affinity: hero });
+  private startRun(seed: number, hero?: Affinity, selecting = false, resume?: GameState): void {
+    this.state = resume ?? createGame({ seed, echo: loadEcho(), affinity: hero, world: !this.linear });
     this.aim = null;
     this.travel = null;
     this.hoverFor = null;
@@ -286,9 +296,11 @@ export class GameScene extends Phaser.Scene {
     this.dialogue.clear();
     this.refreshHud();
     audio.setMusic(moodFor(this.state));
-    if (!selecting && !this.introShown) {
+    if (resume) {
+      this.hud.notice('Partida cargada: sigues donde guardaste.');
+    } else if (!selecting && !this.introShown) {
       this.introShown = true;
-      this.dialogue.show('prologo');
+      this.dialogue.show(this.state.world ? 'prologo_aldea' : 'prologo');
     }
   }
 
@@ -615,9 +627,10 @@ export class GameScene extends Phaser.Scene {
     audio.setMusic(moodFor(this.state));
     // La cripta recuerda a quien cae (será el eco de la próxima expedición) y olvida al eco vencido.
     if (result.events.some((e) => e.type === 'PlayerDefeated')) saveEcho(echoFromState(this.state));
+    if (result.events.some((e) => e.type === 'CheckpointSaved')) saveGame(this.state);
     if (result.events.some((e) => e.type === 'EchoDefeated')) clearEcho();
     this.world.resetPan();
-    this.hud.notice(effectivenessNotice(this.lastEvents) ?? '');
+    this.hud.notice(effectivenessNotice(this.lastEvents) ?? (this.lastEvents.some((e) => e.type === 'CheckpointSaved') ? 'Partida guardada.' : ''));
     this.world.setState(this.state, result.events as GameEvent[], now());
     this.refreshHud();
     this.showStory(result.events as GameEvent[]);
@@ -639,10 +652,22 @@ export class GameScene extends Phaser.Scene {
       lines.forEach((ev, i) => this.dialogue.show(ev.id, i === lines.length - 1 ? open : undefined));
       return;
     }
+    const choiceOf = events.find((e): e is Extract<GameEvent, { type: 'NpcChoice' }> => e.type === 'NpcChoice');
+    const chosenNpc = choiceOf ? this.state.npcs.find((n) => n.id === choiceOf.npcId) : undefined;
+    const reopen = !!chosenNpc && !!getNpc(chosenNpc.kind)?.reusable;
+    let shown = false;
     for (const ev of events) {
       if (ev.type !== 'Dialogue') continue;
+      shown = true;
       const open = talked && !this.state.npcs.find((n) => n.id === talked.npcId)?.used ? () => this.choice.open(this.state, talked.npcId) : undefined;
-      this.dialogue.show(ev.id, talked ? open : undefined);
+      // Tras escuchar a la Peregrina se vuelve a su menú para seguir preguntando.
+      const again = reopen && choiceOf ? () => this.choice.open(this.state, choiceOf.npcId) : undefined;
+      this.dialogue.show(ev.id, talked ? open : again);
+    }
+    // PNJ de la aldea ya presentado: no hay diálogo que mostrar, se abre directamente su menú.
+    if (talked && !shown) {
+      const npc = this.state.npcs.find((n) => n.id === talked.npcId);
+      if (npc && !npc.used) this.choice.open(this.state, npc.id);
     }
     // Una técnica aprendida sin ranura libre: se ofrece cambiarla por una equipada.
     const learned = events.find((e): e is Extract<GameEvent, { type: 'TechniqueLearned' }> => e.type === 'TechniqueLearned' && !e.equipped);
