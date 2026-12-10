@@ -3,13 +3,13 @@ import { getArcana, isArcana } from '../content/arcana';
 import { BALANCE } from '../content/balance';
 import { STATUS_HELP, STATUS_NAMES, WEAPON_KIND_NAMES, describeEffects, describeShape, describeWeaponPattern } from '../content/describe';
 import { getMod, isCursedGear } from '../content/enchants';
-import { CURRENCY, KEYS, getEquipment } from '../content/items';
+import { ARMOR_CLASS_NAMES, CURRENCY, KEYS, getEquipment } from '../content/items';
 import { gearLabel, iconIdFor, itemName } from '../content/names';
 import { getTrinket, isCursedTrinket, trinketDescription } from '../content/trinkets';
 import { NOTES, getNote, getRelic } from '../content/story';
 import { TECHNIQUES, affinitiesOf, fusionFor, getTechnique, techniqueIconId, techniquesFor, type TechniqueDef } from '../content/techniques';
 import { FISTS, FISTS_ID, THROWABLES, getWeapon } from '../content/weapons';
-import { canWield, effectiveDefense, effectivePower, strengthOf, weaponLevel, weaponReq } from '../core/combat';
+import { armorReq, canWear, canWield, effectiveDefense, effectivePower, strengthOf, weaponLevel, weaponReq } from '../core/combat';
 import type { GameState } from '../core/types';
 import { heroFor } from '../content/heroes';
 import { drawNinja } from '../presentation/art/actors';
@@ -223,7 +223,7 @@ export class Menu {
       this.row(
         p.equipment.armor ?? 'chaleco_acolchado',
         `Vestimenta: ${p.equipment.armor ? gearLabel(p.equipment.armor, 0, s) : 'ninguna'}`,
-        a ? `+${a.bonus + (aMod?.defense ?? 0)} de defensa${aMod ? ` · ${aMod.description}` : ''}` : 'Encuentra vestimenta en los cofres.',
+        a ? `${a.armorClass ? `${ARMOR_CLASS_NAMES[a.armorClass]} · ` : ''}+${a.bonus + (aMod?.defense ?? 0)} de defensa${aMod ? ` · ${aMod.description}` : ''}` : 'Encuentra vestimenta en los cofres.',
       ),
     );
     right.append(h('h4', undefined, 'Equipo'), gear);
@@ -586,17 +586,19 @@ export class Menu {
       const c = h('div', `card${on ? ' equipped' : ''}`);
       const top = h('div', 'ctop');
       const t = h('div', 'rt');
-      t.append(h('b', mod?.kind === 'curse' ? 'cursed' : undefined, gearLabel(id, 0, s)), h('span', undefined, on ? 'Puesta' : 'Vestimenta'));
+      t.append(h('b', mod?.kind === 'curse' ? 'cursed' : undefined, gearLabel(id, 0, s)), h('span', undefined, `${a.armorClass ? ARMOR_CLASS_NAMES[a.armorClass] : 'Vestimenta'}${on ? ' · puesta' : ''}`));
       top.append(icon(iconIdFor(id, s), 52), t);
       c.append(top, h('p', undefined, a.description));
       const tags = h('div', 'tags');
-      tags.append(h('span', 'tag', `+${a.bonus + (mod?.defense ?? 0)} de defensa`));
+      const aReq = armorReq(id);
+      const wearable = canWear(p, id);
+      tags.append(h('span', 'tag', `+${a.bonus + (mod?.defense ?? 0)} de defensa`), h('span', `tag${wearable ? '' : ' cursed'}`, `Fuerza ${aReq}${wearable ? '' : ` (te faltan ${aReq - strengthOf(p)})`}`));
       if (mod) tags.append(h('span', `tag${mod.kind === 'curse' ? ' cursed' : ''}`, mod.description));
       else if (!known) tags.append(h('span', 'tag', `Sin identificar: ¿encantada? ¿maldita? · ${wearProgress(p, id)}`));
       c.append(tags);
-      const b = h('button', 'use', on ? 'Puesta' : armorCursed ? 'Tu vestimenta está maldita' : 'Ponerse (gasta un turno)');
+      const b = h('button', 'use', on ? 'Puesta' : armorCursed ? 'Tu vestimenta está maldita' : !wearable ? `Muy pesada (Fuerza ${aReq})` : 'Ponerse (gasta un turno)');
       b.type = 'button';
-      b.disabled = on || armorCursed;
+      b.disabled = on || armorCursed || !wearable;
       b.addEventListener('click', () => {
         this.close();
         this.actions.equipArmor(id);

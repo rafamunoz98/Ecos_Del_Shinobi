@@ -8,9 +8,10 @@ import { itemName } from '../content/names';
 import { canWield } from '../core/combat';
 import { FISTS_ID, THROWABLES, getWeapon } from '../content/weapons';
 import { applyCommand, previewAttack, previewTechnique, previewThrow } from '../core/engine';
-import { DIRS8, chebyshev, equals, inBounds, manhattan, stepOk, terrainAt } from '../core/grid';
+import { chebyshev, equals, inBounds, manhattan, stepOk, terrainAt } from '../core/grid';
 import { createGame } from '../core/newGame';
 import { canSeeEntity, visibleCells } from '../core/sight';
+import { effectivenessNotice, interactTarget } from '../core/interactTarget';
 import { knownPath, travelInterrupted } from '../core/travel';
 import type { Command, GameEvent, GameState, Vec } from '../core/types';
 import { AffinityBox } from '../ui/affinityBox';
@@ -550,13 +551,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Inspeccionar/Interactuar: habla con un maestro o altar, abre un cofre o cruza la escalera (casilla propia o adyacentes). */
   private interact(): void {
-    const { player, map, chests, npcs } = this.state;
-    const candidates = [player.pos, ...DIRS8.map((d) => ({ x: player.pos.x + d.x, y: player.pos.y + d.y }))];
-    const target =
-      candidates.find((c) => npcs.some((n) => equals(n.pos, c))) ??
-      candidates.find((c) => chests.some((ch) => equals(ch.pos, c) && !ch.opened)) ??
-      candidates.find((c) => terrainAt(map, c) === 'locked') ??
-      candidates.find((c) => terrainAt(map, c) === 'exit');
+    const target = interactTarget(this.state);
     if (!target) {
       this.hud.notice('No hay nada con lo que interactuar aquí.');
       return;
@@ -592,7 +587,7 @@ export class GameScene extends Phaser.Scene {
     if (result.events.some((e) => e.type === 'PlayerDefeated')) saveEcho(echoFromState(this.state));
     if (result.events.some((e) => e.type === 'EchoDefeated')) clearEcho();
     this.world.resetPan();
-    this.hud.notice('');
+    this.hud.notice(effectivenessNotice(this.lastEvents) ?? '');
     this.world.setState(this.state, result.events as GameEvent[], now());
     this.refreshHud();
     this.showStory(result.events as GameEvent[]);

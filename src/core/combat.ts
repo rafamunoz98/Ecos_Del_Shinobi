@@ -47,6 +47,16 @@ export function weaponReq(p: Player, weaponId: string): number {
   return Math.max(1, w.req - weaponLevel(p, weaponId));
 }
 
+/** Fuerza que exige una vestimenta (0 si no exige nada). */
+export function armorReq(armorId: string): number {
+  return getEquipment(armorId)?.req ?? 0;
+}
+
+/** ¿Tiene fuerza para vestirla? */
+export function canWear(p: Player, armorId: string): boolean {
+  return strengthOf(p) >= armorReq(armorId);
+}
+
 /** ¿Tiene fuerza para empuñarla? */
 export function canWield(p: Player, weaponId: string): boolean {
   return strengthOf(p) >= weaponReq(p, weaponId);

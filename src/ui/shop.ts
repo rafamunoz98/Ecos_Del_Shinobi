@@ -29,7 +29,7 @@ export function offerDescription(itemId: string): string {
   const w = getWeapon(itemId);
   if (w) return `${w.description}${getMod(itemId) ? ` ${getMod(itemId)?.description}` : ''}`;
   const e = getEquipment(itemId);
-  if (e) return `+${e.bonus} de defensa. ${getMod(itemId)?.description ?? ''}`.trim();
+  if (e) return `${e.armorClass ? `Armadura ${e.armorClass}` : 'Vestimenta'}: +${e.bonus} de defensa, exige Fuerza ${e.req ?? 0}. ${getMod(itemId)?.description ?? ''}`.trim();
   return '';
 }
 

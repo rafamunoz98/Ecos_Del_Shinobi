@@ -16,7 +16,7 @@ import { FISTS, FISTS_ID, getThrowable, getWeapon, weaponLabel, type WeaponDef }
 import { FORGE_KIND, echoFloorOf, generateLevel, type GeneratedLevel } from '../dungeon/generator';
 import { isEchoKind } from '../content/echo';
 import { createBoss, createEnemy } from '../dungeon/spawn';
-import { calcDamage, canWield, effectiveDefense, effectivePower, weaponLevel } from './combat';
+import { calcDamage, canWear, canWield, effectiveDefense, effectivePower, weaponLevel } from './combat';
 import { DIRS, DIRS8, adjacent, chebyshev, equals, findPath, hasLineOfSight, idx, inBounds, isStandable, isWalkable, lineCells, manhattan, mutualSight, stepOk, terrainAt } from './grid';
 import { RANDOM_TRINKET, getTrinket, isCursedTrinket, isTrinket, purifiedTrinket, rollTrinket, trinketDescription, trinketSlotOf, trinketTrueName, wornEffects, type TrinketEffects } from '../content/trinkets';
 import { FLAMMABLE, PERMANENT_HAZARD, addHazard, connectedWater, crackedNear, hashRoll, hazardAt, removeHazard } from './terrain';
@@ -71,7 +71,7 @@ export const REASON_TEXT: Record<InvalidReason, string> = {
   no_item: 'No te quedan de ese objeto.',
   not_throwable: 'Eso no se puede lanzar.',
   already_equipped: 'Ya la llevas equipada.',
-  too_weak: 'Es demasiado pesada para ti: necesitas más Fuerza (Poción de Fuerza) o mejorarla en la forja.',
+  too_weak: 'Es demasiado pesada para ti: necesitas más Fuerza (Poción de Fuerza) o, si es un arma, mejorarla en la forja.',
   already_known: 'Ya conoces esa técnica.',
   not_in_grimoire: 'Esa técnica no está en tu grimorio.',
   cursed: 'Un sello maldito te impide soltarla: purifícala (Sello de Purificación o forja).',
@@ -495,6 +495,7 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       if (!getEquipment(cmd.armorId)) return 'unknown_item';
       if (!p.armors.includes(cmd.armorId)) return 'no_item';
       if (p.equipment.armor === cmd.armorId) return 'already_equipped';
+      if (!canWear(p, cmd.armorId)) return 'too_weak';
       return isCursedGear(p.equipment.armor) ? 'cursed' : null;
     case 'Buy': {
       const npc = state.npcs.find((n) => n.id === cmd.npcId && n.kind === MERCHANT_KIND);
@@ -1138,7 +1139,10 @@ function placeMerchant(ctx: Ctx, near: Vec): void {
   const s = ctx.state;
   let exit: Vec | null = null;
   for (let y = 0; y < s.map.height && !exit; y++) for (let x = 0; x < s.map.width; x++) if (s.map.tiles[y * s.map.width + x] === 'exit') exit = { x, y };
-  const candidates = freeCellsAround(s, near, 8).filter((c) => terrainAt(s.map, c) === 'floor' && !equals(c, s.player.pos) && !s.drops.some((d) => equals(d.pos, c)));
+  const open = freeCellsAround(s, near, 8).filter((c) => terrainAt(s.map, c) === 'floor' && !equals(c, s.player.pos) && !s.drops.some((d) => equals(d.pos, c)));
+  // Nunca pegado a la escalera (el mercader estorbaba al bajar): solo si no queda otro hueco se acepta cerca de ella.
+  const apart = exit ? open.filter((c) => chebyshev(c, exit as Vec) > 2) : open;
+  const candidates = apart.length > 0 ? apart : open;
   for (const c of candidates) {
     if (exit) {
       const blocked = (q: Vec): boolean => equals(q, c) || !isWalkable(s.map, q) || chestAt(s, q) !== undefined || npcAt(s, q) !== undefined;
@@ -2414,7 +2418,7 @@ function runAllies(ctx: Ctx): void {
       if (foe && adjacent(s.map, ally.pos, foe.pos)) {
         const factor = def.companion ? affinityFactor([def.companion], foe.affinity) : 1;
         const dmg = scaleDamage(calcDamage(ally.power, 0, defenseOf(foe)), factor);
-        damageEnemy(ctx, foe, dmg, 'aliado');
+        damageEnemy(ctx, foe, dmg, 'aliado', factor);
         say(ctx, `${def.name} golpea a ${enemyName(foe)} (${dmg} de daño${factor > 1 ? ', ¡su punto débil!' : factor < 1 ? ', resiste' : ''}).`);
         break;
       }

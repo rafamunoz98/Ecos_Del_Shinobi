@@ -124,6 +124,7 @@ describe('equipo encantado y maldito', () => {
   it('la armadura maldita resta defensa y se queda pegada; la encantada suma', () => {
     const s = makeGame(room, (g) => {
       g.player.armors.push('cota_de_laminas~quebradiza', 'cota_de_laminas~roca');
+      g.player.strength = 4;
     });
     const bad = applyCommand(s, { type: 'EquipArmor', armorId: 'cota_de_laminas~quebradiza' }).state;
     expect(effectiveDefense(bad.player)).toBe(s.player.defense + 2 - 2);

@@ -474,6 +474,13 @@ export class WorldRenderer {
           const burn = ev.source === 'quemadura';
           this.text(at, `${ev.amount}`, burn ? '#ff9a4a' : isPlayer ? '#ff6b6b' : '#fff1b0', now, t - now, isPlayer ? 0.46 : 0.4);
           if (!burn) add(impactFx(t, at, isPlayer ? '#ff8080' : '#ffffff', ev.amount >= 6));
+          // La afinidad cambió el daño: un aviso sobre el mapa para que se note que el golpe fue muy bueno (o malo).
+          if (ev.mult !== undefined && ev.mult !== 1) {
+            const strong = ev.mult > 1;
+            const label = isPlayer ? (strong ? '¡Tu punto débil!' : 'Lo resistes') : strong ? '¡Muy eficaz!' : 'Poco eficaz';
+            const color = strong ? '#ffb347' : '#9fb3c8';
+            this.text(at, label, color, now, t - now + 0.12, strong ? 0.34 : 0.3, 1.35);
+          }
           if (isPlayer) {
             this.shake = Math.max(this.shake, Math.min(0.18, 0.05 + ev.amount * 0.012));
             this.hurt = Math.max(this.hurt, Math.min(0.9, 0.35 + ev.amount * 0.07));

@@ -16,13 +16,20 @@ export interface EquipmentDef {
   slot: EquipSlot;
   /** Vestimenta: suma a la defensa. */
   bonus: number;
+  /** Vestimenta: clase (de menos a más aguante). Cuanto más pesada, más Fuerza exige. */
+  armorClass?: ArmorClass;
+  /** Vestimenta: Fuerza mínima para ponérsela. */
+  req?: number;
   description: string;
 }
 
+export type ArmorClass = 'ligera' | 'media' | 'pesada';
+export const ARMOR_CLASS_NAMES: Record<ArmorClass, string> = { ligera: 'Armadura ligera', media: 'Armadura media', pesada: 'Armadura pesada' };
+
 export const EQUIPMENT: Record<string, EquipmentDef> = {
-  chaleco_acolchado: { id: 'chaleco_acolchado', name: 'Chaleco acolchado', slot: 'armor', bonus: 1, description: '+1 de defensa.' },
-  cota_de_laminas: { id: 'cota_de_laminas', name: 'Cota de láminas', slot: 'armor', bonus: 2, description: '+2 de defensa.' },
-  coraza_de_pizarra: { id: 'coraza_de_pizarra', name: 'Coraza de pizarra', slot: 'armor', bonus: 3, description: '+3 de defensa.' },
+  chaleco_acolchado: { id: 'chaleco_acolchado', name: 'Chaleco acolchado', slot: 'armor', bonus: 1, armorClass: 'ligera', req: 3, description: 'Armadura ligera: +1 de defensa. Exige Fuerza 3.' },
+  cota_de_laminas: { id: 'cota_de_laminas', name: 'Cota de láminas', slot: 'armor', bonus: 2, armorClass: 'media', req: 4, description: 'Armadura media: +2 de defensa. Exige Fuerza 4.' },
+  coraza_de_pizarra: { id: 'coraza_de_pizarra', name: 'Coraza de pizarra', slot: 'armor', bonus: 4, armorClass: 'pesada', req: 5, description: 'Armadura pesada: +4 de defensa, la que más aguanta. Exige Fuerza 5.' },
 };
 
 /** Acepta ids con modificador («cota_de_laminas~roca»): devuelve la definición de la vestimenta base. */
