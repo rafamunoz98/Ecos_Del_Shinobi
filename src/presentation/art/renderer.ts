@@ -496,6 +496,10 @@ export class WorldRenderer {
           if (kind === 'self') {
             add(ringFx(now, pPos, affinityColor(aff), 1.1, 0.7));
             add(sparkleFx(now, pPos, '#bfe0ff', 10));
+          } else if (kind === 'place') {
+            add(puffFx(now, ev.target, '#d8f2e6', 8, 0.4));
+            add(ringFx(now, ev.target, affinityColor(aff), 0.9, 0.5));
+            add(sparkleFx(now + 0.05, ev.target, '#bfe0ff', 8));
           } else if (kind === 'blink') {
             add(trailFx(now, prev.player.pos, pPos));
             add(puffFx(now, prev.player.pos, '#d8f2e6', 6, 0.35));

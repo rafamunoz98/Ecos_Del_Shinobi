@@ -82,7 +82,7 @@ export const BALANCE = {
     lacquerChance: 0.4,
   },
   /** Mesas de forja: solo aparecen en estos sectores. */
-  forgeFloors: [2, 3, 5],
+  forgeFloors: [2, 3, 5, 8, 10, 12],
   /** Probabilidad de que un arma o vestimenta nueva venga maldita o encantada (el resto, corriente). */
   gear: { curseChance: 0.2, enchantChance: 0.28 },
   /** Monedas que cuesta purificar una pieza maldita en la forja. */

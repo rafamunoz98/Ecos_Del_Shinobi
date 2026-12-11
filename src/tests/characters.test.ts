@@ -183,7 +183,7 @@ describe('pasivas', () => {
         g.player.techniques = ['clon_de_sombra'];
         if (!passive) g.player.passive = null;
       });
-      return applyCommand(s, { type: 'UseTechnique', techniqueId: 'clon_de_sombra', target: s.player.pos }).state.allies[0];
+      return applyCommand(s, { type: 'UseTechnique', techniqueId: 'clon_de_sombra', target: { x: 3, y: 1 } }).state.allies[0];
     };
     const base = cast(false);
     const boosted = cast(true);

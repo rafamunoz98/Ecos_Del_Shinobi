@@ -51,6 +51,8 @@ export function describeShape(def: TechniqueDef): string {
       return 'Se aplica sobre ti.';
     case 'blink':
       return `Te desplazas al instante a una casilla libre visible (alcance ${t.range}).`;
+    case 'place':
+      return `Eliges una casilla libre y visible (alcance ${t.range}) donde aparece lo invocado.`;
     case 'barrier':
       return `Tres casillas en perpendicular (alcance ${t.range}).`;
     case 'dash':

@@ -7,6 +7,7 @@ import type { Affinity, StatusId } from '../core/types';
  *  burst    explosión alrededor del jugador, sin apuntar.
  *  self     solo el jugador, sin apuntar.
  *  blink    desplazamiento instantáneo del jugador a una casilla libre visible.
+ *  place    eliges una casilla libre y visible dentro del alcance: ahí aparece lo invocado (el jugador no se mueve).
  *  barrier  tres casillas en perpendicular a la dirección de lanzamiento, alrededor del objetivo.
  *  dash     carrera en línea recta hasta `length` casillas: te detienes ante el primer enemigo u obstáculo y lo golpeas.
  * `shape` (area y burst): 'diamond' (distancia en cruz, por defecto) o 'square' (incluye las diagonales).
@@ -18,6 +19,7 @@ export type TechniqueTarget =
   | { kind: 'burst'; radius: number; shape?: TechniqueShape }
   | { kind: 'self' }
   | { kind: 'blink'; range: number }
+  | { kind: 'place'; range: number }
   | { kind: 'barrier'; range: number }
   | { kind: 'dash'; length: number };
 
@@ -327,8 +329,8 @@ define([
   // ---------- Comunes ----------
   {
     id: 'clon_de_sombra', name: 'Clon de Sombra', affinity: null, minLevel: L, learnable: true, kiroCost: 4,
-    target: { kind: 'self' }, summon: { kind: 'clon_de_sombra', count: 1, turns: 10 },
-    description: 'Creas un clon de humo que lucha a tu lado durante 10 rondas.',
+    target: { kind: 'place', range: 5 }, summon: { kind: 'clon_de_sombra', count: 1, turns: 10 },
+    description: 'Creas un clon de humo en la casilla libre y visible que elijas (hasta 5 casillas): lucha durante 10 rondas.',
   },
   {
     id: 'sustitucion', name: 'Sustitución', affinity: null, minLevel: L, learnable: true, kiroCost: 4,
@@ -452,5 +454,5 @@ export function learnableFor(affinity: Affinity | readonly Affinity[]): string[]
 
 /** ¿Hay que elegir una casilla antes de lanzarla? */
 export function needsAim(def: TechniqueDef): boolean {
-  return def.target.kind === 'area' || def.target.kind === 'line' || def.target.kind === 'blink' || def.target.kind === 'barrier' || def.target.kind === 'dash';
+  return def.target.kind === 'area' || def.target.kind === 'line' || def.target.kind === 'blink' || def.target.kind === 'place' || def.target.kind === 'barrier' || def.target.kind === 'dash';
 }

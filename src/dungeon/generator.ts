@@ -7,6 +7,7 @@ import { GROUND_LOOT, MANUAL_FUSION, MANUAL_ITEM, VAULT_EXTRAS, VAULT_GEAR, coin
 import { echoKind, echoStats, ECHO_FLOORS, type EchoRecord } from '../content/echo';
 import { ALTAR_KIND, NPC_BY_FLOOR, altarOffer, captiveKind, notesForFloor } from '../content/story';
 import type { Affinity, ChallengeKind, Chest, Drop, Enemy, GameMap, Hazard, Npc, Scroll, TerrainKind, Vec } from '../core/types';
+import { arenaLevel } from './arena';
 import { createBoss, createEnemy, pickEnemyDef } from './spawn';
 
 export interface Room {
@@ -73,6 +74,12 @@ export interface LevelParams {
   echo?: EchoRecord;
   /** Repetición de una zona ya completada: sin los objetos garantizados de la primera vez (sanación, Fuerza, cámara oculta). */
   revisit?: boolean;
+  /** Piso propio del jefe (mundo por zonas): una arena fija con el jefe `bossId` y nada más. Sin esto, el jefe vive en un sector normal. */
+  arena?: boolean;
+  /** Jefe del sector (por defecto, el de `BOSS_BY_FLOOR`). */
+  bossId?: string;
+  /** Sectores que son arena de jefe: delimitan las «fases» para los objetos garantizados (por defecto, los del modo lineal). */
+  bossFloors?: readonly number[];
 }
 
 const MAX_ATTEMPTS = 50;
@@ -81,28 +88,28 @@ const MAX_ATTEMPTS = 50;
  * Cada fase (los sectores previos a un jefe) tiene asegurada una poción de sanación en el suelo, en un sector sin jefe de esa fase
  * que se sortea con la semilla (misma semilla = mismo sector).
  */
-export function healFloorOfPhase(seed: number, floor: number): number {
-  return phaseFloor(seed, floor, 4242);
+export function healFloorOfPhase(seed: number, floor: number, bossFloors: readonly number[] = BOSS_FLOORS): number {
+  return phaseFloor(seed, floor, 4242, bossFloors);
 }
 
 /**
  * Cada fase tiene además asegurada UNA Poción de Fuerza (la de ese jefe) en otro sector sin jefe de la fase, para tenerla antes
  * de llegar a él. Misma semilla = mismo sector.
  */
-export function strengthFloorOfPhase(seed: number, floor: number): number {
-  return phaseFloor(seed, floor, 7373);
+export function strengthFloorOfPhase(seed: number, floor: number, bossFloors: readonly number[] = BOSS_FLOORS): number {
+  return phaseFloor(seed, floor, 7373, bossFloors);
 }
 
 /**
  * Cada fase (los sectores previos a un jefe) esconde UNA cámara oculta en un sector sin jefe de esa fase (misma semilla = mismo sector).
  */
-export function secretFloorOfPhase(seed: number, floor: number): number {
-  return phaseFloor(seed, floor, 5151);
+export function secretFloorOfPhase(seed: number, floor: number, bossFloors: readonly number[] = BOSS_FLOORS): number {
+  return phaseFloor(seed, floor, 5151, bossFloors);
 }
 
-function phaseFloor(seed: number, floor: number, salt: number): number {
-  const bossFloor = BOSS_FLOORS.find((b) => b >= floor);
-  const start = Math.max(0, ...BOSS_FLOORS.filter((b) => b < floor)) + 1;
+function phaseFloor(seed: number, floor: number, salt: number, bossFloors: readonly number[]): number {
+  const bossFloor = bossFloors.find((b) => b >= floor);
+  const start = Math.max(0, ...bossFloors.filter((b) => b < floor)) + 1;
   const end = bossFloor ?? Math.max(floor, start);
   const candidates: number[] = [];
   for (let f = start; f < end; f++) candidates.push(f);
@@ -171,7 +178,7 @@ function carveCorridor(tiles: TerrainKind[], width: number, a: Vec, b: Vec, hori
   }
 }
 
-function buildLevel(rng: Rng, width: number, height: number, floor: number, withBoss: boolean, guaranteeHeal: boolean, extra: Rng, guaranteeStrength: boolean, wantSecret: boolean): GeneratedLevel | null {
+function buildLevel(rng: Rng, width: number, height: number, floor: number, withBoss: boolean, guaranteeHeal: boolean, extra: Rng, guaranteeStrength: boolean, wantSecret: boolean, bossId?: string): GeneratedLevel | null {
   const tiles: TerrainKind[] = new Array<TerrainKind>(width * height).fill('wall');
   const rooms: Room[] = [];
 
@@ -355,7 +362,7 @@ function buildLevel(rng: Rng, width: number, height: number, floor: number, with
     }
     spot ??= { x: exit.x + 1, y: exit.y };
     used.add(idx(map, spot));
-    enemies.push(createBoss(ENEMIES[BOSS_BY_FLOOR[floor] ?? BOSS_ID], `enemy-${enemies.length}`, spot));
+    enemies.push(createBoss(ENEMIES[bossId ?? BOSS_BY_FLOOR[floor] ?? BOSS_ID], `enemy-${enemies.length}`, spot));
   }
 
   const npcs: Npc[] = [];
@@ -837,12 +844,14 @@ function placeEcho(level: GeneratedLevel, rng: Rng, rec: EchoRecord, floor: numb
 export function generateLevel(params: LevelParams): GeneratedLevel {
   const width = params.width ?? BALANCE.level.width;
   const height = params.height ?? BALANCE.level.height;
+  if (params.arena) return arenaLevel(params.bossId ?? BOSS_BY_FLOOR[params.floor] ?? BOSS_ID, params.floor);
+  const bf = params.bossFloors ?? BOSS_FLOORS;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const plain = !(params.boss ?? false) && !params.revisit;
-    const heal = healFloorOfPhase(params.seed, params.floor) === params.floor && plain;
-    const strength = strengthFloorOfPhase(params.seed, params.floor) === params.floor && plain;
-    const secret = secretFloorOfPhase(params.seed, params.floor) === params.floor && plain;
-    const level = buildLevel(new Rng(mixSeed(params.seed, params.floor, attempt)), width, height, params.floor, params.boss ?? false, heal, new Rng(mixSeed(params.seed, params.floor, attempt + 9001)), strength, secret);
+    const heal = healFloorOfPhase(params.seed, params.floor, bf) === params.floor && plain;
+    const strength = strengthFloorOfPhase(params.seed, params.floor, bf) === params.floor && plain;
+    const secret = secretFloorOfPhase(params.seed, params.floor, bf) === params.floor && plain;
+    const level = buildLevel(new Rng(mixSeed(params.seed, params.floor, attempt)), width, height, params.floor, params.boss ?? false, heal, new Rng(mixSeed(params.seed, params.floor, attempt + 9001)), strength, secret, params.bossId);
     if (level) {
       // Qué ofrece cada altar (3 de las 9 opciones): se sortea con su propio generador, sin tocar el resto del sector.
       const altarRng = new Rng(mixSeed(params.seed, params.floor, attempt + 9301));

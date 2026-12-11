@@ -470,7 +470,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     let cursor: Vec = player.pos;
-    if (def.target.kind === 'line') cursor = this.step(player.pos, this.facing);
+    if (def.target.kind === 'line' || def.target.kind === 'place') cursor = this.step(player.pos, this.facing);
     else if (def.target.kind === 'area' || def.target.kind === 'barrier') cursor = this.nearestVisibleEnemy() ?? cursor;
     this.aim = { kind: 'technique', techniqueId: id, cursor };
     this.hud.notice('');

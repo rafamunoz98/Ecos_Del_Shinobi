@@ -89,27 +89,28 @@ export const GROUND_LOOT: readonly LootEntry[] = [
 
 /** Cofre de madera: equipo y reservas generosas. */
 export const CHEST_LOOT: readonly LootEntry[] = [
+  // Las armas cuerpo a cuerpo son raras (cuentan menos de una de cada ocho): lo normal son vestimentas, joyas y reservas.
   { kind: 'weapon', id: 'kunai_de_hierro', weight: 1, minFloor: 1 },
   { kind: 'weapon', id: 'latigo_de_cadena', weight: 1, minFloor: 1 },
-  { kind: 'weapon', id: 'hoja_afilada', weight: 2, minFloor: 2 },
+  { kind: 'weapon', id: 'hoja_afilada', weight: 1, minFloor: 2 },
   { kind: 'weapon', id: 'lanza_de_bambu', weight: 1, minFloor: 2 },
   { kind: 'weapon', id: 'hoja_de_ceniza', weight: 1, minFloor: 3 },
-  { kind: 'equipment', id: 'chaleco_acolchado', weight: 1, minFloor: 1 },
-  { kind: 'equipment', id: 'cota_de_laminas', weight: 2, minFloor: 2 },
-  { kind: 'equipment', id: 'coraza_de_pizarra', weight: 1, minFloor: 3 },
-  { kind: 'item', id: RANDOM_TRINKET, weight: 2, minFloor: 1 },
-  { kind: 'item', id: RANDOM_POTION, weight: 3, minFloor: 1, amount: 2 },
-  { kind: 'item', id: RANDOM_SCROLL, weight: 3, minFloor: 1, amount: 2 },
-  { kind: 'throwable', id: 'shuriken', weight: 1, minFloor: 1, amount: 3 },
-  { kind: 'throwable', id: 'senbon', weight: 1, minFloor: 1, amount: 3 },
-  { kind: 'throwable', id: 'kunai_arrojadizo', weight: 1, minFloor: 2, amount: 2 },
+  { kind: 'equipment', id: 'chaleco_acolchado', weight: 3, minFloor: 1 },
+  { kind: 'equipment', id: 'cota_de_laminas', weight: 6, minFloor: 2 },
+  { kind: 'equipment', id: 'coraza_de_pizarra', weight: 3, minFloor: 3 },
+  { kind: 'item', id: RANDOM_TRINKET, weight: 6, minFloor: 1 },
+  { kind: 'item', id: RANDOM_POTION, weight: 9, minFloor: 1, amount: 2 },
+  { kind: 'item', id: RANDOM_SCROLL, weight: 9, minFloor: 1, amount: 2 },
+  { kind: 'throwable', id: 'shuriken', weight: 3, minFloor: 1, amount: 3 },
+  { kind: 'throwable', id: 'senbon', weight: 3, minFloor: 1, amount: 3 },
+  { kind: 'throwable', id: 'kunai_arrojadizo', weight: 3, minFloor: 2, amount: 2 },
 ];
 
 /** Cofre lacado (exige llave de laca): siempre equipo bueno. */
 export const LACQUER_LOOT: readonly LootEntry[] = [
-  { kind: 'weapon', id: 'hoja_afilada', weight: 3, minFloor: 1 },
-  { kind: 'weapon', id: 'lanza_de_bambu', weight: 3, minFloor: 1 },
-  { kind: 'weapon', id: 'hoja_de_ceniza', weight: 3, minFloor: 2 },
+  { kind: 'weapon', id: 'hoja_afilada', weight: 1, minFloor: 1 },
+  { kind: 'weapon', id: 'lanza_de_bambu', weight: 1, minFloor: 1 },
+  { kind: 'weapon', id: 'hoja_de_ceniza', weight: 1, minFloor: 2 },
   { kind: 'equipment', id: 'cota_de_laminas', weight: 3, minFloor: 1 },
   { kind: 'equipment', id: 'coraza_de_pizarra', weight: 3, minFloor: 2 },
   { kind: 'item', id: RANDOM_TRINKET, weight: 4, minFloor: 1 },

@@ -12,7 +12,7 @@ import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
 import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
 import { VILLAGE_NPCS, getNpc, getNote, npcOptions, type NpcOption } from '../content/story';
-import { VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
+import { ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
 import { villageLevel } from '../dungeon/village';
 import { STATUS_NAMES } from '../content/describe';
 import { FISTS, FISTS_ID, getThrowable, getWeapon, weaponLabel, type WeaponDef } from '../content/weapons';
@@ -208,6 +208,7 @@ function techniqueCells(s: GameState, def: TechniqueDef, target: Vec): Vec[] {
     case 'dash':
       return dashPlan(s, t.length, target).cells;
     case 'blink':
+    case 'place':
       return inBounds(s.map, target) ? [target] : [];
     case 'line': {
       const dir = alignedDir(from, target);
@@ -250,13 +251,14 @@ function validateTechnique(s: GameState, techniqueId: string, target: Vec): Inva
       return techniqueCells(s, def, target).length > 0 ? null : 'blocked';
     case 'area':
     case 'blink':
+    case 'place':
     case 'barrier': {
       if (!inBounds(s.map, target)) return 'out_of_bounds';
       if (!isWalkable(s.map, target)) return 'blocked';
       if (manhattan(p.pos, target) > t.range) return 'out_of_range';
       const needLos = t.kind === 'area' ? t.lineOfSight : true;
       if (needLos && !hasLineOfSight(s.map, p.pos, target, openDoors(s))) return 'no_line_of_sight';
-      if (t.kind === 'blink' && !cellFree(s, target)) return 'occupied';
+      if ((t.kind === 'blink' || t.kind === 'place') && !cellFree(s, target)) return 'occupied';
       if (t.kind === 'barrier' && techniqueCells(s, def, target).length === 0) return 'occupied';
       return null;
     }
@@ -1375,7 +1377,7 @@ function castTechnique(ctx: Ctx, def: TechniqueDef, target: Vec): void {
     ctx.events.push({ type: 'HealApplied', amount: gained, resource: 'kiro' });
     say(ctx, `Recuperas ${gained} de kiro.`);
   }
-  if (def.summon) summonAllies(ctx, def.summon.kind, def.summon.count, def.summon.turns);
+  if (def.summon) summonAllies(ctx, def.summon.kind, def.summon.count, def.summon.turns, def.target.kind === 'place' ? target : undefined);
   if (def.target.kind === 'blink') {
     const from = p.pos;
     p.pos = target;
@@ -2017,10 +2019,11 @@ function descend(ctx: Ctx, fall = false): void {
   // Repetir una zona ya completada: sin jefe, sin compañero ni eco, sin los objetos garantizados de la primera vez.
   const revisit = !!(w && zone && w.cleared.includes(zone.id));
   const bossFloor = w ? !!zone && next === zone.last && !revisit : isBossFloor(next) || next >= s.maxFloor;
-  // El prisionero del sector 2 es de la afinidad que cubre tu debilidad (si aún no llevas compañero).
-  const companion = !revisit && next === BALANCE.companion.floor && !s.companion ? companionAffinityFor(s.player.affinity) : undefined;
+  // El prisionero del sector 2 es de la afinidad que cubre tu debilidad (solo en el modo lineal: con mundo, el compañero se elige en la aldea).
+  const companion = !w && !revisit && next === BALANCE.companion.floor && !s.companion ? companionAffinityFor(s.player.affinity) : undefined;
   const echo = !revisit && s.echo && next === echoFloorOf(s.seed) ? s.echo : undefined;
-  const level = generateLevel({ seed: levelSeed(s), floor: next, boss: bossFloor, companion, echo, revisit });
+  // Con mundo, el jefe tiene un piso propio (una arena) y las «fases» de los objetos garantizados son las zonas.
+  const level = generateLevel({ seed: levelSeed(s), floor: next, boss: bossFloor, companion, echo, revisit, arena: w ? bossFloor : false, bossId: zone?.bossId, bossFloors: w ? ZONE_BOSS_FLOORS : undefined });
   loadLevel(ctx, level, next, fall && !bossFloor ? landingSpot(ctx, level) : level.playerStart);
   say(ctx, fall ? `Aterrizas en el sector ${s.floor}.` : `Desciendes al sector ${s.floor}.`);
   if (!w && s.bossesDefeated > 0 && isBossFloor(s.floor - 1)) say(ctx, `El aire cambia: has entrado en ${zoneName(s.bossesDefeated)}.`);
@@ -2509,11 +2512,12 @@ function carryCompanion(ctx: Ctx): void {
 // ---------- Aliados invocados ----------
 
 /** Invoca aliados en casillas libres junto al jugador. */
-function summonAllies(ctx: Ctx, kind: string, count: number, turns: number): void {
+function summonAllies(ctx: Ctx, kind: string, count: number, turns: number, at?: Vec): void {
   const s = ctx.state;
   const def = getAllyDef(kind);
   if (!def) return;
-  const cells = freeCellsAround(s, s.player.pos, 2);
+  // Con casilla elegida, el primero aparece justo ahí y el resto a su alrededor.
+  const cells = at ? [at, ...freeCellsAround(s, at, 2).filter((c) => !equals(c, at))] : freeCellsAround(s, s.player.pos, 2);
   for (let i = 0; i < count && i < cells.length; i++) {
     const ally = {
       id: `ally-${s.turn}-${s.allies.length}`,
@@ -2526,7 +2530,7 @@ function summonAllies(ctx: Ctx, kind: string, count: number, turns: number): voi
     };
     s.allies.push(ally);
     ctx.events.push({ type: 'AllySummoned', allyId: ally.id, pos: cells[i] });
-    say(ctx, `${def.name} aparece a tu lado.`);
+    say(ctx, at ? `${def.name} aparece donde lo has llamado.` : `${def.name} aparece a tu lado.`);
   }
   if (cells.length === 0) say(ctx, 'No hay sitio para invocar nada aquí.');
 }

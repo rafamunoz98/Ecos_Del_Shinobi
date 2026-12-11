@@ -120,7 +120,7 @@ describe('aliados invocados', () => {
       g.enemies[0].aggroRange = 0;
       g.enemies[0].power = 0;
     });
-    const r = applyCommand(s, use('clon_de_sombra'));
+    const r = applyCommand(s, use('clon_de_sombra', { x: 2, y: 1 }));
     expect(r.ok).toBe(true);
     expect(r.state.allies).toHaveLength(1);
     let st = r.state;
@@ -134,11 +134,22 @@ describe('aliados invocados', () => {
       g.player.techniques.push('clon_de_sombra');
       passive(g);
     });
-    let st = applyCommand(s, use('clon_de_sombra')).state;
+    let st = applyCommand(s, use('clon_de_sombra', { x: 3, y: 1 })).state;
     st.allies[0].pos = { x: 2, y: 1 };
     st = applyCommand(st, move(1, 0)).state;
     expect(st.player.pos).toEqual({ x: 2, y: 1 });
     expect(st.allies[0].pos.x).toBeLessThanOrEqual(2);
+  });
+
+  it('el Clon de Sombra se coloca donde eliges y solo en casillas libres, visibles y a su alcance', () => {
+    const mk = () => makeGame(['###########', '#@..E.....#', '###########'], (g) => {
+      g.player.techniques.push('clon_de_sombra');
+      passive(g);
+    });
+    expect(applyCommand(mk(), use('clon_de_sombra', { x: 3, y: 1 })).state.allies[0].pos).toEqual({ x: 3, y: 1 });
+    expect(applyCommand(mk(), use('clon_de_sombra', { x: 4, y: 1 })).reason).toBe('occupied'); // ahí hay un enemigo
+    expect(applyCommand(mk(), use('clon_de_sombra', { x: 9, y: 1 })).reason).toBe('out_of_range'); // alcance 5
+    expect(applyCommand(mk(), use('clon_de_sombra', { x: 0, y: 1 })).reason).toBe('blocked');
   });
 });
 

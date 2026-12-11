@@ -485,7 +485,7 @@ NPCS[VILLAGE_NPCS.cartel] = {
   options: ZONES.map((z) => ({
     id: travelOptionId(z.id),
     label: `Ir a ${z.name}`,
-    description: `${z.blurb} Sectores ${z.first}–${z.last}. Jefe: ${z.bossName}.`,
+    description: `${z.blurb} ${z.levels} pisos y, al final, el piso de su jefe: ${z.bossName}.`,
     gains: [{ kind: 'travel', zone: z.id } as Gain],
   })),
 };
@@ -531,6 +531,10 @@ export const NPC_BY_FLOOR: Record<number, string> = {
   2: 'maestra_sayoko',
   4: 'altar_eco_roto',
   5: 'maestro_tobari',
+  // Raíces Hundidas (el modo lineal no llega tan lejos).
+  8: 'altar_eco_roto',
+  9: 'maestra_sayoko',
+  11: 'maestro_tobari',
 };
 
 // ---------- Notas de lectura opcional ----------

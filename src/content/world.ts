@@ -9,39 +9,59 @@ export interface ZoneDef {
   name: string;
   /** Una línea para el cartel del mundo. */
   blurb: string;
-  /** Profundidad (número de sector) del primer y del último sector de la zona: el último tiene al jefe. */
+  /** Sectores normales de la zona (sin contar el del jefe). */
+  levels: number;
+  /** Número (global) del primer sector de la zona y del último: el último es la ARENA del jefe, un piso propio. */
   first: number;
   last: number;
   /** Estética (índice en `ZONE_THEMES`): 0 bosque, 1 raíces, 2 ceniza. */
   theme: number;
   /** Zona que hay que completar antes (null = abierta desde el principio). */
   requires: string | null;
-  /** Jefe del último sector (nombre para mostrar; el enemigo real lo da `BOSS_BY_FLOOR`). */
+  /** Enemigo jefe de la arena y su nombre para mostrar. */
+  bossId: string;
   bossName: string;
 }
 
-export const ZONES: readonly ZoneDef[] = [
+type ZoneSpec = Omit<ZoneDef, 'first' | 'last'>;
+
+/** Cada zona es más larga que la anterior: `levels` sectores normales y, tras ellos, el piso del jefe. */
+const ZONE_SPECS: readonly ZoneSpec[] = [
   {
     id: 'umbral',
     name: 'Bosque del Umbral',
     blurb: 'Un bosque oscuro donde las campanas aún suenan entre los árboles. Aquí empieza el rastro del Círculo.',
-    first: 1,
-    last: 3,
+    levels: 5,
     theme: 0,
     requires: null,
+    bossId: 'sokan_predicador',
     bossName: 'Sōkan, Predicador Hueco',
   },
   {
     id: 'raices',
     name: 'Raíces Hundidas',
     blurb: 'Cuevas de raíces vivas y esporas. Un titiritero de hilos rotos guarda el paso.',
-    first: 4,
-    last: 6,
+    levels: 6,
     theme: 1,
     requires: 'umbral',
+    bossId: 'yugiri_hilo_roto',
     bossName: 'Yūgiri, el Hilo Roto',
   },
 ];
+
+/** Las zonas con sus sectores numerados seguidos: la primera ocupa 1..6, la siguiente 7..13... */
+export const ZONES: readonly ZoneDef[] = (() => {
+  let cursor = 1;
+  return ZONE_SPECS.map((z) => {
+    const first = cursor;
+    const last = first + z.levels;
+    cursor = last + 1;
+    return { ...z, first, last };
+  });
+})();
+
+/** Números de sector que son arena de jefe (una por zona). */
+export const ZONE_BOSS_FLOORS: readonly number[] = ZONES.map((z) => z.last);
 
 export const VILLAGE_NAME = 'Aldea de Hotaru';
 

@@ -321,7 +321,8 @@ function placeLine(state: GameState): string {
   if (!w) return `Sector ${state.floor}/${state.maxFloor}`;
   const zone = w.zone ? getZone(w.zone) : undefined;
   if (!zone) return VILLAGE_NAME;
-  return `${zone.name} · piso ${state.floor - zone.first + 1}/${zone.last - zone.first + 1}`;
+  if (state.floor === zone.last && !w.cleared.includes(zone.id)) return `${zone.name} · piso del jefe`;
+  return `${zone.name} · piso ${state.floor - zone.first + 1}/${zone.levels}`;
 }
 
 function companionLine(state: GameState): string {

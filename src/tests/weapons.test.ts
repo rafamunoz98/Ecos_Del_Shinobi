@@ -180,7 +180,7 @@ describe('arrojadizas', () => {
   });
   it('valida alcance, visión, existencias y tipo', () => {
     const s = makeGame(['###############', '#@............#', '###############']);
-    expect(applyCommand(s, throwItem('shuriken', { x: 8, y: 1 })).reason).toBe('out_of_range');
+    expect(applyCommand(s, throwItem('shuriken', { x: 10, y: 1 })).reason).toBe('out_of_range');
     expect(applyCommand(s, throwItem('tonico_kiro', { x: 3, y: 1 })).reason).toBe('not_throwable');
     expect(applyCommand(s, throwItem('senbon', { x: 3, y: 1 })).reason).toBe('no_item');
     expect(applyCommand(s, throwItem('shuriken', s.player.pos)).reason).toBe('blocked');

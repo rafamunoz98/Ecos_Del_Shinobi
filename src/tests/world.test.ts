@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ZONES, travelOptionId } from '../content/world';
+import { ZONES, ZONE_BOSS_FLOORS, travelOptionId } from '../content/world';
+import { distancesFrom, healFloorOfPhase } from '../dungeon/generator';
 import { VILLAGE_NPCS, npcOptions } from '../content/story';
 import { applyCommand } from '../core/engine';
 import { createGame, SCHEMA_VERSION } from '../core/newGame';
@@ -96,18 +97,29 @@ describe('Hito 7.1: la aldea', () => {
   });
 });
 
+/** Cruza la salida `n` veces seguidas. */
+const takeExits = (s: GameState, n: number): GameState => {
+  let cur = s;
+  for (let i = 0; i < n; i++) cur = takeExit(cur);
+  return cur;
+};
+const UMBRAL = ZONES[0];
+const RAICES = ZONES[1];
+
 describe('Hito 7.1: zonas y viaje', () => {
-  it('desde el cartel se viaja a la primera zona: sector 1, jefe en el 3, salida a la aldea', () => {
+  it('desde el cartel se viaja a la primera zona: 5 pisos normales y el piso del jefe al final', () => {
     let s = travel(fresh(), 'umbral');
     expect(s.world?.zone).toBe('umbral');
     expect(s.floor).toBe(1);
-    expect(s.maxFloor).toBe(3);
+    expect(s.maxFloor).toBe(UMBRAL.last);
+    expect(UMBRAL.levels).toBe(5);
     expect(s.enemies.length).toBeGreaterThan(0);
-    s = takeExit(s);
-    expect(s.floor).toBe(2);
-    s = takeExit(s);
-    expect(s.floor).toBe(3);
-    expect(s.enemies.some((e) => e.kind === 'sokan_predicador')).toBe(true);
+    expect(s.enemies.some((e) => e.kind === UMBRAL.bossId)).toBe(false); // los pisos normales no llevan jefe
+    s = takeExits(s, UMBRAL.levels - 1);
+    expect(s.floor).toBe(UMBRAL.levels);
+    s = takeExit(s); // el piso del jefe
+    expect(s.floor).toBe(UMBRAL.last);
+    expect(s.enemies.map((e) => e.kind)).toEqual([UMBRAL.bossId]);
     // Con el jefe vivo la salida está sellada.
     const e = exitOf(s);
     s.player.pos = { ...e };
@@ -116,8 +128,7 @@ describe('Hito 7.1: zonas y viaje', () => {
 
   it('vencer al jefe y cruzar la salida completa la zona, abre la siguiente y devuelve a la aldea', () => {
     let s = travel(fresh(), 'umbral');
-    s = takeExit(s);
-    s = takeExit(s);
+    s = takeExits(s, UMBRAL.levels);
     s.enemies = []; // el jefe «cae»
     s = takeExit(s);
     expect(s.world?.zone).toBeNull();
@@ -126,8 +137,8 @@ describe('Hito 7.1: zonas y viaje', () => {
     expect(s.world?.unlocked).toEqual(['umbral', 'raices']);
     expect(npcOptions(npcOf(s, VILLAGE_NPCS.cartel)).map((o) => o.id)).toEqual([travelOptionId('umbral'), travelOptionId('raices')]);
     const again = travel(s, 'raices');
-    expect(again.floor).toBe(4);
-    expect(again.maxFloor).toBe(6);
+    expect(again.floor).toBe(RAICES.first);
+    expect(again.maxFloor).toBe(RAICES.last);
   });
 
   it('una zona cerrada no se puede visitar', () => {
@@ -139,31 +150,68 @@ describe('Hito 7.1: zonas y viaje', () => {
     expect(r.state).toBe(s);
   });
 
-  it('repetir una zona completada: otro mapa, sin jefe y con la salida abierta', () => {
+  it('repetir una zona completada: otro mapa, sin arena ni jefe y con la salida abierta', () => {
     let s = travel(fresh(), 'umbral');
     const firstFloor = s.map.tiles.join('');
-    s = takeExit(s);
-    s = takeExit(s);
+    s = takeExits(s, UMBRAL.levels);
     s.enemies = [];
     s = takeExit(s);
     s = travel(s, 'umbral');
     expect(s.world?.incursions['umbral']).toBe(1);
     expect(s.map.tiles.join('')).not.toBe(firstFloor);
-    s = takeExit(s);
-    s = takeExit(s);
-    expect(s.floor).toBe(3);
-    // Sin jefe: nada sella la salida.
-    s.enemies = s.enemies.filter((e) => e.kind !== 'sokan_predicador');
-    expect(s.enemies.some((e) => e.kind === 'sokan_predicador')).toBe(false);
+    s = takeExits(s, UMBRAL.levels);
+    expect(s.floor).toBe(UMBRAL.last);
+    // Sin jefe: el último piso es uno normal (mapa grande) y nada sella la salida.
+    expect(s.map.width).toBe(64);
+    expect(s.enemies.some((e) => e.kind === UMBRAL.bossId)).toBe(false);
     const e = exitOf(s);
     s.player.pos = { ...e };
     s.enemies = [];
     expect(applyCommand(s, { type: 'Interact', target: e }).ok).toBe(true);
   });
 
-  it('las zonas son consecutivas y tienen jefe en el último sector', () => {
-    for (const z of ZONES) expect(z.last - z.first).toBe(2);
+  it('las zonas son consecutivas, cada una más larga que la anterior, y acaban en el piso del jefe', () => {
+    for (const z of ZONES) expect(z.last - z.first).toBe(z.levels);
     expect(ZONES[1].first).toBe(ZONES[0].last + 1);
+    for (let i = 1; i < ZONES.length; i++) expect(ZONES[i].levels).toBeGreaterThan(ZONES[i - 1].levels);
+  });
+});
+
+describe('Hito 7.2: el piso propio del jefe', () => {
+  const arenaOf = (zone: string, floors: number): GameState => takeExits(travel(fresh(), zone), floors);
+
+  it('es una arena aparte: solo el jefe, sin cofres, PNJ ni objetos sueltos salvo la sanación de la antesala', () => {
+    const s = arenaOf('umbral', UMBRAL.levels);
+    expect(s.floor).toBe(UMBRAL.last);
+    expect(s.map.width).toBeLessThan(64);
+    expect(s.enemies).toHaveLength(1);
+    expect(s.enemies[0].kind).toBe(UMBRAL.bossId);
+    expect(s.chests).toHaveLength(0);
+    expect(s.npcs).toHaveLength(0);
+    expect(s.drops.map((d) => d.itemId)).toEqual(['pocion:sanacion']);
+  });
+
+  it('el jefe de la segunda zona es el suyo', () => {
+    let s = travel(fresh(), 'umbral');
+    s = takeExits(s, UMBRAL.levels);
+    s.enemies = [];
+    s = takeExit(s);
+    s = travel(s, 'raices');
+    s = takeExits(s, RAICES.levels);
+    expect(s.floor).toBe(RAICES.last);
+    expect(s.enemies.map((e) => e.kind)).toEqual([RAICES.bossId]);
+  });
+
+  it('la salida es alcanzable desde la entrada y la arena es siempre la misma', () => {
+    const a = arenaOf('umbral', UMBRAL.levels);
+    const b = arenaOf('umbral', UMBRAL.levels);
+    expect(a.map.tiles.join()).toBe(b.map.tiles.join());
+    expect(distancesFrom(a.map, a.player.pos)[exitOf(a).y * a.map.width + exitOf(a).x]).toBeGreaterThan(0);
+  });
+
+  it('los pisos normales de la zona sí llevan una poción de sanación asegurada en alguno', () => {
+    const potions = [1, 2, 3, 4, 5].filter((f) => healFloorOfPhase(5, f, ZONE_BOSS_FLOORS) === f);
+    expect(potions).toHaveLength(1);
   });
 });
 
