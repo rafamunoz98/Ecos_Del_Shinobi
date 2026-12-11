@@ -2,7 +2,7 @@
 
 Los tiempos dependen de experiencia, disponibilidad y producción de arte. Priorizar hitos verificables sobre fechas rígidas.
 
-**Estado (22-nov-2026):** Hitos 0 a 5 completados en el prototipo (código en la raíz de este repositorio), más el **Hito 5.5** (sigilo, armas y arte), el Hito 6 (vertical slice), el **Hito 6.5** (botín, llaves y forja) el **Hito 6.6** (ampliación: 6 sectores, jefes shinobi, objetos sin identificar, tienda y nuevos controles) el **Hito 6.7** (ajustes tras probarlo: jefes rediseñados, segunda afinidad, 6 técnicas, tronco señuelo, identificación por tiempo) el **Hito 6.8** (protagonista por afinidad, diagonal en un turno, clic/toque, confirmación al reiniciar) el **Hito 6.9** (fuerza y puños, pociones arrojables, ciclo de afinidades, terreno dinámico, precipicios, minidesafíos, buscar, joyas, fusiones, compañero y eco) y el **Hito 6.10** (identificación lenta y por uso también en joyas, altar variado, charcos y precipicios visibles, sala secreta por fase, menos botín, Garra de Relámpago, icono de fusión, animación de Buscar, paso diagonal animado, música y sonidos). Siguiente: Hito 7 (progresión permanente).
+**Estado (22-nov-2026):** Hitos 0 a 5 completados en el prototipo (código en la raíz de este repositorio), más el **Hito 5.5** (sigilo, armas y arte), el Hito 6 (vertical slice), el **Hito 6.5** (botín, llaves y forja) el **Hito 6.6** (ampliación: 6 sectores, jefes shinobi, objetos sin identificar, tienda y nuevos controles) el **Hito 6.7** (ajustes tras probarlo: jefes rediseñados, segunda afinidad, 6 técnicas, tronco señuelo, identificación por tiempo) el **Hito 6.8** (protagonista por afinidad, diagonal en un turno, clic/toque, confirmación al reiniciar) el **Hito 6.9** (fuerza y puños, pociones arrojables, ciclo de afinidades, terreno dinámico, precipicios, minidesafíos, buscar, joyas, fusiones, compañero y eco) y el **Hito 6.10** (identificación lenta y por uso también en joyas, altar variado, charcos y precipicios visibles, sala secreta por fase, menos botín, Garra de Relámpago, icono de fusión, animación de Buscar, paso diagonal animado, música y sonidos). Siguiente: Hito 7 (en curso: 7.1–7.3 hechos; ver `14_hito7_mundo_aldea_circulo.md`).
 
 ## Hito 0 — Preproducción
 - [x] Confirmar nombre provisional, resolución y tamaño de tile. *(Nombre provisional; el tile de pantalla no es fijo: zoom de cámara.)*
@@ -195,10 +195,23 @@ Diseño completo en `14_hito7_mundo_aldea_circulo.md`. Pedido el 10-11 de diciem
 - [x] **Checkpoint y muerte**: la aldea es el checkpoint. Si caes, despiertas en ella curado, con la mitad de las monedas menos y sin llaves, y conservas nivel, técnicas, equipo y reliquias. Se cuentan las derrotas.
 - [x] **Guardado automático** (`localStorage`, `ecos_del_shinobi.save.v1`) en cada checkpoint y botón **Continuar tu partida** en la pantalla de selección (tecla C).
 - [x] Estética propia de la aldea y de cada zona; HUD con zona y piso; sprites de santuario, cartel y Peregrina; `?linear` conserva el modo de siempre.
-**7.2** El Círculo de la Campana Hueca: lore y diálogos, 3.ª zona y 3.ª Campana, recompensas de jefe coherentes, **vender** en la tienda y **encantar armas** (pendientes del 6.11).
-**7.3** Perfil y desbloqueos por hazañas/lugares, tarjetas veladas, `Player.hero` (personaje ≠ afinidad) y los primeros personajes nuevos.
-**7.4** Resto del plantel (~15), encuentros de historia con diálogo, zonas 4–6 y Ecos/pactos.
-**7.5** Pantalla propia del mapa del mundo, modo clásico (muerte permanente), equilibrio.
+**7.2 — Zonas largas, aldea y modo debug [Implementado]** *(pedido del 11-dic)*
+- [x] Umbral de **5 pisos** y Raíces de **6**, y **cada jefe en su propio piso** (arena cerrada).
+- [x] **Clon de Sombra colocable** (eliges la casilla), **armas cuerpo a cuerpo más raras** y **arrojadizas con más alcance y más rotura**.
+- [x] **Aldea con aspecto de aldea** (plano 40×26, arte propio).
+- [x] **Modo debug** `?debug` con panel de atajos; las partidas debug no se guardan.
+**7.3 — Compañeros [Implementado]** *(pedido del 11-dic)*
+- [x] **Posada**: se elige compañero entre los héroes desbloqueados (todos menos el tuyo); siempre va pegado a ti.
+- [x] **Órdenes gratuitas**: cuándo ataca (normal / no atacar / solo si atacas) y con qué (técnicas / físico / mixto).
+- [x] **Equipo, pociones y arrojadizas** para el compañero (solo objetos identificados y no malditos); lo que lanza se recoge y vuelve a su carcaj.
+- [x] **Baúl de la aldea**; al cambiar de compañero todo su equipo pasa al baúl y al elegir otro se pregunta qué darle.
+- [x] Ventana del compañero (K) y del baúl, con diseño móvil; arte del baúl y la posadera; efectos de sus ataques.
+**7.4** El Círculo de la Campana Hueca: lore y diálogos, 3.ª zona y 3.ª Campana, recompensas de jefe coherentes, **vender** en la tienda y **encantar armas** (pendientes del 6.11).
+**7.5** Perfil y desbloqueos por hazañas/lugares (la lista `world.heroes` ya existe), tarjetas veladas, `Player.hero` (personaje ≠ afinidad) y los primeros personajes nuevos.
+**7.6** Resto del plantel (~15), encuentros de historia con diálogo, zonas 4–6 y Ecos/pactos.
+**7.7** Pantalla propia del mapa del mundo, modo clásico (muerte permanente), equilibrio.
+**Aceptación 7.2 y 7.3:** *(500 pruebas automáticas; Chromium de escritorio y móvil: elegir compañero en la posada, darle equipo desde la ventana, guardar en el baúl, ver cómo lanza arrojadizas y usa técnicas en combate, sin errores de consola.)*
+**Pendiente de decidir:** balance de la dificultad a lo largo de 13 pisos; si el compañero debería poder morir de verdad en un modo difícil; cómo se desbloquean más héroes como compañeros.
 **Aceptación 7.1:** *(459 pruebas automáticas; Chromium de escritorio y móvil: elegir héroe → aldea → cartel → zona, caer y despertar con la mitad de las monedas, recargar la página y continuar.)*
 
 ## Hito 8 — Beta web

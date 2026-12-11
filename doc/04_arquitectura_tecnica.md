@@ -69,3 +69,11 @@ Definir interfaz `SaveRepository` con save/load/delete/list. La implementación 
 
 ## 8. Pruebas y calidad
 TypeScript estricto, lint, formato, pruebas unitarias del core y pruebas de conectividad procedural. Mantener cambios pequeños y ejecutables. Registrar procedencia/licencia de cada recurso.
+
+### 3.4 Módulos añadidos en el Hito 7.2 y 7.3
+- `dungeon/arena.ts`: arena fija de jefe (`arenaLevel(bossId)`); `LevelParams.arena` la pide al generador. `content/world.ts`: `levels` normales + piso del jefe, `ZONE_BOSS_FLOORS`.
+- `dungeon/village.ts` pasa a un plano de 40×26 con letras nuevas (`K` baúl, `I` posada); arte propio en `presentation/art/village.ts` (casas, caminos, estanque, árboles, farolillos, puesto) y sprites del baúl y la posadera en `art/bosses.ts`.
+- Modo debug: `DebugCommand` / `applyDebug` en el núcleo (opt-in) y `ui/debugPanel.ts`; la escena no guarda partidas debug.
+- **Compañeros**: `content/companions.ts` (órdenes, estadísticas, técnicas admitidas, carga del equipo, candidatos), `content/story.ts` (`baul_aldea`, `posada_aldea`, ganancia `companionPick`), y en `core/engine.ts` la sección «Compañero» (`refreshMate`, `chooseCompanion`, `resolveCompanionCommand`) y la IA (`runCompanion`, `mateDrink`, `mateSupport`, `mateAttack`, `mateThrow`, `mateReposition`, `mateFollow`). Comandos nuevos: `CompanionOrder`, `CompanionGive`, `CompanionTake`, `ChestPut`, `ChestTake`; eventos `CompanionChosen`, `MateThrew`, `MateCast`, `MateStruck`.
+- Interfaz: `ui/companionBox.ts` (ventana del compañero, tecla K), `ui/chestBox.ts` (baúl), `ui/gearRows.ts` (filas de objeto compartidas). `renderer.ts` anima lanzamientos, técnicas y golpes del compañero.
+- `SCHEMA_VERSION` = 16 (`world.heroes`, `world.chest`, `CompanionRecord` ampliado).

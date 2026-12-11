@@ -38,3 +38,5 @@ Novedades del Hito 6.10: **Buscar** (H) se anima con ondas de sondeo y una lupa,
 
 ## 5. Accesibilidad
 Texto escalable, contraste suficiente, señales que no dependan solo del color, pausa real, reducción de destellos/sacudidas, volúmenes separados y controles de teclado.
+
+Novedades de los Hitos 7.2 y 7.3: la **aldea** tiene aspecto de aldea (casas, caminos, estanque, árboles, farolillos, puesto); en el modo `?debug` aparece una etiqueta **DEBUG** que abre (o con **F2**) un panel con atajos; el **Clon de Sombra** pide elegir casilla (con el cursor, como las técnicas en línea); la barra de acciones tiene **Compañero** (tecla **K**) cuando llevas uno y el panel lateral resume su vida, su kiro y sus órdenes. La **ventana del compañero** muestra, de arriba abajo: estadísticas, **Órdenes** (dos filas de botones con una explicación debajo), técnicas que usa, **Equipo** por ranura (con «Quitar», «Dar»/«Cambiar» y el motivo cuando algo no se puede dar), **Mochila de pociones** y **Carcaj**. El **baúl** tiene dos listas, «En el baúl» y «Lo que llevas», con Guardar/Sacar. Ambas ventanas se cierran con Esc y se adaptan al móvil (una columna, botones táctiles).

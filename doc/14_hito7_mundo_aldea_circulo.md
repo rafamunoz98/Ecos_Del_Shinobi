@@ -1,6 +1,6 @@
 # Hito 7 — Mundo por zonas, aldea con checkpoint, el Círculo y un plantel mucho mayor
 
-> Estado: **diseño + primera entrega (7.1) implementada**. Nace de lo que pidió el jugador el 10-11 de diciembre de 2026. Todo es original: los arquetipos se inspiran en los de *Naruto* (clones, linajes oculares, espacio-tiempo, experimentos, marionetistas, taijutsu, copia, agua de largo alcance frente a espadachín tanque), pero los nombres, diseños y técnicas son propios. El plantel es **datos** (`content/characters.ts`): cambiar un nombre o un aspecto después es barato.
+> Estado: **diseño + entregas 7.1, 7.2 y 7.3 implementadas** (mundo y aldea, zonas largas con pisos de jefe, modo debug y compañeros). Nace de lo que pidió el jugador el 10-11 de diciembre de 2026. Todo es original: los arquetipos se inspiran en los de *Naruto* (clones, linajes oculares, espacio-tiempo, experimentos, marionetistas, taijutsu, copia, agua de largo alcance frente a espadachín tanque), pero los nombres, diseños y técnicas son propios. El plantel es **datos** (`content/characters.ts`): cambiar un nombre o un aspecto después es barato.
 
 ## 1. Qué cambia respecto al juego lineal
 
@@ -15,18 +15,18 @@ El modo lineal sigue existiendo en el núcleo (lo usan las pruebas y `?linear`),
 
 ## 2. El mundo
 
-**Aldea de Hotaru** (centro): santuario (checkpoint y descanso), cartel del mundo (elegir destino), mercader, herrero (mesa de forja), la anciana Peregrina (historia y pistas) y, más adelante, el Tablón de Hazañas y el cuartel de reclutas (cambiar de personaje).
+**Aldea de Hotaru** (centro, plano de 40×26 con casas, caminos, estanque, árboles y farolillos): santuario (checkpoint y descanso), cartel del mundo (elegir destino), mercader, herrero (mesa de forja), la anciana Peregrina (historia y pistas), el **baúl de la aldea** (guardar y sacar objetos) y la **posada** (elegir compañero, §11). Más adelante: el Tablón de Hazañas.
 
-**Zonas.** Cada zona son 3 sectores (dos normales + el del jefe), con su estética, enemigos y un jefe-Campana. Al caer el jefe, la salida del sector final te devuelve a la aldea y se abre la zona siguiente. Una zona ya completada se puede repetir como **incursión** (sin jefe y sin los objetos garantizados de la primera vez) para botín y experiencia.
+**Zonas.** Cada zona son varios pisos normales (5 en el Umbral, 6 en las Raíces) y **un piso propio para el jefe**: una arena cerrada con antesala, pilares y la salida al fondo. Cada piso conserva su estética y enemigos. Al caer el jefe, la salida de la arena te devuelve a la aldea y se abre la zona siguiente. Al volver a una zona ya completada no hay arena. Una zona ya completada se puede repetir como **incursión** (sin jefe y sin los objetos garantizados de la primera vez) para botín y experiencia.
 
 | Id | Zona | Profundidad | Estética | Jefe (Campana) | Se abre al… |
 |---|---|---|---|---|---|
-| `umbral` | Bosque del Umbral | 1–3 | bosque oscuro | 1ª — Sōkan, Predicador Hueco | empezar |
-| `raices` | Raíces Hundidas | 4–6 | raíces y cuevas | 2ª — Yūgiri, el Hilo Roto | vencer a Sōkan |
-| `ceniza` | Santuario de Ceniza | 7–9 | ceniza y brasas | 3ª — *por diseñar* (7.2) | vencer a Yūgiri |
-| `canteras` | Canteras del Trueno Mudo | 10–12 | minas y tormenta | 4ª — Raikō, el Sordo | 7.4 |
-| `marea` | Santuario de la Marea Negra | 13–15 | canales y compuertas | 5ª — Gyōkō, Espada de la Marea Negra | 7.4 |
-| `observatorio` | Observatorio de Ceniza | 16–18 | ruinas astrales | 6ª — Hōshi, la Observadora | 7.4 |
+| `umbral` | Bosque del Umbral | pisos 1–5 + arena (6) | bosque oscuro | 1ª — Sōkan, Predicador Hueco | empezar |
+| `raices` | Raíces Hundidas | pisos 7–12 + arena (13) | raíces y cuevas | 2ª — Yūgiri, el Hilo Roto | vencer a Sōkan |
+| `ceniza` | Santuario de Ceniza | por renumerar | ceniza y brasas | 3ª — *por diseñar* (7.2) | vencer a Yūgiri |
+| `canteras` | Canteras del Trueno Mudo | por renumerar | minas y tormenta | 4ª — Raikō, el Sordo | 7.4 |
+| `marea` | Santuario de la Marea Negra | por renumerar | canales y compuertas | 5ª — Gyōkō, Espada de la Marea Negra | 7.4 |
+| `observatorio` | Observatorio de Ceniza | por renumerar | ruinas astrales | 6ª — Hōshi, la Observadora | 7.4 |
 
 Ideas para después (estilo PMD): destinos **no hostiles** (aldeas vecinas, un mercado nocturno), zonas bifurcadas (elegir entre dos caminos), eventos temporales y un volcán de final de juego.
 
@@ -79,19 +79,21 @@ En lugares concretos del mundo duerme un Eco. Un **pacto** concede una **forma d
 
 Se guarda en el navegador un **perfil** (`ecos_del_shinobi.profile.v1`): héroes desbloqueados, hazañas, zonas completadas, derrotas, mejores marcas. La pantalla de selección enseña los bloqueados como tarjeta velada con la pista de cómo conseguirlos. Las hazañas se evalúan con los eventos del núcleo (`BossDefeated`, `FloorChanged`, daño recibido por jefe…); el motor solo emite hechos, la presentación decide qué se desbloquea.
 
-## 8. Cambio técnico importante: personaje ≠ afinidad
+## 8. Cambio técnico pendiente: personaje ≠ afinidad
 
-Hoy `Player.affinity` hace de **elemento** y de **identificador de personaje** a la vez (5 héroes = 5 afinidades). Con quince personajes hay que separarlos: `Player.hero: string` (id del personaje, para kit, pasiva, retrato y arte) y `Player.affinity` (el elemento, para el ciclo fuerte/débil). Se hace en 7.3 junto con los primeros personajes nuevos; el estado guardado sube de versión de esquema.
+Hoy `Player.affinity` hace de **elemento** y de **identificador de personaje** a la vez (5 héroes = 5 afinidades). Con quince personajes hay que separarlos: `Player.hero: string` (id del personaje, para kit, pasiva, retrato y arte) y `Player.affinity` (el elemento, para el ciclo fuerte/débil). Se hará en 7.4 junto con los primeros personajes nuevos; el estado guardado sube de versión de esquema. Mientras tanto, el compañero guarda el id del héroe en su campo `affinity`, por lo que seguirá funcionando al separarlo.
 
 ## 9. Hitos
 
 | Hito | Contenido | Estado |
 |---|---|---|
 | **7.1** | Capa de mundo: aldea, cartel del mundo, zonas 1–2, viaje, regreso tras el jefe, **checkpoint con guardado y Continuar**, penalización por caer, estética por zona | **hecho** |
-| **7.2** | El Círculo: lore y diálogos, 3ª zona y 3ª Campana, recompensas de jefe (técnica / arma), mercader que **compra** (venta de objetos) y mesa de **encantamientos** (pendientes de 6.11) | pendiente |
-| **7.3** | Perfil y desbloqueos, hazañas, tarjetas veladas, `Player.hero`, 3–4 personajes nuevos (Kazan, Tsumugi, Gōdō, Sazanami) con arte propio | pendiente |
-| **7.4** | Resto del plantel, encuentros de historia con diálogo, zonas 4–6 (Canteras, Marea, Observatorio) y Ecos/pactos | pendiente |
-| **7.5** | Pantalla propia del mapa del mundo con ilustraciones, modo clásico, equilibrio general | pendiente |
+| **7.2** | Zonas largas (5 + arena, 6 + arena), **piso propio para cada jefe**, Clon de Sombra colocable, menos armas cuerpo a cuerpo, arrojadizas con más alcance y rotura, **aldea con aspecto de aldea** y **modo debug** (`?debug`) | **hecho** |
+| **7.3** | **Compañeros**: posada, órdenes, equipo, pociones y carcaj, baúl de la aldea (§11) | **hecho** |
+| **7.4** | El Círculo: lore y diálogos, 3ª zona y 3ª Campana, recompensas de jefe (técnica / arma), mercader que **compra** y mesa de **encantamientos** | pendiente |
+| **7.5** | Perfil y desbloqueos, hazañas, tarjetas veladas (la lista `world.heroes` ya existe y hoy contiene los cinco héroes), `Player.hero`, 3–4 personajes nuevos (Kazan, Tsumugi, Gōdō, Sazanami) con arte propio | pendiente |
+| **7.6** | Resto del plantel, encuentros de historia con diálogo, zonas 4–6 (Canteras, Marea, Observatorio) y Ecos/pactos | pendiente |
+| **7.7** | Pantalla propia del mapa del mundo con ilustraciones, modo clásico, equilibrio general | pendiente |
 
 ## 10. Decisiones por defecto (a confirmar con el jugador)
 
@@ -99,3 +101,31 @@ Hoy `Player.affinity` hace de **elemento** y de **identificador de personaje** a
 2. Zona = 2 sectores normales + 1 de jefe; sin límite de repetición de zonas completadas (sin jefe).
 3. Un único «slot» de guardado automático.
 4. La Revelación y las ventas se quedan como estaban hasta 7.2.
+
+## 11. Compañeros (Hito 7.3)
+
+**Elegir.** En la **posada** de la aldea hablas con la posadera y eliges un compañero entre los héroes desbloqueados (`world.heroes`, hoy los cinco) salvo el tuyo, o «Ir sin compañero». Se queda contigo en todas las zonas, siempre a una casilla de ti (si se queda atrás más de 6 casillas, aparece a tu lado). Si cae, queda **derribado**: conserva su equipo y **se levanta con media vida al pasar al siguiente piso**; en la aldea y al rezar en el santuario se cura por completo. Si no ha caído, al bajar de piso recupera un cuarto de su vida máxima.
+
+**Estadísticas.** Su vida, kiro, poder y defensa se calculan cada turno a partir de **tu nivel** y de su equipo (`companionStatsOf`). Ignora los requisitos de Fuerza; las mejoras mágicas solo aportan poder o defensa.
+
+**Órdenes** (ventana del compañero, tecla **K** o botón «Compañero»; son **gratis** y no gastan turno):
+
+| Pregunta | Opciones |
+|---|---|
+| ¿Cuándo ataca? | **Normal** (ataca a los enemigos cercanos) · **No atacar** · **Solo si atacas** (ataca cuando tú golpeas, lanzas o usas una técnica de daño) |
+| ¿Con qué ataca? | **Técnicas** (usa su mejor técnica mientras tenga kiro; si no, arma) · **Físico** (cuerpo a cuerpo y arrojadizas, sin kiro) · **Mixto** (técnica contra grupos o enemigos duros y jefes; arma contra el resto) |
+
+Además, sin que se lo ordenes: **bebe** una poción de sanación si baja del 50 %, **te da** una si estás por debajo del 30 % y está a tu lado, usa técnicas de **curación y de apoyo** (protecciones, clon) y se **reposiciona** para seguir golpeando sin separarse de ti. No usa las técnicas que dependen de la posición del jugador (parpadeo, barreras, señuelo).
+
+**Equipo.** Puede llevar **arma, vestimenta y dos joyas**, solo si están **identificados** y **no son malditos**. Al darle algo, lo que llevaba vuelve a quien se lo dio. Puede llevar también **pociones** (sanación y kiro conocidas) en su mochila y **armas arrojadizas** en su carcaj: las lanza a distancia, con la misma probabilidad de romperse que las tuyas; las que no se rompen quedan clavadas o en el suelo y **al recogerlas vuelven a su carcaj**.
+
+**Gratis o no.** Dar y quitar equipo **no gasta turno en la aldea**; fuera de ella cuesta un turno. Las órdenes siempre son gratis.
+
+**Baúl de la aldea.** Se usa junto al baúl (cuenta como interacción): «Guardar» y «Sacar» (y «todo» para pilas). Es gratuito y se conserva aunque caigas en una zona. Al **cambiar o despedir** al compañero, **todo** su equipo, pociones y arrojadizas pasan al baúl (las órdenes se conservan); al elegir uno nuevo se abre su ventana con el aviso «¿Qué le das?», con los objetos de tu equipaje y del baúl.
+
+**Técnico.** `CompanionRecord` guarda héroe, vida, kiro, estado derribado, órdenes, equipo, bolsa y carcaj. Comandos nuevos: `CompanionOrder`, `CompanionGive`, `CompanionTake`, `ChestPut`, `ChestTake` (todos puros, sin turno en los casos gratuitos). `SCHEMA_VERSION` = 16: las partidas guardadas con una versión anterior se descartan. Pruebas en `src/tests/hito73.test.ts`.
+
+## 12. Modo debug (`?debug`)
+
+Abre el juego con `?debug` (por ejemplo `index.html?debug&hero=ascua&seed=3`) y aparece una etiqueta «DEBUG» que abre (como la tecla **F2**) un panel de atajos: **invulnerabilidad**, curación total, +1/+5 niveles, +2 Fuerza, +500 monedas y llaves, **darse todo el equipo y los objetos**, **todas las técnicas** (una segunda afinidad completa), **abrir todas las zonas**, **saltar a cualquier zona o piso (incluida la arena del jefe)**, revelar el mapa, quitar enemigos y matar al jefe. Está pensado para probar sin jugar horas. Las **partidas en modo debug no se guardan** ni sobrescriben tu partida normal. En el núcleo, `GameState.debug` es `null` salvo que se pida (`createGame({ debug: true })`), y `applyDebug` aplica las acciones del panel; las pruebas lo cubren.
+
