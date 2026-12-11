@@ -844,7 +844,7 @@ function placeEcho(level: GeneratedLevel, rng: Rng, rec: EchoRecord, floor: numb
 export function generateLevel(params: LevelParams): GeneratedLevel {
   const width = params.width ?? BALANCE.level.width;
   const height = params.height ?? BALANCE.level.height;
-  if (params.arena) return arenaLevel(params.bossId ?? BOSS_BY_FLOOR[params.floor] ?? BOSS_ID, params.floor);
+  if (params.arena) return arenaLevel(params.bossId ?? BOSS_BY_FLOOR[params.floor] ?? BOSS_ID);
   const bf = params.bossFloors ?? BOSS_FLOORS;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const plain = !(params.boss ?? false) && !params.revisit;

@@ -27,7 +27,7 @@ const PILLARS: readonly Vec[] = [
   { x: 32, y: 15 },
 ];
 
-export function arenaLevel(bossId: string, _floor: number): GeneratedLevel {
+export function arenaLevel(bossId: string): GeneratedLevel {
   const tiles: TerrainKind[] = new Array<TerrainKind>(W * H).fill('wall');
   const set = (x: number, y: number, t: TerrainKind): void => {
     tiles[y * W + x] = t;
