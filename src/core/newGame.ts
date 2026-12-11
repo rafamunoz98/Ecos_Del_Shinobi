@@ -15,7 +15,7 @@ import { trinketAppearances } from '../content/trinkets';
 import { nextRandom } from './rng';
 import type { GameState, NewGameOptions, RunStats } from './types';
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 export const emptyStats = (): RunStats => ({
   kills: 0,
@@ -110,6 +110,7 @@ export function createGame(opts: NewGameOptions): GameState {
     world,
     affinityOffer: null,
     pick: null,
+    debug: opts.debug ? { god: false } : null,
     appearance: {},
     seenDialogues: [],
     explored: new Array<boolean>(level.map.width * level.map.height).fill(false),

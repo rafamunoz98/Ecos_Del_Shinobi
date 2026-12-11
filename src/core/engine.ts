@@ -2,26 +2,26 @@ import { floorHints, terrainHints } from './hints';
 import { zoneName } from '../content/zones';
 import { BALANCE } from '../content/balance';
 import { ENEMIES, getEnemy, isBossFloor, type EnemyDef, type SkillDef } from '../content/enemies';
-import { CHEST_LOOT, CURRENCY, KEYS, LACQUER_LOOT, MANUAL_FUSION, MANUAL_ITEM, coinAmount, getEquipment, isKey, lootTableFor, type LootEntry } from '../content/items';
+import { CHEST_LOOT, CURRENCY, EQUIPMENT, KEYS, LACQUER_LOOT, MANUAL_FUSION, MANUAL_ITEM, coinAmount, getEquipment, isKey, lootTableFor, type LootEntry } from '../content/items';
 import { itemName } from '../content/names';
 import { AFFINITIES, AFFINITY_NAMES, affinityFactor, companionAffinityFor, scaleDamage } from '../content/affinities';
 import { hasPassive, kitAt, teachableFor } from '../content/characters';
-import { affinitiesOf, fusionFor, getTechnique, techniquesFor, type TechniqueDef } from '../content/techniques';
+import { TECHNIQUES, affinitiesOf, fusionFor, getTechnique, techniquesFor, type TechniqueDef } from '../content/techniques';
 import { companionKind, getAllyDef } from '../content/allies';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
-import { getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
+import { POTIONS, SCROLLS, getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
 import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
 import { VILLAGE_NPCS, getNpc, getNote, npcOptions, type NpcOption } from '../content/story';
-import { ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
+import { ZONES, ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
 import { villageLevel } from '../dungeon/village';
 import { STATUS_NAMES } from '../content/describe';
-import { FISTS, FISTS_ID, getThrowable, getWeapon, weaponLabel, type WeaponDef } from '../content/weapons';
+import { FISTS, FISTS_ID, THROWABLES, WEAPONS, getThrowable, getWeapon, weaponLabel, type WeaponDef } from '../content/weapons';
 import { FORGE_KIND, echoFloorOf, generateLevel, type GeneratedLevel } from '../dungeon/generator';
 import { isEchoKind } from '../content/echo';
 import { createBoss, createEnemy } from '../dungeon/spawn';
 import { calcDamage, canWear, canWield, effectiveDefense, effectivePower, weaponLevel } from './combat';
 import { DIRS, DIRS8, adjacent, chebyshev, equals, findPath, hasLineOfSight, idx, inBounds, isStandable, isWalkable, lineCells, manhattan, mutualSight, stepOk, terrainAt } from './grid';
-import { RANDOM_TRINKET, getTrinket, isCursedTrinket, isTrinket, purifiedTrinket, rollTrinket, trinketDescription, trinketSlotOf, trinketTrueName, wornEffects, type TrinketEffects } from '../content/trinkets';
+import { ALL_TRINKET_IDS, RANDOM_TRINKET, getTrinket, isCursedTrinket, isTrinket, purifiedTrinket, rollTrinket, trinketDescription, trinketSlotOf, trinketTrueName, wornEffects, type TrinketEffects } from '../content/trinkets';
 import { FLAMMABLE, PERMANENT_HAZARD, addHazard, connectedWater, crackedNear, hashRoll, hazardAt, removeHazard } from './terrain';
 import { mixSeed, nextRandom, Rng } from './rng';
 import { canSeeEntity, enemySees, openDoors, visibleCells } from './sight';
@@ -31,6 +31,7 @@ import type {
   Chest,
   Command,
   CommandResult,
+  DebugAction,
   Enemy,
   GameEvent,
   GameState,
@@ -754,6 +755,7 @@ function factorNote(factor: number, who: 'enemy' | 'you'): string {
 
 function damagePlayer(ctx: Ctx, rawAmount: number, source: string, mult = 1): void {
   const p = ctx.state.player;
+  if (ctx.state.debug?.god) return; // modo debug: invulnerable
   let amount = rawAmount + (rawAmount > 0 ? (getMod(p.equipment.armor)?.damageTaken ?? 0) + (wornEffects(p.equipment).damageTaken ?? 0) : 0);
   if (amount > 1 && hasPassive(p, 'piel_de_granito')) amount -= 1; // Piel de Granito: un punto menos por golpe.
   p.hp = Math.max(0, p.hp - amount);
@@ -784,7 +786,7 @@ function tickStatuses(ctx: Ctx, target: Player | Enemy, targetId: string): void 
       target.hp += 1;
       ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'hp' });
     }
-    if ((st.id === 'quemadura' || st.id === 'veneno') && !(targetId !== 'player' && shieldUp(ctx.state, target as Enemy))) {
+    if ((st.id === 'quemadura' || st.id === 'veneno') && !(targetId !== 'player' && shieldUp(ctx.state, target as Enemy)) && !(targetId === 'player' && ctx.state.debug?.god)) {
       target.hp = Math.max(0, target.hp - BALANCE.burnDamage);
       if (targetId === 'player') ctx.state.stats.damageTaken += BALANCE.burnDamage;
       else ctx.state.stats.damageDealt += BALANCE.burnDamage;
@@ -3119,4 +3121,121 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
   s.turn += 1; // paso 9
   updateExplored(s);
   return { ok: true, state: s, events: ctx.events };
+}
+
+// ---------- Modo debug ----------
+
+/**
+ * Acciones del modo debug (`?debug`): atajos para probar el juego (saltar a cualquier sector, darte todo, ser invulnerable...).
+ * Marcan la partida (`state.debug`) y, como `applyCommand`, no modifican el estado de entrada.
+ */
+export function applyDebug(state: GameState, action: DebugAction): { state: GameState; events: GameEvent[] } {
+  const ctx: Ctx = { state: structuredClone(state), events: [] };
+  const s = ctx.state;
+  const p = s.player;
+  s.debug ??= { god: false };
+  switch (action.kind) {
+    case 'heal':
+      p.hp = p.maxHp;
+      p.kiro = p.maxKiro;
+      p.statuses = [];
+      say(ctx, '[debug] Vida y kiro al máximo.');
+      break;
+    case 'god':
+      s.debug.god = action.on;
+      say(ctx, action.on ? '[debug] Invulnerable.' : '[debug] Vuelves a ser vulnerable.');
+      break;
+    case 'levels':
+      for (let i = 0; i < action.amount; i++) levelUp(ctx);
+      break;
+    case 'riches':
+      p.coins += 500;
+      p.shards += 50;
+      say(ctx, '[debug] +500 monedas y +50 esquirlas.');
+      break;
+    case 'strength':
+      p.strength += 2;
+      say(ctx, '[debug] +2 de Fuerza.');
+      break;
+    case 'keys':
+      p.keys = ['llave_hierro', 'llave_laca'];
+      say(ctx, '[debug] Llaves de hierro y de laca.');
+      break;
+    case 'giveAll': {
+      const add = (list: string[], ids: readonly string[]): void => {
+        for (const id of ids) if (!list.includes(id)) list.push(id);
+      };
+      add(p.weapons, Object.keys(WEAPONS));
+      add(p.armors, Object.keys(EQUIPMENT).filter((id) => EQUIPMENT[id].slot === 'armor'));
+      add(p.trinkets, ALL_TRINKET_IDS);
+      add(p.identified, [...Object.keys(WEAPONS), ...Object.keys(EQUIPMENT), ...ALL_TRINKET_IDS]);
+      for (const id of Object.keys(POTIONS)) {
+        p.inventory[`pocion:${id}`] = Math.max(p.inventory[`pocion:${id}`] ?? 0, 3);
+        add(p.known, [`pocion:${id}`]);
+      }
+      for (const id of Object.keys(SCROLLS)) {
+        p.inventory[`pergamino:${id}`] = Math.max(p.inventory[`pergamino:${id}`] ?? 0, 3);
+        add(p.known, [`pergamino:${id}`]);
+      }
+      for (const id of Object.keys(THROWABLES)) p.inventory[id] = Math.max(p.inventory[id] ?? 0, 15);
+      say(ctx, '[debug] Todo el equipo, pociones, pergaminos y arrojadizas.');
+      break;
+    }
+    case 'allTechniques': {
+      if (!p.affinity2) p.affinity2 = AFFINITIES.find((a) => a !== p.affinity) ?? null;
+      const mine = affinitiesOf(p);
+      for (const def of Object.values(TECHNIQUES)) {
+        const ok = def.fusion ? def.fusion.every((a) => mine.includes(a)) : def.affinity === null || mine.includes(def.affinity);
+        if (ok && !p.techniques.includes(def.id) && !p.grimoire.includes(def.id)) p.grimoire.push(def.id);
+      }
+      say(ctx, '[debug] Todas las técnicas de tus dos afinidades, en el grimorio (Tab → Técnicas).');
+      break;
+    }
+    case 'unlockZones': {
+      const w = s.world;
+      if (w) {
+        w.unlocked = ZONES.map((z) => z.id);
+        refreshVillage(ctx);
+        say(ctx, '[debug] Todas las zonas abiertas en el cartel.');
+      }
+      break;
+    }
+    case 'goto': {
+      const w = s.world;
+      if (!w) break;
+      if (action.zone === null) {
+        returnToVillage(ctx);
+        break;
+      }
+      const z = getZone(action.zone);
+      if (!z) break;
+      const floor = Math.min(z.last, Math.max(z.first, action.floor ?? z.first));
+      if (!w.unlocked.includes(z.id)) w.unlocked.push(z.id);
+      w.zone = z.id;
+      s.maxFloor = z.last;
+      s.floor = floor - 1;
+      ctx.events.push({ type: 'ZoneEntered', zone: z.id });
+      descend(ctx);
+      break;
+    }
+    case 'clearEnemies':
+      s.enemies = s.enemies.filter(isBoss);
+      s.telegraphs = [];
+      say(ctx, '[debug] Enemigos del sector retirados (el jefe se queda).');
+      break;
+    case 'killBoss': {
+      const boss = s.enemies.find(isBoss);
+      if (boss) {
+        damageEnemy(ctx, boss, boss.maxHp * 10, 'debug');
+        reapDead(ctx);
+      }
+      break;
+    }
+    case 'reveal':
+      s.explored.fill(true);
+      say(ctx, '[debug] Mapa revelado.');
+      break;
+  }
+  updateExplored(s);
+  return { state: s, events: ctx.events };
 }

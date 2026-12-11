@@ -299,6 +299,8 @@ export interface GameState {
   affinityOffer: Affinity[] | null;
   /** Capa de mundo (Hito 7): aldea y zonas. Null en el modo lineal (pruebas y `?linear`). */
   world: WorldState | null;
+  /** Modo debug (`?debug`): null en una partida normal. `god` = invulnerable. */
+  debug: DebugFlags | null;
   /** Decisión pendiente con varias opciones (hoy: a qué objeto aplica el Pergamino de Revelación). Mientras exista, solo se puede elegir. */
   pick: PendingPick | null;
   /** Diálogos que ya se mostraron y no deben repetirse solos (introducción del jefe, etc.). */
@@ -492,6 +494,28 @@ export interface WorldState {
   defeats: number;
 }
 
+/** Banderas del modo debug (la partida queda marcada: no se guarda ni cuenta). */
+export interface DebugFlags {
+  god: boolean;
+}
+
+/** Acciones del modo debug: cambian el estado a conveniencia (ver `applyDebug` en el motor). */
+export type DebugAction =
+  | { kind: 'heal' }
+  | { kind: 'god'; on: boolean }
+  | { kind: 'levels'; amount: number }
+  | { kind: 'riches' }
+  | { kind: 'strength' }
+  | { kind: 'giveAll' }
+  | { kind: 'allTechniques' }
+  | { kind: 'unlockZones' }
+  /** Salta a una zona y sector (`floor` es el número global del sector); `zone: null` = la aldea. */
+  | { kind: 'goto'; zone: string | null; floor?: number }
+  | { kind: 'clearEnemies' }
+  | { kind: 'killBoss' }
+  | { kind: 'reveal' }
+  | { kind: 'keys' };
+
 /** Decisión que el jugador debe tomar antes de seguir: `options` son ids de objetos de su mochila o equipo. */
 export interface PendingPick {
   kind: 'identify';
@@ -502,6 +526,8 @@ export interface NewGameOptions {
   seed: number;
   /** Si se omite, se sortea una de las cinco con la semilla (decisión de diseño). */
   affinity?: Affinity;
+  /** Modo debug: la partida empieza marcada y con las acciones de `applyDebug` disponibles. */
+  debug?: boolean;
   /** Sala en ASCII (pruebas y prototipos). Sin ella, se genera el sector 1 proceduralmente. */
   room?: readonly string[];
   /** Empieza en la aldea con el mundo por zonas (el juego real). Sin esto es el modo lineal de siempre. */

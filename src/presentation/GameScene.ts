@@ -10,13 +10,13 @@ import { BALANCE } from '../content/balance';
 import { itemName } from '../content/names';
 import { canWield } from '../core/combat';
 import { FISTS_ID, THROWABLES, getWeapon } from '../content/weapons';
-import { applyCommand, previewAttack, previewTechnique, previewThrow } from '../core/engine';
+import { applyCommand, applyDebug, previewAttack, previewTechnique, previewThrow } from '../core/engine';
 import { chebyshev, equals, inBounds, manhattan, stepOk, terrainAt } from '../core/grid';
 import { createGame } from '../core/newGame';
 import { canSeeEntity, visibleCells } from '../core/sight';
 import { effectivenessNotice, interactTarget } from '../core/interactTarget';
 import { knownPath, travelInterrupted } from '../core/travel';
-import type { Command, GameEvent, GameState, Vec } from '../core/types';
+import type { Command, DebugAction, GameEvent, GameState, Vec } from '../core/types';
 import { AffinityBox } from '../ui/affinityBox';
 import { CharacterSelect } from '../ui/characterSelect';
 import { PickBox } from '../ui/pickBox';
@@ -27,6 +27,7 @@ import { ConfirmBox } from '../ui/confirm';
 import { ForgeBox } from '../ui/forge';
 import { ShopBox } from '../ui/shop';
 import { MERCHANT_KIND } from '../content/shop';
+import { DebugPanel } from '../ui/debugPanel';
 import { DialogueBox } from '../ui/dialogue';
 import { Hud, TECHNIQUE_KEYS, type AimInfo, type UiAction } from '../ui/hud';
 import { Menu } from '../ui/menu';
@@ -151,6 +152,9 @@ export class GameScene extends Phaser.Scene {
 
   /** `?linear` en la dirección: el modo de siempre, sin aldea ni mapa (pruebas y comparaciones). */
   private readonly linear = new URLSearchParams(window.location.search).has('linear');
+  /** `?debug` en la dirección: panel con atajos para probar (la partida no se guarda ni deja eco). */
+  private readonly debug = new URLSearchParams(window.location.search).has('debug');
+  private debugPanel: DebugPanel | null = null;
 
   constructor(private readonly initialSeed: number) {
     super('GameScene');
@@ -214,6 +218,10 @@ export class GameScene extends Phaser.Scene {
     this.affinityBox.onChoose = (affinity) => void this.dispatch({ type: 'ChooseAffinity', affinity });
     this.pickBox.onChoose = (choice) => void this.dispatch({ type: 'Pick', choice });
     this.menu.onRestart = () => this.requestRestart();
+    if (this.debug) {
+      this.debugPanel = new DebugPanel();
+      this.debugPanel.onAction = (a) => this.debugDo(a);
+    }
     this.rebuildTexture();
     this.newExpedition(this.initialSeed, new URLSearchParams(window.location.search).get('hero'));
   }
@@ -264,11 +272,11 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.startRun(seed, loadHero() ?? undefined, true);
-    const save = this.linear ? null : loadSave();
+    const save = this.linear || this.debug ? null : loadSave();
     this.select.open(
       loadHero(),
       (hero) => {
-        saveHero(hero);
+        if (!this.debug) saveHero(hero);
         this.startRun(seed, hero);
       },
       save ? { summary: summarize(save), onResume: () => this.startRun(seed, undefined, false, save) } : null,
@@ -277,7 +285,7 @@ export class GameScene extends Phaser.Scene {
 
   /** `selecting`: partida provisional que se ve detrás de la pantalla de selección (sin prólogo ni música de juego). */
   private startRun(seed: number, hero?: Affinity, selecting = false, resume?: GameState): void {
-    this.state = resume ?? createGame({ seed, echo: loadEcho(), affinity: hero, world: !this.linear });
+    this.state = resume ?? createGame({ seed, echo: this.debug ? null : loadEcho(), affinity: hero, world: !this.linear, debug: this.debug });
     this.aim = null;
     this.travel = null;
     this.hoverFor = null;
@@ -626,15 +634,31 @@ export class GameScene extends Phaser.Scene {
     audio.play(cuesFor(this.lastEvents));
     audio.setMusic(moodFor(this.state));
     // La cripta recuerda a quien cae (será el eco de la próxima expedición) y olvida al eco vencido.
-    if (result.events.some((e) => e.type === 'PlayerDefeated')) saveEcho(echoFromState(this.state));
-    if (result.events.some((e) => e.type === 'CheckpointSaved')) saveGame(this.state);
-    if (result.events.some((e) => e.type === 'EchoDefeated')) clearEcho();
+    if (!this.debug) {
+      if (result.events.some((e) => e.type === 'PlayerDefeated')) saveEcho(echoFromState(this.state));
+      if (result.events.some((e) => e.type === 'CheckpointSaved')) saveGame(this.state);
+      if (result.events.some((e) => e.type === 'EchoDefeated')) clearEcho();
+    }
     this.world.resetPan();
     this.hud.notice(effectivenessNotice(this.lastEvents) ?? (this.lastEvents.some((e) => e.type === 'CheckpointSaved') ? 'Partida guardada.' : ''));
     this.world.setState(this.state, result.events as GameEvent[], now());
     this.refreshHud();
     this.showStory(result.events as GameEvent[]);
     return true;
+  }
+
+  /** Acción del panel debug: cambia el estado sin pasar por las reglas del turno. */
+  private debugDo(action: DebugAction): void {
+    this.cancelTravel();
+    this.aim = null;
+    const r = applyDebug(this.state, action);
+    this.state = r.state;
+    this.lastEvents = r.events;
+    audio.setMusic(moodFor(this.state));
+    this.world.resetPan();
+    this.world.setState(this.state, r.events, now());
+    this.hud.notice('');
+    this.refreshHud();
   }
 
   /** Diálogos y decisiones que han salido de la acción: se muestran tras empezar las animaciones. */
@@ -870,5 +894,6 @@ export class GameScene extends Phaser.Scene {
     this.choice.refresh(this.state);
     this.forge.refresh(this.state);
     this.shop.refresh(this.state);
+    this.debugPanel?.sync(this.state);
   }
 }

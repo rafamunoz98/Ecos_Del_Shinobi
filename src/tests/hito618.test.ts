@@ -5,6 +5,7 @@ import { ALTAR_KIND, ALTAR_OFFERS, NPCS, altarOffer, getNpc, npcOptions } from '
 import { TECHNIQUES, learnableFor, techniqueIconId } from '../content/techniques';
 import { ALL_TRINKET_IDS, isCursedTrinket } from '../content/trinkets';
 import { applyCommand, optionBlocker } from '../core/engine';
+import { SCHEMA_VERSION } from '../core/newGame';
 import { Rng } from '../core/rng';
 import { PERMANENT_HAZARD, addHazard, hazardAt } from '../core/terrain';
 import type { Command, GameState } from '../core/types';
@@ -303,7 +304,7 @@ describe('la partida nueva', () => {
   it('sale sin la Poción de Fuerza identificada y con el sector 1 ya generado con sus charcos', () => {
     const g = createGame({ seed: 4, affinity: 'rayo' });
     expect(g.player.known).not.toContain('pocion:fuerza');
-    expect(g.schemaVersion).toBe(14);
+    expect(g.schemaVersion).toBe(SCHEMA_VERSION);
     expect(g.hazards.every((h) => h.kind === 'water')).toBe(true);
   });
 });
