@@ -47,6 +47,22 @@ describe('Hito 7.1: la aldea', () => {
     for (const ch of ['@', 'V', 'W', 'P', 'm', 'F']) expect(joined, ch).toContain(ch);
   });
 
+  it('todos los personajes de la aldea se pueden alcanzar a pie desde la llegada, y las casas, árboles y el estanque no se pisan', () => {
+    const s = fresh();
+    const dist = distancesFrom(s.map, s.player.pos);
+    const reach = (p: Vec): number => dist[p.y * s.map.width + p.x];
+    for (const n of s.npcs) {
+      const near = [{ x: n.pos.x + 1, y: n.pos.y }, { x: n.pos.x - 1, y: n.pos.y }, { x: n.pos.x, y: n.pos.y + 1 }, { x: n.pos.x, y: n.pos.y - 1 }];
+      expect(near.some((q) => reach(q) > 0 || (q.x === s.player.pos.x && q.y === s.player.pos.y)), n.kind).toBe(true);
+    }
+    VILLAGE_ROWS.forEach((row, y) => {
+      [...row].forEach((ch, x) => {
+        const solid = '#TrwflgRHDS'.includes(ch);
+        expect(terrainAt(s.map, { x, y }) === 'wall', `${ch} en ${x},${y}`).toBe(solid);
+      });
+    });
+  });
+
   it('una partida con mundo empieza en la aldea: sector 0, sin enemigos, solo la primera zona abierta', () => {
     const s = fresh();
     expect(s.world).toEqual({ zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0 });

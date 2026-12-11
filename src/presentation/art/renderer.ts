@@ -34,6 +34,8 @@ import { drawIcon } from './icons';
 import { isTeleport } from './motion';
 import { clamp, easeOut, hash2, rgba } from './noise';
 import { type Theme, themeFor, themeForState } from './themes';
+import { VILLAGE_ROWS } from '../../dungeon/village';
+import { villageMask, villageTile, waterShimmer } from './village';
 import { E, N, NE, NW, S, SE, SW, W, barrierTile, bushTile, chasmTile, chestTile, crackOverlay, doorTile, floorTile, lockedDoorTile, stairsTile, thornsTile, wallTile } from './tileart';
 
 /** Qué casillas resaltar mientras se apunta una técnica o un lanzamiento. */
@@ -122,6 +124,10 @@ export class WorldRenderer {
   private variant = new Uint8Array(0);
   private doorNS = new Uint8Array(0);
   private chasmMask = new Uint8Array(0);
+  /** En la aldea el terreno se dibuja con su propio decorado (ver art/village.ts) y no hay niebla. */
+  private village = false;
+  private villageMask = new Uint8Array(0);
+  private villageVariant = new Uint8Array(0);
   private barrierBorn = new Map<number, number>();
   private alertT0 = new Map<string, number>();
   private motes: Mote[] = [];
@@ -270,6 +276,26 @@ export class WorldRenderer {
       }
     }
     this.computeMasks(s);
+    this.village = !!s.world && s.floor === 0 && s.map.width === VILLAGE_ROWS[0].length && s.map.height === VILLAGE_ROWS.length;
+    if (this.village) {
+      this.villageMask = new Uint8Array(n);
+      this.villageVariant = new Uint8Array(n);
+      for (let y = 0; y < H_; y++) {
+        for (let x = 0; x < W_; x++) {
+          const i = y * W_ + x;
+          this.villageMask[i] = villageMask(VILLAGE_ROWS, x, y);
+          this.villageVariant[i] = this.variant[i];
+          if (VILLAGE_ROWS[y][x] === 'R') {
+            // Un color de tejado por casa: el de su esquina superior izquierda.
+            let sx = x;
+            while (VILLAGE_ROWS[y][sx - 1] === 'R') sx--;
+            let sy = y;
+            while (VILLAGE_ROWS[sy - 1]?.[x] === 'R') sy--;
+            this.villageVariant[i] = Math.floor(hash2(sx, sy, 77) * 3);
+          }
+        }
+      }
+    }
     const [c, ctx] = makeCanvas(W_, H_);
     this.fogCanvas = c;
     this.fogCtx = ctx;
@@ -775,7 +801,7 @@ export class WorldRenderer {
     const x0 = Math.max(0, Math.floor(this.cam.x - halfW));
     const x1 = Math.min(map.width - 1, Math.ceil(this.cam.x + halfW));
     const y0 = Math.max(0, Math.floor(this.cam.y - halfH));
-    const y1 = Math.min(map.height - 1, Math.ceil(this.cam.y + halfH));
+    const y1 = Math.min(map.height - 1, Math.ceil(this.cam.y + halfH) + (this.village ? 1 : 0));
     const eps = 0.006;
     const sway = (x: number, y: number): number => Math.sin(now * 1.7 + x * 1.3 + y * 0.7) * 0.025;
 
@@ -785,6 +811,21 @@ export class WorldRenderer {
         const i = y * map.width + x;
         if (!s.explored[i]) continue;
         const kind = map.tiles[i];
+        if (this.village) {
+          // Aldea: cada letra del plano tiene su arte (las baldosas altas sobresalen hacia arriba).
+          const ch = VILLAGE_ROWS[y][x];
+          const art = villageTile(ch, this.villageVariant[i], this.villageMask[i]);
+          ctx.drawImage(art.img, x - eps, y + 1 - art.tall - eps, 1 + eps * 2, art.tall + eps * 2);
+          if (ch === 'w') waterShimmer(ctx, x, y, now);
+          if (kind === 'bush') {
+            ctx.save();
+            ctx.translate(x + 0.5, y + 0.9);
+            ctx.transform(1, 0, sway(x, y), 1, 0, 0);
+            ctx.drawImage(bushTile(this.variant[i] % 3).back, -0.5, -0.9, 1, 1);
+            ctx.restore();
+          }
+          continue;
+        }
         let img: HTMLCanvasElement;
         if (kind === 'wall' || kind === 'cracked' || kind === 'secret') img = wallTile(th, this.variant[i] % 3, this.wallMask[i]);
         else if (kind === 'chasm') img = chasmTile(th, this.chasmMask[i]);
@@ -1366,6 +1407,7 @@ export class WorldRenderer {
         const i = y * width + x;
         let target: number;
         if (!s.explored[i]) target = 1;
+        else if (this.village) target = 0; // la aldea está siempre a plena luz
         else if (this.visible.has(i)) {
           const d = Math.hypot(x - pp.x, y - pp.y);
           target = Math.pow(clamp((d - 2.4) / (r + 0.6 - 2.4), 0, 1), 1.25) * 0.55;
@@ -1489,7 +1531,7 @@ export class WorldRenderer {
     this.hide += ((inBush ? 1 : 0) - this.hide) * Math.min(1, dt * 6);
     const g = ctx.createRadialGradient(W_ / 2, H_ / 2, Math.min(W_, H_) * 0.35, W_ / 2, H_ / 2, Math.max(W_, H_) * 0.75);
     g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, `rgba(${Math.round(2 + 0 * this.hide)},${Math.round(4 + 18 * this.hide)},${Math.round(8)},${0.55 + 0.2 * this.hide})`);
+    g.addColorStop(1, `rgba(${Math.round(2 + 0 * this.hide)},${Math.round(4 + 18 * this.hide)},${Math.round(8)},${(this.village ? 0.28 : 0.55) + 0.2 * this.hide})`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W_, H_);
     if (this.hide > 0.02) {
