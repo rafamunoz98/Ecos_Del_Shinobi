@@ -65,11 +65,12 @@ describe('Hito 7.1: la aldea', () => {
 
   it('una partida con mundo empieza en la aldea: sector 0, sin enemigos, solo la primera zona abierta', () => {
     const s = fresh();
-    expect(s.world).toEqual({ zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0 });
+    expect(s.world).toMatchObject({ zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0 });
+    expect(s.world?.chest).toEqual({ weapons: [], armors: [], trinkets: [], items: {} });
     expect(s.floor).toBe(0);
     expect(s.enemies).toHaveLength(0);
     expect(s.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(s.npcs.map((n) => n.kind).sort()).toEqual(['cartel_mundo', 'mercader', 'mesa_forja', 'peregrina_aldea', 'santuario_aldea']);
+    expect(s.npcs.map((n) => n.kind).sort()).toEqual(['baul_aldea', 'cartel_mundo', 'mercader', 'mesa_forja', 'peregrina_aldea', 'posada_aldea', 'santuario_aldea']);
     expect(s.explored.every(Boolean)).toBe(true);
     expect(npcOptions(npcOf(s, VILLAGE_NPCS.cartel)).map((o) => o.id)).toEqual([travelOptionId('umbral')]);
     expect(npcOf(s, 'mercader').stock?.length).toBeGreaterThan(3);

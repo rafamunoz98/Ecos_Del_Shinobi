@@ -8,14 +8,16 @@ import { AFFINITIES, AFFINITY_NAMES, affinityFactor, companionAffinityFor, scale
 import { hasPassive, kitAt, teachableFor } from '../content/characters';
 import { TECHNIQUES, affinitiesOf, fusionFor, getTechnique, techniquesFor, type TechniqueDef } from '../content/techniques';
 import { companionKind, getAllyDef } from '../content/allies';
+import { companionCandidates, companionStatsOf, companionTechniques, emptyChest, isGear, mateLoad, mateSlotOf, newCompanion, ordersSummary, type CompanionStats } from '../content/companions';
+import { heroFor } from '../content/heroes';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { POTIONS, SCROLLS, getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
 import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
-import { VILLAGE_NPCS, getNpc, getNote, npcOptions, type NpcOption } from '../content/story';
+import { COMPANION_NONE, VILLAGE_NPCS, companionOptionId, getNpc, getNote, npcOptions, type NpcOption } from '../content/story';
 import { ZONES, ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
 import { villageLevel } from '../dungeon/village';
 import { STATUS_NAMES } from '../content/describe';
-import { FISTS, FISTS_ID, THROWABLES, WEAPONS, getThrowable, getWeapon, weaponLabel, type WeaponDef } from '../content/weapons';
+import { FISTS, FISTS_ID, THROWABLES, WEAPONS, getThrowable, getWeapon, weaponLabel, weaponOrFists, type WeaponDef } from '../content/weapons';
 import { FORGE_KIND, echoFloorOf, generateLevel, type GeneratedLevel } from '../dungeon/generator';
 import { isEchoKind } from '../content/echo';
 import { createBoss, createEnemy } from '../dungeon/spawn';
@@ -31,7 +33,9 @@ import type {
   Chest,
   Command,
   CommandResult,
+  CompanionRecord,
   DebugAction,
+  EquipSlot,
   Enemy,
   GameEvent,
   GameState,
@@ -94,6 +98,10 @@ export const REASON_TEXT: Record<InvalidReason, string> = {
   unknown_option: 'Esa opción no existe.',
   option_unavailable: 'No puedes pagar el coste de esa opción.',
   already_used: 'Ya elegiste aquí.',
+  no_companion: 'No llevas compañero.',
+  cannot_give: 'Tu compañero no puede llevar eso: solo equipo, pociones de sanación o de kiro y armas arrojadizas.',
+  not_identified: 'Aún no sabes qué esconde: identifícalo antes de dárselo a nadie.',
+  not_at_chest: 'Acércate al baúl de la aldea.',
   extraction_unavailable: 'Aún no puedes extraerte de la expedición.',
 };
 
@@ -196,8 +204,7 @@ function dashPlan(s: GameState, length: number, target: Vec): { cells: Vec[]; de
 }
 
 /** Casillas que afecta una técnica lanzada sobre `target` (sirve para el aviso previo y para resolverla). */
-function techniqueCells(s: GameState, def: TechniqueDef, target: Vec): Vec[] {
-  const from = s.player.pos;
+function techniqueCells(s: GameState, def: TechniqueDef, target: Vec, from: Vec = s.player.pos): Vec[] {
   const t = def.target;
   switch (t.kind) {
     case 'self':
@@ -319,10 +326,10 @@ export function previewAttack(state: GameState, target: Vec): AttackPreview {
 }
 
 /** Recorrido de un proyectil: se detiene en el primer enemigo, o antes de pared/barrera. */
-function throwPath(s: GameState, target: Vec): { landing: Vec; victim: Enemy | undefined; cells: Vec[] } {
-  let landing = s.player.pos;
+function throwPath(s: GameState, target: Vec, from: Vec = s.player.pos): { landing: Vec; victim: Enemy | undefined; cells: Vec[] } {
+  let landing = from;
   const cells: Vec[] = [];
-  for (const c of lineCells(s.player.pos, target)) {
+  for (const c of lineCells(from, target)) {
     if (!inBounds(s.map, c) || !isWalkable(s.map, c) || barrierAt(s, c)) break;
     landing = c;
     cells.push(c);
@@ -406,6 +413,12 @@ export function optionBlocker(state: GameState, opt: NpcOption): string | null {
     return 'Ya conoces todas las técnicas que se pueden enseñar.';
   }
   if (opt.gains.some((g) => g.kind === 'companion') && state.companion) return 'Ya llevas un compañero.';
+  const pick = opt.gains.find((g): g is Extract<typeof g, { kind: 'companionPick' }> => g.kind === 'companionPick');
+  if (pick) {
+    if (pick.hero === null) return state.companion ? null : 'No llevas compañero.';
+    if (state.companion?.affinity === pick.hero) return 'Ya te acompaña.';
+    if (pick.hero === p.affinity || !state.world?.heroes.includes(pick.hero)) return 'No está disponible.';
+  }
   const trip = opt.gains.find((g) => g.kind === 'travel');
   if (trip && !state.world?.unlocked.includes(trip.zone)) return 'Esa zona aún está cerrada.';
   if (opt.gains.some((g) => g.kind === 'identify') && !hasUnidentified(p)) return 'No llevas nada sin identificar.';
@@ -433,6 +446,12 @@ export function upgradeQuote(state: GameState, weaponId: string): UpgradeQuote {
 /** ¿Hay una mesa de forja con ese id junto al jugador? */
 const forgeNear = (s: GameState, npcId: string): Npc | undefined => {
   const n = s.npcs.find((x) => x.id === npcId && x.kind === FORGE_KIND);
+  return n && chebyshev(s.player.pos, n.pos) <= 1 ? n : undefined;
+};
+
+/** ¿Está el baúl de la aldea con ese id junto al jugador? */
+const chestNear = (s: GameState, npcId: string): Npc | undefined => {
+  const n = s.npcs.find((x) => x.id === npcId && x.kind === VILLAGE_NPCS.baul);
   return n && chebyshev(s.player.pos, n.pos) <= 1 ? n : undefined;
 };
 
@@ -554,6 +573,22 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       if (!opt) return 'unknown_option';
       return optionBlocker(state, opt) ? 'option_unavailable' : null;
     }
+    case 'CompanionOrder':
+      return state.companion ? null : 'no_companion';
+    case 'CompanionGive':
+      return giveBlocker(state, cmd.itemId);
+    case 'CompanionTake':
+      if (!state.companion) return 'no_companion';
+      return heldBy(state, 'mate', cmd.itemId) > 0 ? null : 'no_item';
+    case 'ChestPut': {
+      if (!chestNear(state, cmd.npcId)) return 'not_at_chest';
+      if (heldBy(state, 'player', cmd.itemId) <= 0) return 'no_item';
+      const worn = Object.values(p.equipment).includes(cmd.itemId);
+      return worn && (isCursedGear(cmd.itemId) || isCursedTrinket(cmd.itemId)) ? 'cursed' : null;
+    }
+    case 'ChestTake':
+      if (!chestNear(state, cmd.npcId)) return 'not_at_chest';
+      return heldBy(state, 'chest', cmd.itemId) > 0 ? null : 'no_item';
     case 'Extract':
       return 'extraction_unavailable'; // Decisión del diseño: no disponible al inicio.
   }
@@ -566,6 +601,8 @@ interface Ctx {
   events: GameEvent[];
   /** Acabas de caer a otro sector: sus enemigos no actúan en esta ronda (nadie te ha visto aterrizar). */
   fell?: boolean;
+  /** Casilla a la que has atacado en esta ronda (la usa el compañero con la orden «solo si atacas»). */
+  strike?: Vec;
 }
 
 function say(ctx: Ctx, text: string): void {
@@ -1252,7 +1289,9 @@ function reapDead(ctx: Ctx): void {
 /** Las armas arrojadizas clavadas en un enemigo caen al suelo donde muere. */
 function releaseStuck(s: GameState, e: Enemy): void {
   for (const [id, n] of Object.entries(e.stuck ?? {})) placeDrop(s, e.pos, id, n);
+  for (const [id, n] of Object.entries(e.stuckMate ?? {})) placeDrop(s, e.pos, id, n, 'companion');
   e.stuck = {};
+  e.stuckMate = {};
 }
 
 const hashId = (id: string): number => [...id].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0, 7);
@@ -1646,11 +1685,11 @@ function openChest(ctx: Ctx, chest: Chest): void {
   if (chest.locked) collect(ctx, 'esquirla', 2, 'Dentro hay además');
 }
 
-function placeDrop(s: GameState, pos: Vec, itemId: string, count = 1): void {
+function placeDrop(s: GameState, pos: Vec, itemId: string, count = 1, owner?: 'companion'): void {
   if (terrainAt(s.map, pos) === 'chasm') return; // lo que cae al vacío se pierde
-  const existing = s.drops.find((d) => d.itemId === itemId && equals(d.pos, pos));
+  const existing = s.drops.find((d) => d.itemId === itemId && equals(d.pos, pos) && d.owner === owner);
   if (existing) existing.count += count;
-  else s.drops.push({ pos: { ...pos }, itemId, count });
+  else s.drops.push(owner ? { pos: { ...pos }, itemId, count, owner } : { pos: { ...pos }, itemId, count });
 }
 
 /**
@@ -1767,6 +1806,13 @@ function pickUp(ctx: Ctx): void {
   if (here.length === 0) return;
   s.drops = s.drops.filter((d) => !equals(d.pos, s.player.pos));
   for (const d of here) {
+    // Lo que lanzó tu compañero vuelve a su carcaj (si ya no lo lleva, a ti).
+    if (d.owner === 'companion' && s.companion) {
+      s.companion.quiver[d.itemId] = (s.companion.quiver[d.itemId] ?? 0) + d.count;
+      ctx.events.push({ type: 'ItemPickedUp', itemId: d.itemId, count: d.count });
+      say(ctx, `Recoges ${d.count > 1 ? `${d.count} × ` : ''}${getThrowable(d.itemId)?.name ?? d.itemId} y se lo devuelves a ${heroFor(s.companion.affinity).name}.`);
+      continue;
+    }
     if (d.known && isArcana(d.itemId) && !s.player.known.includes(d.itemId)) s.player.known.push(d.itemId);
     collect(ctx, d.itemId, d.count, 'Recoges', d.known);
   }
@@ -2036,7 +2082,7 @@ function descend(ctx: Ctx, fall = false): void {
 
 /** Estado inicial del mundo: abierta solo la primera zona. */
 export function initialWorld(): WorldState {
-  return { zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0 };
+  return { zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0, heroes: [...AFFINITIES], chest: emptyChest() };
 }
 
 /** Deja la aldea al día: el cartel ofrece las zonas abiertas y el mercader repone su género según lo lejos que hayas llegado. */
@@ -2046,6 +2092,8 @@ function refreshVillage(ctx: Ctx): void {
   if (!w) return;
   const cartel = s.npcs.find((n) => n.kind === VILLAGE_NPCS.cartel);
   if (cartel) cartel.offer = w.unlocked.map(travelOptionId);
+  const inn = s.npcs.find((n) => n.kind === VILLAGE_NPCS.posada);
+  if (inn) inn.offer = [...companionCandidates(w.heroes, s.player.affinity).map(companionOptionId), COMPANION_NONE];
   const merchant = s.npcs.find((n) => n.kind === MERCHANT_KIND);
   if (merchant) merchant.stock = makeStock(ctx, Math.max(1, ...w.unlocked.map((id) => getZone(id)?.first ?? 1)));
 }
@@ -2125,7 +2173,17 @@ function wakeInVillage(ctx: Ctx): void {
 function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
   const s = ctx.state;
   const p = s.player;
+  // Con la orden «solo si atacas», el compañero actúa en las rondas en que tú atacas (cuerpo a cuerpo, lanzando o con técnicas de daño).
+  if (cmd.type === 'BasicAttack' || cmd.type === 'Throw') ctx.strike = cmd.target;
+  else if (cmd.type === 'UseTechnique' && getTechnique(cmd.techniqueId)?.damage) ctx.strike = cmd.target;
   switch (cmd.type) {
+    case 'CompanionOrder':
+    case 'CompanionGive':
+    case 'CompanionTake':
+    case 'ChestPut':
+    case 'ChestTake':
+      resolveCompanionCommand(ctx, cmd);
+      return;
     case 'Move': {
       const from = p.pos;
       p.pos = { x: from.x + cmd.dx, y: from.y + cmd.dy };
@@ -2400,6 +2458,9 @@ function applyOption(ctx: Ctx, npc: Npc, opt: NpcOption): void {
       case 'companion':
         rescueCompanion(ctx, npc);
         break;
+      case 'companionPick':
+        chooseCompanion(ctx, g.hero);
+        break;
       case 'identify':
         identifyEverything(ctx);
         break;
@@ -2411,6 +2472,7 @@ function applyOption(ctx: Ctx, npc: Npc, opt: NpcOption): void {
         p.hp = p.maxHp;
         p.kiro = p.maxKiro;
         p.statuses = [];
+        healMate(ctx);
         ctx.events.push({ type: 'CheckpointSaved' });
         say(ctx, 'Rezas ante el santuario: te sientes completo y la partida queda guardada.');
         break;
@@ -2427,7 +2489,7 @@ function applyOption(ctx: Ctx, npc: Npc, opt: NpcOption): void {
     // Los PNJ de la aldea no se «gastan»; solo se recuerda que ya se oyó su presentación.
     if (!ctx.state.seenDialogues.includes(def.introId)) ctx.state.seenDialogues.push(def.introId);
     ctx.events.push({ type: 'NpcChoice', npcId: npc.id, optionId: opt.id });
-    if (!opt.gains.some((g) => g.kind === 'travel')) say(ctx, `${def.name}: ${opt.label}.`);
+    if (!opt.gains.some((g) => g.kind === 'travel' || g.kind === 'companionPick')) say(ctx, `${def.name}: ${opt.label}.`);
     return;
   }
   npc.used = true;
@@ -2456,10 +2518,25 @@ function enemyCanEnter(s: GameState, self: Enemy, p: Vec): boolean {
 
 // ---------- Compañero ----------
 
-/** Vida máxima y poder del compañero a tu nivel actual. */
-function companionStats(level: number): { maxHp: number; power: number } {
-  const c = BALANCE.companion;
-  return { maxHp: c.baseHp + c.hpPerLevel * level, power: c.basePower + Math.floor((level - 1) / 2) };
+const mateName = (rec: { affinity: Affinity }): string => heroFor(rec.affinity).name;
+const atBase = (s: GameState): boolean => !!s.world && s.floor === 0;
+
+/** Pone al día las estadísticas del compañero (nivel, equipo): su vida máxima sube o baja con lo que lleva. */
+function refreshMate(s: GameState): void {
+  const rec = s.companion;
+  if (!rec) return;
+  const st = companionStatsOf(s.player.level, rec, s.player);
+  rec.kiro = Math.min(rec.kiro, st.maxKiro);
+  const ally = s.allies.find((a) => a.companion);
+  if (!ally) {
+    rec.hp = Math.min(rec.hp, st.maxHp);
+    return;
+  }
+  const gain = st.maxHp - ally.maxHp;
+  ally.maxHp = st.maxHp;
+  ally.power = st.power;
+  ally.defense = st.defense + ((ally.guard ?? 0) > 0 ? BALANCE.protectedDefense : 0);
+  ally.hp = gain > 0 ? ally.hp + gain : Math.min(ally.hp, ally.maxHp);
 }
 
 /** Pone al compañero junto al jugador (si hay sitio) con la vida indicada. */
@@ -2469,7 +2546,7 @@ function placeCompanion(ctx: Ctx, hp: number): boolean {
   if (!rec) return false;
   const cells = freeCellsAround(s, s.player.pos, 2);
   if (cells.length === 0) return false;
-  const st = companionStats(s.player.level);
+  const st = companionStatsOf(s.player.level, rec, s.player);
   const ally: Ally = {
     id: `ally-companion`,
     kind: companionKind(rec.affinity),
@@ -2477,38 +2554,245 @@ function placeCompanion(ctx: Ctx, hp: number): boolean {
     hp: Math.max(1, Math.min(st.maxHp, hp)),
     maxHp: st.maxHp,
     power: st.power,
+    defense: st.defense,
     turns: 999999,
     companion: true,
   };
   s.allies.push(ally);
   rec.downed = false;
+  rec.kiro = Math.min(rec.kiro, st.maxKiro);
   ctx.events.push({ type: 'CompanionJoined', allyId: ally.id, affinity: rec.affinity });
   return true;
 }
 
-/** Libera al prisionero: pasa a ser tu compañero y su PNJ desaparece de la sala. */
+/** Libera al prisionero (modo lineal): pasa a ser tu compañero y su PNJ desaparece de la sala. */
 function rescueCompanion(ctx: Ctx, npc: Npc): void {
   const s = ctx.state;
   const a = npc.kind.slice('cautivo_'.length) as Affinity;
-  s.companion = { affinity: a, hp: companionStats(s.player.level).maxHp, downed: false };
+  s.companion = newCompanion(a, s.player.level);
   s.npcs = s.npcs.filter((n) => n.id !== npc.id);
-  const name = getAllyDef(companionKind(a))?.name ?? 'Tu compañero';
+  const name = mateName(s.companion);
   if (placeCompanion(ctx, s.companion.hp)) say(ctx, `${name} se une a ti. Lucha con ${AFFINITY_NAMES[a]} y te seguirá de sector en sector.`);
   else say(ctx, `${name} se une a ti, pero aquí no hay sitio: te alcanzará en el siguiente sector.`);
 }
 
-/** Al cambiar de sector: guarda cómo estaba el compañero y lo hace reaparecer a tu lado (recuperado en parte). */
+/** Al cambiar de sector: guarda cómo estaba el compañero y lo hace reaparecer a tu lado (recuperado en parte; del todo en la aldea). */
 function carryCompanion(ctx: Ctx): void {
   const s = ctx.state;
   const rec = s.companion;
   if (!rec) return;
   const c = BALANCE.companion;
-  const maxHp = companionStats(s.player.level).maxHp;
-  const base = rec.downed ? Math.ceil(maxHp * c.reviveFraction) : Math.max(rec.hp, 1);
-  const hp = Math.min(maxHp, base + (rec.downed ? 0 : Math.ceil(maxHp * c.nextFloorHeal)));
+  const st = companionStatsOf(s.player.level, rec, s.player);
   s.allies = s.allies.filter((a) => !a.companion);
-  const name = getAllyDef(companionKind(rec.affinity))?.name ?? 'Tu compañero';
-  if (placeCompanion(ctx, hp)) say(ctx, rec.downed ? `${name} se ha recuperado y vuelve a tu lado.` : `${name} sigue contigo.`);
+  if (atBase(s)) {
+    rec.kiro = st.maxKiro;
+    if (placeCompanion(ctx, st.maxHp)) say(ctx, `${mateName(rec)} está a tu lado, descansado.`);
+    return;
+  }
+  const base = rec.downed ? Math.ceil(st.maxHp * c.reviveFraction) : Math.max(rec.hp, 1);
+  const hp = Math.min(st.maxHp, base + (rec.downed ? 0 : Math.ceil(st.maxHp * c.nextFloorHeal)));
+  if (placeCompanion(ctx, hp)) say(ctx, rec.downed ? `${mateName(rec)} se ha recuperado y vuelve a tu lado.` : `${mateName(rec)} sigue contigo.`);
+}
+
+// ----- Equipo, pociones y baúl -----
+
+type Holder = 'player' | 'chest' | 'mate';
+
+/** Cuántas unidades de un objeto hay en cada sitio (el equipo cuenta 1). */
+function heldBy(s: GameState, where: Holder, itemId: string): number {
+  const slot = mateSlotOf(itemId);
+  if (where === 'player') {
+    const p = s.player;
+    if (slot === 'weapon') return p.weapons.includes(itemId) ? 1 : 0;
+    if (slot === 'armor') return p.armors.includes(itemId) ? 1 : 0;
+    if (slot === 'ring' || slot === 'pendant') return p.trinkets.includes(itemId) ? 1 : 0;
+    return p.inventory[itemId] ?? 0;
+  }
+  if (where === 'chest') {
+    const c = s.world?.chest;
+    if (!c) return 0;
+    if (slot === 'weapon') return c.weapons.includes(itemId) ? 1 : 0;
+    if (slot === 'armor') return c.armors.includes(itemId) ? 1 : 0;
+    if (slot === 'ring' || slot === 'pendant') return c.trinkets.includes(itemId) ? 1 : 0;
+    return c.items[itemId] ?? 0;
+  }
+  const m = s.companion;
+  if (!m) return 0;
+  if (slot === 'quiver') return m.quiver[itemId] ?? 0;
+  if (slot === 'bag') return m.bag[itemId] ?? 0;
+  return Object.values(m.equipment).includes(itemId) ? 1 : 0;
+}
+
+const dec = (rec: Record<string, number>, id: string, n: number): void => {
+  const left = (rec[id] ?? 0) - n;
+  if (left > 0) rec[id] = left;
+  else delete rec[id];
+};
+const inc = (rec: Record<string, number>, id: string, n: number): void => {
+  rec[id] = (rec[id] ?? 0) + n;
+};
+const without = (list: string[], id: string): string[] => list.filter((x) => x !== id);
+
+/** Quita `n` unidades de un sitio (el equipo puesto se quita antes). Las comprobaciones ya se hicieron. */
+function takeFrom(s: GameState, where: Holder, itemId: string, n: number): void {
+  const slot = mateSlotOf(itemId);
+  if (where === 'player') {
+    const p = s.player;
+    if (slot === 'weapon') {
+      p.weapons = without(p.weapons, itemId);
+      if (p.equipment.weapon === itemId) p.equipment.weapon = null;
+    } else if (slot === 'armor') {
+      p.armors = without(p.armors, itemId);
+      if (p.equipment.armor === itemId) p.equipment.armor = null;
+    } else if (slot === 'ring' || slot === 'pendant') {
+      p.trinkets = without(p.trinkets, itemId);
+      if (p.equipment[slot] === itemId) {
+        const before = wornEffects(p.equipment);
+        p.equipment[slot] = null;
+        shiftMax(p, before, wornEffects(p.equipment));
+      }
+    } else dec(p.inventory, itemId, n);
+    return;
+  }
+  if (where === 'chest') {
+    const c = (s.world as WorldState).chest;
+    if (slot === 'weapon') c.weapons = without(c.weapons, itemId);
+    else if (slot === 'armor') c.armors = without(c.armors, itemId);
+    else if (slot === 'ring' || slot === 'pendant') c.trinkets = without(c.trinkets, itemId);
+    else dec(c.items, itemId, n);
+    return;
+  }
+  const m = s.companion as CompanionRecord;
+  if (slot === 'quiver') dec(m.quiver, itemId, n);
+  else if (slot === 'bag') dec(m.bag, itemId, n);
+  else for (const k of Object.keys(m.equipment) as EquipSlot[]) if (m.equipment[k] === itemId) m.equipment[k] = null;
+}
+
+/** Deja objetos en un sitio. Con el compañero, el equipo se pone y devuelve la pieza que había en ese hueco (o null). */
+function putInto(s: GameState, where: Holder, itemId: string, n: number): string | null {
+  const slot = mateSlotOf(itemId);
+  if (where === 'mate') {
+    const m = s.companion as CompanionRecord;
+    if (slot === 'quiver') inc(m.quiver, itemId, n);
+    else if (slot === 'bag') inc(m.bag, itemId, n);
+    else if (slot) {
+      const old = m.equipment[slot];
+      m.equipment[slot] = itemId;
+      return old;
+    }
+    return null;
+  }
+  const lists = where === 'player' ? s.player : (s.world as WorldState).chest;
+  const add = (list: string[]): string[] => (list.includes(itemId) ? list : [...list, itemId]);
+  if (slot === 'weapon') lists.weapons = add(lists.weapons);
+  else if (slot === 'armor') lists.armors = add(lists.armors);
+  else if (slot === 'ring' || slot === 'pendant') lists.trinkets = add(lists.trinkets);
+  else inc(where === 'player' ? s.player.inventory : (s.world as WorldState).chest.items, itemId, n);
+  return null;
+}
+
+/** Lo que haría falta para darle este objeto al compañero (null = se puede). */
+function giveBlocker(s: GameState, itemId: string): InvalidReason | null {
+  const p = s.player;
+  if (!s.companion) return 'no_companion';
+  const slot = mateSlotOf(itemId);
+  if (!slot) return 'cannot_give';
+  const fromPlayer = heldBy(s, 'player', itemId) > 0;
+  const fromChest = atBase(s) && heldBy(s, 'chest', itemId) > 0;
+  if (!fromPlayer && !fromChest) return 'no_item';
+  if (isGear(itemId)) {
+    if (!p.identified.includes(itemId)) return 'not_identified';
+    if (isCursedGear(itemId) || isCursedTrinket(itemId)) return 'cursed';
+  } else if (slot === 'bag' && !p.known.includes(itemId)) return 'not_identified';
+  return null;
+}
+
+/** El compañero devuelve todo lo que lleva al baúl (al cambiar de compañero o despedirlo). */
+function stashMate(s: GameState, rec: CompanionRecord): void {
+  const { gear, stacks } = mateLoad(rec);
+  for (const id of gear) putInto(s, 'chest', id, 1);
+  for (const [id, n] of stacks) putInto(s, 'chest', id, n);
+  rec.equipment = { weapon: null, armor: null, ring: null, pendant: null };
+  rec.bag = {};
+  rec.quiver = {};
+}
+
+/** Rezar en el santuario también cura al compañero (vida y kiro). */
+function healMate(ctx: Ctx): void {
+  const s = ctx.state;
+  const rec = s.companion;
+  if (!rec) return;
+  const st = companionStatsOf(s.player.level, rec, s.player);
+  rec.kiro = st.maxKiro;
+  rec.downed = false;
+  const ally = s.allies.find((a) => a.companion);
+  if (ally) ally.hp = ally.maxHp;
+  else rec.hp = st.maxHp;
+}
+
+/** Elige (o despide, con null) al compañero en la posada: lo que llevaba el anterior queda en el baúl. */
+function chooseCompanion(ctx: Ctx, hero: Affinity | null): void {
+  const s = ctx.state;
+  const prev = s.companion;
+  if (prev) {
+    const { gear, stacks } = mateLoad(prev);
+    stashMate(s, prev);
+    s.allies = s.allies.filter((a) => !a.companion);
+    say(ctx, `${mateName(prev)} se despide${gear.length + stacks.length > 0 ? ' y deja todo lo que llevaba en el baúl de la aldea' : ''}.`);
+  }
+  s.companion = hero ? newCompanion(hero, s.player.level, prev?.orders) : null;
+  if (s.companion) {
+    placeCompanion(ctx, s.companion.hp);
+    say(ctx, `${mateName(s.companion)} será tu compañero: ${heroFor(hero as Affinity).epithet}. Equípalo antes de partir (botón Compañero o tecla K).`);
+  } else say(ctx, 'Partirás sin compañero.');
+  ctx.events.push({ type: 'CompanionChosen', affinity: hero });
+}
+
+function resolveCompanionCommand(ctx: Ctx, cmd: Extract<Command, { type: 'CompanionOrder' | 'CompanionGive' | 'CompanionTake' | 'ChestPut' | 'ChestTake' }>): void {
+  const s = ctx.state;
+  switch (cmd.type) {
+    case 'CompanionOrder': {
+      const rec = s.companion as CompanionRecord;
+      if (cmd.engage) rec.orders.engage = cmd.engage;
+      if (cmd.style) rec.orders.style = cmd.style;
+      say(ctx, `${mateName(rec)}: ${ordersSummary(rec.orders)}.`);
+      return;
+    }
+    case 'CompanionGive': {
+      const rec = s.companion as CompanionRecord;
+      const from: Holder = heldBy(s, 'player', cmd.itemId) > 0 ? 'player' : 'chest';
+      const n = isGear(cmd.itemId) ? 1 : Math.max(1, Math.min(cmd.count ?? 1, heldBy(s, from, cmd.itemId)));
+      takeFrom(s, from, cmd.itemId, n);
+      const displaced = putInto(s, 'mate', cmd.itemId, n);
+      if (displaced) putInto(s, from, displaced, 1);
+      refreshMate(s);
+      say(ctx, `Le das ${n > 1 ? `${n} × ` : ''}${itemName(cmd.itemId, s)} a ${mateName(rec)}${displaced ? ` (te devuelve ${itemName(displaced, s)})` : ''}.`);
+      return;
+    }
+    case 'CompanionTake': {
+      const rec = s.companion as CompanionRecord;
+      const n = isGear(cmd.itemId) ? 1 : Math.max(1, Math.min(cmd.count ?? 1, heldBy(s, 'mate', cmd.itemId)));
+      takeFrom(s, 'mate', cmd.itemId, n);
+      putInto(s, 'player', cmd.itemId, n);
+      refreshMate(s);
+      say(ctx, `${mateName(rec)} te devuelve ${n > 1 ? `${n} × ` : ''}${itemName(cmd.itemId, s)}.`);
+      return;
+    }
+    case 'ChestPut': {
+      const n = isGear(cmd.itemId) ? 1 : Math.max(1, Math.min(cmd.count ?? 1, heldBy(s, 'player', cmd.itemId)));
+      takeFrom(s, 'player', cmd.itemId, n);
+      putInto(s, 'chest', cmd.itemId, n);
+      say(ctx, `Guardas ${n > 1 ? `${n} × ` : ''}${itemName(cmd.itemId, s)} en el baúl.`);
+      return;
+    }
+    case 'ChestTake': {
+      const n = isGear(cmd.itemId) ? 1 : Math.max(1, Math.min(cmd.count ?? 1, heldBy(s, 'chest', cmd.itemId)));
+      takeFrom(s, 'chest', cmd.itemId, n);
+      putInto(s, 'player', cmd.itemId, n);
+      say(ctx, `Sacas ${n > 1 ? `${n} × ` : ''}${itemName(cmd.itemId, s)} del baúl.`);
+      return;
+    }
+  }
 }
 
 // ---------- Aliados invocados ----------
@@ -2581,18 +2865,20 @@ function lureStep(ctx: Ctx, enemy: Enemy, def: EnemyDef): boolean {
 /** Turno de los aliados: golpean al enemigo más cercano a su alcance o se acercan; sin enemigos, siguen al jugador. */
 function runAllies(ctx: Ctx): void {
   const s = ctx.state;
-  for (const ally of s.allies) {
+  for (const ally of [...s.allies]) {
     const def = getAllyDef(ally.kind);
     if (!def || ally.hp <= 0) continue;
-    if (ally.companion && ally.hp < ally.maxHp && s.turn % BALANCE.companion.regenEvery === 0) ally.hp += 1;
+    if (ally.companion && s.companion) {
+      runCompanion(ctx, ally, s.companion);
+      continue;
+    }
     for (let a = 0; a < def.actions; a++) {
       const foes = s.enemies.filter((e) => e.hp > 0 && chebyshev(e.pos, ally.pos) <= 8).sort((x, y) => chebyshev(x.pos, ally.pos) - chebyshev(y.pos, ally.pos));
       const foe = foes[0];
       if (foe && adjacent(s.map, ally.pos, foe.pos)) {
-        const factor = def.companion ? affinityFactor([def.companion], foe.affinity) : 1;
-        const dmg = scaleDamage(calcDamage(ally.power, 0, defenseOf(foe)), factor);
-        damageEnemy(ctx, foe, dmg, 'aliado', factor);
-        say(ctx, `${def.name} golpea a ${enemyName(foe)} (${dmg} de daño${factor > 1 ? ', ¡su punto débil!' : factor < 1 ? ', resiste' : ''}).`);
+        const dmg = calcDamage(ally.power, 0, defenseOf(foe));
+        damageEnemy(ctx, foe, dmg, 'aliado');
+        say(ctx, `${def.name} golpea a ${enemyName(foe)} (${dmg} de daño).`);
         break;
       }
       const goal = foe ? foe.pos : chebyshev(ally.pos, s.player.pos) > 2 ? s.player.pos : null;
@@ -2605,6 +2891,328 @@ function runAllies(ctx: Ctx): void {
       const from = ally.pos;
       ally.pos = next;
       ctx.events.push({ type: 'AllyMoved', allyId: ally.id, from, to: next });
+    }
+  }
+}
+
+// ----- La IA del compañero -----
+
+/** Hasta dónde ve enemigos el compañero para atacarlos (no persigue más lejos: va siempre pegado a ti). */
+const MATE_SIGHT = 6;
+
+/** Una acción por ronda: beber, curar/proteger, atacar (técnica, arma o arrojadiza) y, si hace falta, volver a tu lado. */
+function runCompanion(ctx: Ctx, ally: Ally, rec: CompanionRecord): void {
+  const s = ctx.state;
+  refreshMate(s);
+  const st = companionStatsOf(s.player.level, rec, s.player);
+  if (ally.hp < ally.maxHp && s.turn % BALANCE.companion.regenEvery === 0) ally.hp += 1;
+  if (rec.kiro < st.maxKiro && s.turn % BALANCE.kiroRegenEvery === 0) rec.kiro += 1;
+  if ((ally.guard ?? 0) > 0) {
+    ally.guard = (ally.guard ?? 0) - 1;
+    if (ally.guard === 0) ally.defense = st.defense;
+  }
+  const foes = mateFoes(ctx, ally, rec);
+  let acted = mateDrink(ctx, ally, rec) || mateSupport(ctx, ally, rec, foes);
+  const mayAttack = rec.orders.engage === 'auto' || (rec.orders.engage === 'assist' && !!ctx.strike);
+  if (!acted && mayAttack && foes.length > 0) {
+    acted = mateAttack(ctx, ally, rec, st, foes);
+    if (!acted && mateReposition(ctx, ally, rec, foes)) acted = mateAttack(ctx, ally, rec, st, mateFoes(ctx, ally, rec));
+  }
+  mateFollow(ctx, ally);
+}
+
+/** Enemigos que el compañero tiene a la vista, el más cercano (a ti, con «solo si atacas») primero. */
+function mateFoes(ctx: Ctx, ally: Ally, rec: CompanionRecord): Enemy[] {
+  const s = ctx.state;
+  const ref = rec.orders.engage === 'assist' && ctx.strike ? ctx.strike : ally.pos;
+  return s.enemies
+    .filter((e) => e.hp > 0 && !getEnemy(e.kind)?.passive && chebyshev(e.pos, ally.pos) <= MATE_SIGHT && hasLineOfSight(s.map, ally.pos, e.pos, openDoors(s)))
+    .sort((x, y) => chebyshev(x.pos, ref) - chebyshev(y.pos, ref));
+}
+
+/** Se bebe una poción de sanación (o kiro) cuando la necesita; si él está bien y tú estás muy mal, te la da a ti. */
+function mateDrink(ctx: Ctx, ally: Ally, rec: CompanionRecord): boolean {
+  const s = ctx.state;
+  const p = s.player;
+  const potion = (kind: 'heal' | 'kiro'): { id: string; amount: number; cleanse: boolean } | null => {
+    for (const [id, n] of Object.entries(rec.bag)) {
+      const fx = n > 0 ? getPotion(id)?.effect : undefined;
+      if (fx && fx.kind === kind) return { id, amount: fx.amount, cleanse: kind === 'heal' && 'cleanse' in fx && Boolean(fx.cleanse) };
+    }
+    return null;
+  };
+  const heal = potion('heal');
+  if (heal && ally.hp / ally.maxHp <= BALANCE.companion.drinkBelow) {
+    dec(rec.bag, heal.id, 1);
+    const gained = Math.min(heal.amount, ally.maxHp - ally.hp);
+    ally.hp += gained;
+    say(ctx, `${mateName(rec)} bebe ${itemName(heal.id, s)}: recupera ${gained} de vida.`);
+    return true;
+  }
+  if (heal && p.hp / p.maxHp <= BALANCE.companion.giveBelow && chebyshev(ally.pos, p.pos) <= 1) {
+    dec(rec.bag, heal.id, 1);
+    const gained = Math.min(boostHeal(p, heal.amount), p.maxHp - p.hp);
+    p.hp += gained;
+    if (heal.cleanse) p.statuses = p.statuses.filter((st) => st.id !== 'quemadura' && st.id !== 'veneno' && st.id !== 'ceguera');
+    ctx.events.push({ type: 'HealApplied', amount: gained, resource: 'hp' });
+    say(ctx, `${mateName(rec)} te da ${itemName(heal.id, s)}: recuperas ${gained} de vida.`);
+    return true;
+  }
+  const kiro = potion('kiro');
+  const cheapest = Math.min(Infinity, ...companionTechniques(rec.affinity, p.level).map((id) => getTechnique(id)?.kiroCost ?? Infinity));
+  if (kiro && rec.orders.style !== 'fisico' && cheapest < Infinity && rec.kiro < cheapest && mateFoes(ctx, ally, rec).length > 0) {
+    dec(rec.bag, kiro.id, 1);
+    const max = companionStatsOf(p.level, rec, p).maxKiro;
+    const gained = Math.min(kiro.amount, max - rec.kiro);
+    rec.kiro += gained;
+    say(ctx, `${mateName(rec)} bebe ${itemName(kiro.id, s)}: recupera ${gained} de kiro.`);
+    return true;
+  }
+  return false;
+}
+
+/** Técnicas que ve útiles ahora: curar a quien lo necesita, protegerte y proteger, potenciar o invocar un clon. No son «ataques». */
+function mateSupport(ctx: Ctx, ally: Ally, rec: CompanionRecord, foes: Enemy[]): boolean {
+  const s = ctx.state;
+  const p = s.player;
+  const danger = foes.some((e) => chebyshev(e.pos, ally.pos) <= 3 || chebyshev(e.pos, p.pos) <= 3);
+  for (const id of companionTechniques(rec.affinity, p.level)) {
+    const def = getTechnique(id);
+    if (!def || rec.kiro < def.kiroCost) continue;
+    if (def.heal) {
+      const mine = ally.hp / ally.maxHp;
+      const yours = p.hp / p.maxHp;
+      if (Math.min(mine, yours) > 0.6 || (yours <= mine && chebyshev(ally.pos, p.pos) > 1)) continue;
+      mateCast(ctx, ally, rec, def, ally.pos, []);
+      return true;
+    }
+    if (def.selfStatus && !def.damage) {
+      const status = def.selfStatus.status;
+      if (!danger || (status === 'protegido' ? p.statuses.some((x) => x.id === status) && (ally.guard ?? 0) > 0 : p.statuses.some((x) => x.id === status))) continue;
+      mateCast(ctx, ally, rec, def, ally.pos, []);
+      return true;
+    }
+    if (def.summon && foes.length > 0 && s.allies.filter((a) => a.kind === def.summon?.kind).length < 2) {
+      const range = def.target.kind === 'place' ? def.target.range : 3;
+      const foe = foes[0];
+      const spot = freeCellsAround(s, foe.pos, 1).find((c) => manhattan(c, ally.pos) <= range && hasLineOfSight(s.map, ally.pos, c, openDoors(s)) && chebyshev(c, p.pos) <= 4);
+      if (!spot) continue;
+      mateCast(ctx, ally, rec, def, spot, []);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Elige cómo atacar según el estilo (técnicas, físico o mixto) y lo hace. Devuelve true si gastó la acción. */
+function mateAttack(ctx: Ctx, ally: Ally, rec: CompanionRecord, st: CompanionStats, foes: Enemy[]): boolean {
+  if (foes.length === 0) return false;
+  const style = rec.orders.style;
+  const tech = style === 'fisico' ? null : mateBestTechnique(ctx, ally, rec, foes);
+  const strongFoe = (e: Enemy): boolean => isBoss(e) || e.hp > (st.power + st.weaponPower) * 2;
+  if (tech && (style === 'tecnicas' || tech.hits.length >= 2 || strongFoe(tech.hits[0]))) {
+    mateCast(ctx, ally, rec, tech.def, tech.target, tech.hits);
+    return true;
+  }
+  if (mateMelee(ctx, ally, rec, st, foes)) return true;
+  if (mateThrow(ctx, ally, rec, foes)) return true;
+  if (tech) {
+    mateCast(ctx, ally, rec, tech.def, tech.target, tech.hits);
+    return true;
+  }
+  return false;
+}
+
+interface TechPlan {
+  def: TechniqueDef;
+  target: Vec;
+  cells: Vec[];
+  hits: Enemy[];
+}
+
+/** La técnica de daño que más enemigos alcanza ahora mismo desde donde está (con kiro suficiente). */
+function mateBestTechnique(ctx: Ctx, ally: Ally, rec: CompanionRecord, foes: Enemy[]): TechPlan | null {
+  const s = ctx.state;
+  let best: TechPlan | null = null;
+  for (const id of companionTechniques(rec.affinity, s.player.level)) {
+    const def = getTechnique(id);
+    if (!def?.damage || rec.kiro < def.kiroCost) continue;
+    const t = def.target;
+    // Una carrera (dash) la usa como un golpe en línea que alcanza al primero.
+    const shape: TechniqueDef = t.kind === 'dash' ? { ...def, target: { kind: 'line', length: t.length } } : def;
+    const targets: Vec[] = t.kind === 'burst' ? [ally.pos] : foes.map((e) => e.pos);
+    for (const target of targets) {
+      if (t.kind === 'area' && (manhattan(ally.pos, target) > t.range || (t.lineOfSight && !hasLineOfSight(s.map, ally.pos, target, openDoors(s))))) continue;
+      if ((shape.target.kind === 'line') && !alignedDir(ally.pos, target)) continue;
+      let cells = techniqueCells(s, shape, target, ally.pos);
+      let hits = foes.filter((e) => cells.some((c) => equals(c, e.pos)));
+      if (t.kind === 'dash' && hits.length > 1) {
+        hits = hits.sort((x, y) => manhattan(x.pos, ally.pos) - manhattan(y.pos, ally.pos)).slice(0, 1);
+        cells = cells.filter((c) => manhattan(c, ally.pos) <= manhattan(hits[0].pos, ally.pos));
+      }
+      if (hits.length === 0) continue;
+      const score = hits.length * 10 + (def.damage.power + (def.inflict ? 2 : 0));
+      const bestScore = best ? best.hits.length * 10 + ((best.def.damage?.power ?? 0) + (best.def.inflict ? 2 : 0)) : -1;
+      if (score > bestScore) best = { def, target, cells, hits };
+    }
+  }
+  return best;
+}
+
+/** Lanza una técnica del compañero: gasta su kiro y aplica daño, estados, curas, protección o invocaciones. */
+function mateCast(ctx: Ctx, ally: Ally, rec: CompanionRecord, def: TechniqueDef, target: Vec, hits: Enemy[]): void {
+  const s = ctx.state;
+  const p = s.player;
+  rec.kiro -= def.kiroCost;
+  const cells = def.damage ? techniqueCells(s, def.target.kind === 'dash' ? { ...def, target: { kind: 'line', length: def.target.length } } : def, target, ally.pos) : [];
+  ctx.events.push({ type: 'MateCast', techniqueId: def.id, from: { ...ally.pos }, target, cells });
+  say(ctx, `${mateName(rec)} usa ${def.name}.`);
+  if (def.selfStatus) {
+    applyStatus(p, def.selfStatus.status, def.selfStatus.turns);
+    ctx.events.push({ type: 'StatusApplied', targetId: 'player', status: def.selfStatus.status, turns: def.selfStatus.turns });
+    if (def.selfStatus.status === 'protegido') {
+      ally.guard = def.selfStatus.turns;
+      ally.defense = (ally.defense ?? 0) + BALANCE.protectedDefense;
+    }
+  }
+  if (def.heal) {
+    // Cura a quien peor está (en proporción).
+    const toPlayer = p.hp / p.maxHp <= ally.hp / ally.maxHp;
+    if (toPlayer) {
+      const gained = Math.min(boostHeal(p, def.heal), p.maxHp - p.hp);
+      p.hp += gained;
+      ctx.events.push({ type: 'HealApplied', amount: gained, resource: 'hp' });
+      say(ctx, `Recuperas ${gained} de vida.`);
+    } else {
+      const gained = Math.min(def.heal, ally.maxHp - ally.hp);
+      ally.hp += gained;
+      say(ctx, `${mateName(rec)} recupera ${gained} de vida.`);
+    }
+  }
+  if (def.summon) summonAllies(ctx, def.summon.kind, def.summon.count, def.summon.turns, def.target.kind === 'place' ? target : undefined);
+  const levelBonus = Math.floor((p.level - 1) / 2);
+  for (const enemy of hits) {
+    if (enemy.hp <= 0) continue;
+    if (def.damage) {
+      const factor = affinityFactor(def.fusion ?? [def.affinity], enemy.affinity);
+      const dmg = scaleDamage(calcDamage(def.damage.power, levelBonus, def.damage.ignoreDefense ? 0 : defenseOf(enemy)), factor);
+      damageEnemy(ctx, enemy, dmg, def.id, factor);
+      say(ctx, `${enemyName(enemy)} recibe ${dmg} de daño.${factorNote(factor, 'enemy')}`);
+    }
+    if (def.inflict && enemy.hp > 0 && !(isBoss(enemy) && BOSS_IMMUNE.includes(def.inflict.status))) {
+      applyStatus(enemy, def.inflict.status, def.inflict.turns);
+      ctx.events.push({ type: 'StatusApplied', targetId: enemy.id, status: def.inflict.status, turns: def.inflict.turns });
+    }
+    if (def.push && enemy.hp > 0 && !isBoss(enemy)) pushEnemy(ctx, enemy, def.push);
+    if (def.pull && enemy.hp > 0 && !isBoss(enemy)) pullEnemy(ctx, enemy, def.pull);
+  }
+  if (cells.length > 0) reactTerrain(ctx, def, cells, target);
+}
+
+/** Casillas que alcanza un golpe cuerpo a cuerpo del compañero desde su sitio, según el arma (puños, hoja, látigo o lanza). */
+function mateMeleeTargets(s: GameState, from: Vec, weapon: WeaponDef, foes: Enemy[]): Enemy[] {
+  const adjacentFoe = foes.find((e) => adjacent(s.map, from, e.pos));
+  if (weapon.kind === 'blade' || weapon.reach <= 1) return adjacentFoe ? [adjacentFoe] : [];
+  for (const foe of foes) {
+    const dir = alignedDir(from, foe.pos);
+    if (!dir) continue;
+    const hits: Enemy[] = [];
+    for (let i = 1; i <= weapon.reach; i++) {
+      const c = { x: from.x + dir.x * i, y: from.y + dir.y * i };
+      if (!inBounds(s.map, c) || !isWalkable(s.map, c) || barrierAt(s, c)) break;
+      const e = enemyAt(s, c);
+      if (e && e.hp > 0) {
+        hits.push(e);
+        if (weapon.kind === 'whip') break;
+      }
+    }
+    if (hits.length > 0) return hits;
+  }
+  return adjacentFoe ? [adjacentFoe] : [];
+}
+
+function mateMelee(ctx: Ctx, ally: Ally, rec: CompanionRecord, st: CompanionStats, foes: Enemy[]): boolean {
+  const s = ctx.state;
+  const weapon = weaponOrFists(rec.equipment.weapon);
+  const hits = mateMeleeTargets(s, ally.pos, weapon, foes);
+  if (hits.length === 0) return false;
+  const dir = { x: Math.sign(hits[0].pos.x - ally.pos.x), y: Math.sign(hits[0].pos.y - ally.pos.y) };
+  ctx.events.push({ type: 'MateStruck', allyId: ally.id, dir });
+  for (const foe of hits) {
+    const factor = affinityFactor([rec.affinity], foe.affinity);
+    const dmg = scaleDamage(calcDamage(st.power + st.weaponPower, 0, defenseOf(foe)), factor);
+    damageEnemy(ctx, foe, dmg, 'aliado', factor);
+    say(ctx, `${mateName(rec)} golpea a ${enemyName(foe)} con ${rec.equipment.weapon ? itemName(rec.equipment.weapon, s) : 'los puños'} (${dmg} de daño${factor > 1 ? ', ¡su punto débil!' : factor < 1 ? ', resiste' : ''}).`);
+  }
+  return true;
+}
+
+/** Lanza una arrojadiza de su carcaj al enemigo más cercano que alcance (la mejor que tenga). */
+function mateThrow(ctx: Ctx, ally: Ally, rec: CompanionRecord, foes: Enemy[]): boolean {
+  const s = ctx.state;
+  const ids = Object.keys(rec.quiver)
+    .filter((id) => (rec.quiver[id] ?? 0) > 0 && getThrowable(id))
+    .sort((x, y) => (getThrowable(y)?.damage ?? 0) - (getThrowable(x)?.damage ?? 0));
+  for (const id of ids) {
+    const def = getThrowable(id) as NonNullable<ReturnType<typeof getThrowable>>;
+    const foe = foes.find((e) => manhattan(ally.pos, e.pos) <= def.range && !equals(e.pos, ally.pos));
+    if (!foe) continue;
+    const { landing, victim } = throwPath(s, foe.pos, ally.pos);
+    if (equals(landing, ally.pos)) continue;
+    dec(rec.quiver, id, 1);
+    ctx.events.push({ type: 'MateThrew', itemId: id, from: { ...ally.pos }, to: landing, hit: Boolean(victim) });
+    if (victim) {
+      const dmg = calcDamage(def.damage, Math.floor((s.player.level - 1) / 2), def.ignoreDefense ? 0 : defenseOf(victim));
+      damageEnemy(ctx, victim, dmg, def.id);
+      say(ctx, `${mateName(rec)} lanza ${def.name} a ${enemyName(victim)} (${dmg} de daño).`);
+    } else say(ctx, `${mateName(rec)} lanza ${def.name}.`);
+    const roll = nextRandom(s.rngState);
+    s.rngState = roll.state;
+    if (roll.value < def.breakChance) say(ctx, `${def.name} se pierde.`);
+    else if (victim && victim.hp > 0) {
+      victim.stuckMate = victim.stuckMate ?? {};
+      inc(victim.stuckMate, id, 1);
+      ctx.events.push({ type: 'ItemStuck', enemyId: victim.id, itemId: id });
+    } else placeDrop(s, landing, id, 1, 'companion');
+    return true;
+  }
+  return false;
+}
+
+/** Si desde donde está no alcanza a nadie con el arma, da un paso (sin separarse de ti) a una casilla desde la que sí. */
+function mateReposition(ctx: Ctx, ally: Ally, rec: CompanionRecord, foes: Enemy[]): boolean {
+  const s = ctx.state;
+  const weapon = weaponOrFists(rec.equipment.weapon);
+  const options = DIRS8.map((d) => ({ x: ally.pos.x + d.x, y: ally.pos.y + d.y }))
+    .filter((c) => inBounds(s.map, c) && cellFree(s, c) && stepOk(s.map, ally.pos, c) && chebyshev(c, s.player.pos) <= 1)
+    .filter((c) => mateMeleeTargets(s, c, weapon, foes).length > 0)
+    .sort((a, b) => Math.min(...foes.map((e) => chebyshev(a, e.pos))) - Math.min(...foes.map((e) => chebyshev(b, e.pos))));
+  const next = options[0];
+  if (!next) return false;
+  const from = ally.pos;
+  ally.pos = next;
+  ctx.events.push({ type: 'AllyMoved', allyId: ally.id, from, to: next });
+  return true;
+}
+
+/** Siempre pegado a ti: si se ha quedado a más de una casilla, vuelve (hasta dos pasos); si no hay camino, reaparece a tu lado. */
+function mateFollow(ctx: Ctx, ally: Ally): void {
+  const s = ctx.state;
+  for (let step = 0; step < 2 && chebyshev(ally.pos, s.player.pos) > 1; step++) {
+    const blocked = (q: Vec): boolean => !cellFree(s, q) || equals(q, ally.pos);
+    const path = findPath(s.map, ally.pos, s.player.pos, blocked);
+    const next = path?.[0];
+    if (!next || !cellFree(s, next)) break;
+    const from = ally.pos;
+    ally.pos = next;
+    ctx.events.push({ type: 'AllyMoved', allyId: ally.id, from, to: next });
+  }
+  if (chebyshev(ally.pos, s.player.pos) > 6) {
+    const spot = freeCellsAround(s, s.player.pos, 2)[0];
+    if (spot) {
+      const from = ally.pos;
+      ally.pos = spot;
+      ctx.events.push({ type: 'AllyMoved', allyId: ally.id, from, to: spot });
     }
   }
 }
@@ -2812,7 +3420,7 @@ function processTelegraph(ctx: Ctx, enemy: Enemy, tg: Telegraph): void {
   // Tus aliados (clones, tronco...) que estén dentro también reciben el golpe.
   for (const ally of s.allies) {
     if (ally.hp <= 0 || !tg.cells.some((c) => equals(c, ally.pos))) continue;
-    const dmg = calcDamage(tg.power, 0, 0);
+    const dmg = calcDamage(tg.power, 0, ally.defense ?? 0);
     ally.hp -= dmg;
     ctx.events.push({ type: 'DamageApplied', targetId: ally.id, amount: dmg, source: enemy.id });
     say(ctx, `${tg.name} alcanza a ${getAllyDef(ally.kind)?.name ?? 'tu aliado'} (${dmg} de daño).`);
@@ -2930,7 +3538,7 @@ function enemyStep(ctx: Ctx, enemy: Enemy, def: EnemyDef, sees: boolean): StepRe
   if ((def.behavior === 'melee' || def.behavior === 'boss') && !adjacent(s.map, enemy.pos, p.pos)) {
     const friend = s.allies.find((a) => adjacent(s.map, enemy.pos, a.pos));
     if (friend) {
-      const dmg = calcDamage(enemy.power, 0, 0);
+      const dmg = calcDamage(enemy.power, 0, friend.defense ?? 0);
       friend.hp -= dmg;
       ctx.events.push({ type: 'DamageApplied', targetId: friend.id, amount: dmg, source: enemy.id });
       say(ctx, `${enemyName(enemy)} golpea a ${getAllyDef(friend.kind)?.name ?? 'tu aliado'} (${dmg} de daño).`);
@@ -3012,6 +3620,21 @@ function updateExplored(state: GameState): void {
   for (const i of visibleCells(state)) state.explored[i] = true;
 }
 
+/** Las órdenes al compañero y el baúl no gastan turno (dar y quitar cosas solo es gratis en la aldea: fuera cuesta una ronda). */
+function isFreeCompanionCommand(s: GameState, cmd: Command): boolean {
+  switch (cmd.type) {
+    case 'CompanionOrder':
+    case 'ChestPut':
+    case 'ChestTake':
+      return true;
+    case 'CompanionGive':
+    case 'CompanionTake':
+      return atBase(s);
+    default:
+      return false;
+  }
+}
+
 /**
  * Punto de entrada del motor. Es puro: no modifica `state`; devuelve un estado nuevo.
  * Si la acción es inválida devuelve el mismo objeto `state`, sin eventos y sin consumir turno.
@@ -3031,14 +3654,14 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
       if (!(def.reusable && state.seenDialogues.includes(id))) events.push({ type: 'Dialogue', id });
       return { ok: true, state, events };
     }
-    if (npc?.kind === FORGE_KIND || npc?.kind === MERCHANT_KIND) return { ok: true, state, events: [{ type: 'NpcTalked', npcId: npc.id }] };
+    if (npc?.kind === FORGE_KIND || npc?.kind === MERCHANT_KIND || npc?.kind === VILLAGE_NPCS.baul) return { ok: true, state, events: [{ type: 'NpcTalked', npcId: npc.id }] };
   }
 
   const ctx: Ctx = { state: structuredClone(state), events: [] };
   const s = ctx.state;
 
   // Elegir la afinidad de recompensa es una decisión libre: no gasta turno ni activa a los enemigos.
-  if (cmd.type === 'ChooseAffinity' || cmd.type === 'Pick') {
+  if (cmd.type === 'ChooseAffinity' || cmd.type === 'Pick' || isFreeCompanionCommand(state, cmd)) {
     resolvePlayerAction(ctx, cmd);
     updateExplored(s);
     return { ok: true, state: s, events: ctx.events };

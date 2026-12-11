@@ -314,6 +314,8 @@ export function drawNpc(ctx: Ctx, kind: string, t: number, used: boolean): void 
   if (kind === 'altar_eco_roto') altar(ctx, t, used);
   else if (kind === 'mesa_forja') forja(ctx, t);
   else if (kind === 'mercader') mercader(ctx, t);
+  else if (kind === 'baul_aldea') baul(ctx, t);
+  else if (kind === 'posada_aldea') posadera(ctx, t);
   else if (kind === 'santuario_aldea') santuario(ctx, t);
   else if (kind === 'cartel_mundo') cartel(ctx);
   else if (kind === 'peregrina_aldea') {
@@ -324,6 +326,85 @@ export function drawNpc(ctx: Ctx, kind: string, t: number, used: boolean): void 
   } else if (kind === 'maestro_tobari') {
     drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { robe: ['#8a7a58', '#4c4130'], trim: '#c9a24a', head: 'bald', weapon: 'staff', glow: '#9cff6a', scarf: used ? undefined : '#5d8a4a' });
   } else maestra(ctx, t, used);
+}
+
+/** Baúl de la aldea: arcón de madera con herrajes y candado dorado. */
+function baul(ctx: Ctx, t: number): void {
+  shadow(ctx, 0.34, 0.09, 0.42, 0.34);
+  // Cuerpo.
+  roundRectPath(ctx, -0.3, 0.0, 0.6, 0.32, 0.04);
+  ctx.fillStyle = vGrad(ctx, 0.0, 0.32, '#a8733d', '#6a4424');
+  ctx.fill();
+  stroke(ctx, 0.045);
+  // Tapa curva.
+  ctx.beginPath();
+  ctx.moveTo(-0.3, 0.02);
+  ctx.quadraticCurveTo(-0.3, -0.26, 0, -0.26);
+  ctx.quadraticCurveTo(0.3, -0.26, 0.3, 0.02);
+  ctx.closePath();
+  ctx.fillStyle = vGrad(ctx, -0.26, 0.02, '#b98348', '#7d5129');
+  ctx.fill();
+  stroke(ctx, 0.045);
+  // Vetas de la madera.
+  ctx.strokeStyle = 'rgba(60,34,16,0.45)';
+  ctx.lineWidth = 0.012;
+  for (const y of [0.1, 0.2]) {
+    ctx.beginPath();
+    ctx.moveTo(-0.27, y);
+    ctx.lineTo(0.27, y);
+    ctx.stroke();
+  }
+  // Herrajes de hierro.
+  ctx.fillStyle = '#585d70';
+  for (const x of [-0.2, 0.14]) {
+    ctx.fillRect(x, -0.22, 0.06, 0.52);
+  }
+  ctx.fillRect(-0.3, 0.01, 0.6, 0.045);
+  // Candado.
+  roundRectPath(ctx, -0.055, -0.01, 0.11, 0.12, 0.025);
+  ctx.fillStyle = '#e6b84a';
+  ctx.fill();
+  stroke(ctx, 0.025);
+  ctx.fillStyle = INK;
+  circle(ctx, 0, 0.05, 0.014);
+  ctx.fill();
+  // Un destello suave: guarda cosas valiosas.
+  const tw = 0.5 + 0.5 * Math.sin(t * 2.4);
+  glow(ctx, 0.2, -0.14, 0.12, '255,226,140', 0.18 + 0.2 * tw);
+}
+
+/** Posadera de los compañeros: delantal rojizo, cucharón y un letrero con un cuenco humeante. */
+function posadera(ctx: Ctx, t: number): void {
+  shadow(ctx, 0.4, 0.1, 0.45, 0.36);
+  // Letrero clavado en un poste.
+  ctx.save();
+  ctx.translate(-0.3, 0.02);
+  ctx.strokeStyle = '#5b3d22';
+  ctx.lineWidth = 0.045;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0.3);
+  ctx.lineTo(0, -0.3);
+  ctx.stroke();
+  roundRectPath(ctx, -0.02, -0.34, 0.22, 0.2, 0.025);
+  ctx.fillStyle = vGrad(ctx, -0.34, -0.14, '#c9965a', '#8a5f32');
+  ctx.fill();
+  stroke(ctx, 0.03);
+  // Cuenco con vapor.
+  ctx.fillStyle = '#f2ead3';
+  ctx.beginPath();
+  ctx.ellipse(0.09, -0.22, 0.06, 0.035, 0, 0, Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth = 0.012;
+  for (const dx of [0.06, 0.1]) {
+    ctx.beginPath();
+    ctx.moveTo(dx, -0.25);
+    ctx.quadraticCurveTo(dx + 0.025 * Math.sin(t * 3 + dx * 30), -0.29, dx, -0.32);
+    ctx.stroke();
+  }
+  ctx.restore();
+  drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { robe: ['#b3584a', '#6a2e27'], trim: '#f0dca8', head: 'bald', gear: '#f2ead3', weapon: 'staff', scarf: '#f2ead3', scale: 0.95 });
 }
 
 /** Santuario de la aldea: una campanilla sin badajo entre dos farolillos, sobre un pedestal de piedra. */

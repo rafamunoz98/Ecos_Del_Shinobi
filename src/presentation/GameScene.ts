@@ -4,7 +4,8 @@ import { echoFromState } from '../content/echo';
 import { clearEcho, loadEcho, saveEcho } from './echoStore';
 import { loadHero, saveHero } from './heroStore';
 import { loadSave, saveGame, summarize } from './saveStore';
-import { getNpc } from '../content/story';
+import { VILLAGE_NPCS, getNpc } from '../content/story';
+import { heroFor } from '../content/heroes';
 import { isPotion } from '../content/arcana';
 import { BALANCE } from '../content/balance';
 import { itemName } from '../content/names';
@@ -26,6 +27,8 @@ import { ChoiceBox } from '../ui/choice';
 import { ConfirmBox } from '../ui/confirm';
 import { ForgeBox } from '../ui/forge';
 import { ShopBox } from '../ui/shop';
+import { CompanionBox } from '../ui/companionBox';
+import { ChestBox } from '../ui/chestBox';
 import { MERCHANT_KIND } from '../content/shop';
 import { DebugPanel } from '../ui/debugPanel';
 import { DialogueBox } from '../ui/dialogue';
@@ -128,6 +131,8 @@ export class GameScene extends Phaser.Scene {
   private readonly choice = new ChoiceBox();
   private readonly forge = new ForgeBox();
   private readonly shop = new ShopBox();
+  private readonly companionBox = new CompanionBox();
+  private readonly chestBox = new ChestBox();
   private readonly affinityBox = new AffinityBox();
   private readonly select = new CharacterSelect();
   private readonly pickBox = new PickBox();
@@ -215,6 +220,8 @@ export class GameScene extends Phaser.Scene {
     this.forge.onUpgrade = (npcId, weaponId, pay) => void this.dispatch({ type: 'Upgrade', npcId, weaponId, pay });
     this.forge.onPurify = (npcId, itemId) => void this.dispatch({ type: 'Purify', npcId, itemId });
     this.shop.onBuy = (npcId, offerId) => void this.dispatch({ type: 'Buy', npcId, offerId });
+    this.companionBox.onCommand = (cmd) => void this.dispatch(cmd);
+    this.chestBox.onCommand = (cmd) => void this.dispatch(cmd);
     this.affinityBox.onChoose = (affinity) => void this.dispatch({ type: 'ChooseAffinity', affinity });
     this.pickBox.onChoose = (choice) => void this.dispatch({ type: 'Pick', choice });
     this.menu.onRestart = () => this.requestRestart();
@@ -298,6 +305,8 @@ export class GameScene extends Phaser.Scene {
     this.choice.close();
     this.forge.close();
     this.shop.close();
+    this.companionBox.close();
+    this.chestBox.close();
     this.affinityBox.close();
     this.pickBox.close();
     this.world.resetPan();
@@ -335,7 +344,7 @@ export class GameScene extends Phaser.Scene {
 
   /** ¿Hay una ventana encima del mapa (menú, diálogo, tienda...)? */
   private get modalOpen(): boolean {
-    return this.menu.isOpen || this.dialogue.isOpen || this.select.isOpen || this.pickBox.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.confirm.isOpen;
+    return this.menu.isOpen || this.dialogue.isOpen || this.select.isOpen || this.pickBox.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.companionBox.isOpen || this.chestBox.isOpen || this.confirm.isOpen;
   }
 
   /** Reiniciar: si hay una expedición en marcha pregunta antes de abandonarla; sin nada que perder (turno 0 o ya terminada) reinicia sin más. */
@@ -368,6 +377,8 @@ export class GameScene extends Phaser.Scene {
     if (this.choice.onKey(key)) return;
     if (this.forge.onKey(key)) return;
     if (this.shop.onKey(key)) return;
+    if (this.companionBox.onKey(key)) return;
+    if (this.chestBox.onKey(key)) return;
     if (this.menu.onKey(key)) return;
 
     if (key === 'r') {
@@ -384,6 +395,11 @@ export class GameScene extends Phaser.Scene {
     }
     if (key === 'tab' || key === 'i') {
       this.menu.open(this.state);
+      return;
+    }
+    if (key === 'k') {
+      if (this.state.companion) this.companionBox.open(this.state);
+      else this.hud.notice('No llevas compañero: se elige en la posada de la aldea.');
       return;
     }
 
@@ -464,6 +480,9 @@ export class GameScene extends Phaser.Scene {
         return this.interact();
       case 'menu':
         this.menu.open(this.state);
+        return;
+      case 'companion':
+        this.companionBox.open(this.state);
     }
   }
 
@@ -636,7 +655,8 @@ export class GameScene extends Phaser.Scene {
     // La cripta recuerda a quien cae (será el eco de la próxima expedición) y olvida al eco vencido.
     if (!this.debug) {
       if (result.events.some((e) => e.type === 'PlayerDefeated')) saveEcho(echoFromState(this.state));
-      if (result.events.some((e) => e.type === 'CheckpointSaved')) saveGame(this.state);
+      const villageEdit = !!this.state.world && this.state.floor === 0 && ['CompanionOrder', 'CompanionGive', 'CompanionTake', 'ChestPut', 'ChestTake'].includes(cmd.type);
+      if (villageEdit || result.events.some((e) => e.type === 'CheckpointSaved' || e.type === 'CompanionChosen')) saveGame(this.state);
       if (result.events.some((e) => e.type === 'EchoDefeated')) clearEcho();
     }
     this.world.resetPan();
@@ -667,6 +687,20 @@ export class GameScene extends Phaser.Scene {
     const talkedKind = talked ? this.state.npcs.find((n) => n.id === talked.npcId)?.kind : undefined;
     if (talked && talkedKind === 'mesa_forja') {
       this.forge.open(this.state, talked.npcId);
+      return;
+    }
+    if (talked && talkedKind === VILLAGE_NPCS.baul) {
+      this.chestBox.open(this.state, talked.npcId);
+      return;
+    }
+    // Tras elegir (o despedir) compañero en la posada: se pregunta qué equipo darle.
+    const chosen = events.find((e): e is Extract<GameEvent, { type: 'CompanionChosen' }> => e.type === 'CompanionChosen');
+    if (chosen) {
+      this.choice.close();
+      if (chosen.affinity && this.state.companion) {
+        const name = heroFor(chosen.affinity).name;
+        this.companionBox.open(this.state, `¿Qué le das a ${name}? Elige equipo, pociones y arrojadizas de tu equipaje o del baúl: se lo pone en el acto.`);
+      }
       return;
     }
     if (talked && talkedKind === MERCHANT_KIND) {
@@ -894,6 +928,8 @@ export class GameScene extends Phaser.Scene {
     this.choice.refresh(this.state);
     this.forge.refresh(this.state);
     this.shop.refresh(this.state);
+    this.companionBox.refresh(this.state);
+    this.chestBox.refresh(this.state);
     this.debugPanel?.sync(this.state);
   }
 }

@@ -6,7 +6,20 @@ export const BALANCE = {
   /** Botín del eco de la expedición anterior (además de su equipo purificado). */
   echoLoot: { shards: 4, coins: 12 },
   /** Compañero rescatable (uno solo por expedición): sector donde espera, vida y poder según tu nivel, y cómo se recupera. */
-  companion: { floor: 2, baseHp: 14, hpPerLevel: 2, basePower: 4, regenEvery: 6, reviveFraction: 0.5, nextFloorHeal: 0.25 },
+  companion: {
+    floor: 2,
+    baseHp: 14,
+    hpPerLevel: 2,
+    basePower: 4,
+    baseKiro: 6,
+    kiroPerLevel: 1,
+    regenEvery: 6,
+    reviveFraction: 0.5,
+    nextFloorHeal: 0.25,
+    /** Se bebe una poción de sanación cuando le queda esta fracción de vida (o menos); a ti, la mitad de esa. */
+    drinkBelow: 0.5,
+    giveBelow: 0.3,
+  },
   /** Caer por un precipicio: fracción de la vida máxima que cuesta (nunca mata: deja al menos 1 de vida). */
   fallDamageFraction: 0.5,
   /** Peligros del suelo: duración (rondas) del fuego sobre terreno que arde, sobre suelo desnudo y de un charco; y la descarga eléctrica. */

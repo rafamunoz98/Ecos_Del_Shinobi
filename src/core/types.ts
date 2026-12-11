@@ -120,17 +120,51 @@ export interface Ally {
   power: number;
   /** Rondas que le quedan. */
   turns: number;
-  /** Tu compañero rescatado: no se agota con las rondas, y al caer solo queda fuera de combate hasta el siguiente sector. */
+  /** Tu compañero: no se agota con las rondas, y al caer solo queda fuera de combate hasta el siguiente sector. */
   companion?: boolean;
+  /** Defensa que resta a cada golpe que recibe (el compañero la saca de su equipo). */
+  defense?: number;
+  /** Rondas que le quedan de «protegido» (+defensa): solo el compañero. */
+  guard?: number;
 }
 
-/** El compañero de la expedición (el prisionero que liberaste): su afinidad y cómo está entre sectores. */
+/** Cuándo ataca el compañero: siempre que haya enemigos cerca, nunca, o solo cuando tú atacas. */
+export type CompanionEngage = 'auto' | 'passive' | 'assist';
+/** Con qué ataca: técnicas mientras tenga kiro, solo cuerpo a cuerpo y arrojadizas, o lo que convenga. */
+export type CompanionStyle = 'tecnicas' | 'fisico' | 'mixto';
+
+/** Las órdenes que le das al compañero (valen para todos los sectores hasta que las cambies). */
+export interface CompanionOrders {
+  engage: CompanionEngage;
+  style: CompanionStyle;
+}
+
+/** El compañero de la expedición: quién es y su estado, sus órdenes y todo lo que lleva encima. */
 export interface CompanionRecord {
+  /** Personaje (la afinidad hace de id: ver `Player.affinity`). */
   affinity: Affinity;
   /** Vida con la que dejó el último sector (la de reaparecer se calcula con tu nivel). */
   hp: number;
+  /** Kiro actual. */
+  kiro: number;
   /** Cayó en combate: vuelve al siguiente sector con la mitad de su vida. */
   downed: boolean;
+  orders: CompanionOrders;
+  /** Arma, vestimenta, anillo y colgante que lleva puestos. */
+  equipment: Record<EquipSlot, string | null>;
+  /** Pociones de sanación y de kiro que se bebe solo (id → cantidad). */
+  bag: Record<string, number>;
+  /** Arrojadizas que lanza (id → cantidad); las que caen al suelo vuelven aquí si las recoges tú. */
+  quiver: Record<string, number>;
+}
+
+/** El baúl de la aldea: guarda equipo y objetos entre expediciones. */
+export interface VillageChest {
+  weapons: string[];
+  armors: string[];
+  trinkets: string[];
+  /** Pociones, pergaminos y arrojadizas (id → cantidad). */
+  items: Record<string, number>;
 }
 
 export interface Enemy {
@@ -156,6 +190,8 @@ export interface Enemy {
   phase: number;
   /** Armas arrojadizas clavadas en él (id → cantidad); caen al suelo cuando muere. */
   stuck: Record<string, number>;
+  /** Las que clavó tu compañero: al caer vuelven al suelo marcadas como suyas (si las recoges, regresan a su carcaj). */
+  stuckMate?: Record<string, number>;
   /** Rondas que le faltan para volver a usar cada habilidad (id de habilidad → rondas). */
   cooldowns: Record<string, number>;
 }
@@ -244,6 +280,8 @@ export interface Drop {
   count: number;
   /** Objeto asegurado de un minidesafío: al recogerlo ya sabes qué es (aunque sea una poción sin identificar). */
   known?: boolean;
+  /** Arrojadiza lanzada por tu compañero: si la recoges tú, vuelve a su carcaj. */
+  owner?: 'companion';
 }
 
 export type RunStatus = 'playing' | 'won' | 'lost';
@@ -344,6 +382,16 @@ export type Command =
   | { type: 'Upgrade'; npcId: string; weaponId: string; pay: 'coins' | 'shards' }
   /** Compra un artículo a un mercader adyacente. */
   | { type: 'Buy'; npcId: string; offerId: string }
+  /** Órdenes al compañero (no gastan turno): cuándo ataca y con qué. */
+  | { type: 'CompanionOrder'; engage?: CompanionEngage; style?: CompanionStyle }
+  /** Le das un objeto (de tu equipaje o, en la aldea, del baúl): equipo que se pone, pociones a su mochila, arrojadizas a su carcaj. */
+  | { type: 'CompanionGive'; itemId: string; count?: number }
+  /** Le quitas un objeto y vuelve a tu equipaje. */
+  | { type: 'CompanionTake'; itemId: string; count?: number }
+  /** Guardas algo en el baúl de la aldea (junto a él). No gasta turno. */
+  | { type: 'ChestPut'; npcId: string; itemId: string; count?: number }
+  /** Sacas algo del baúl de la aldea. No gasta turno. */
+  | { type: 'ChestTake'; npcId: string; itemId: string; count?: number }
   | { type: 'Extract' };
 
 export type InvalidReason =
@@ -387,6 +435,10 @@ export type InvalidReason =
   | 'unknown_option'
   | 'option_unavailable'
   | 'already_used'
+  | 'no_companion'
+  | 'cannot_give'
+  | 'not_identified'
+  | 'not_at_chest'
   | 'extraction_unavailable';
 
 // ---------- Eventos (la presentación los escucha) ----------
@@ -417,6 +469,14 @@ export type GameEvent =
   | { type: 'TechniqueEquipped'; techniqueId: string; replaced: string | null }
   | { type: 'AllySummoned'; allyId: string; pos: Vec }
   | { type: 'CompanionJoined'; allyId: string; affinity: Affinity }
+  /** Eliges (o despides) al compañero en la posada: la interfaz pregunta qué equipo darle. */
+  | { type: 'CompanionChosen'; affinity: Affinity | null }
+  /** Tu compañero lanza una arrojadiza. */
+  | { type: 'MateThrew'; itemId: string; from: Vec; to: Vec; hit: boolean }
+  /** Tu compañero usa una técnica (`from` es donde está; `cells` las casillas que alcanza). */
+  | { type: 'MateCast'; techniqueId: string; from: Vec; target: Vec; cells: Vec[] }
+  /** Tu compañero golpea cuerpo a cuerpo hacia `dir`. */
+  | { type: 'MateStruck'; allyId: string; dir: Vec }
   | { type: 'EchoDefeated' }
   | { type: 'AllyDefeated'; allyId: string }
   | { type: 'AllyMoved'; allyId: string; from: Vec; to: Vec }
@@ -492,6 +552,10 @@ export interface WorldState {
   incursions: Record<string, number>;
   /** Veces que has despertado en la aldea tras caer. */
   defeats: number;
+  /** Personajes desbloqueados: los que pueden acompañarte (menos el que juegas). */
+  heroes: Affinity[];
+  /** El baúl de la aldea. */
+  chest: VillageChest;
 }
 
 /** Banderas del modo debug (la partida queda marcada: no se guarda ni cuenta). */

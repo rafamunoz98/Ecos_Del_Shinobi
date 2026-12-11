@@ -9,7 +9,7 @@ import { levelFromRoom } from './ascii';
  *   obstáculos:    #  linde del bosque · T  árbol · r  roca · w  estanque · f  valla · l  farolillo de piedra · g  pozo
  *                  R  tejado · H  fachada · D  fachada con puerta · S  toldo del puesto
  *   personajes:    @ llegada · V santuario (checkpoint) · W cartel del mundo · P la Peregrina · m mercader · F mesa de forja
- *                  K baúl de la aldea · C posada de los compañeros (los dos últimos llegan con el Hito 7.3)
+ *                  K baúl de la aldea · I posada de los compañeros
  */
 const W = 40;
 const H = 26;
@@ -67,7 +67,7 @@ function buildVillage(): string[] {
   set(14, 12, 'P');
   set(23, 22, 'W');
   set(6, 6, 'K');
-  set(34, 17, 'C');
+  set(34, 17, 'I');
   set(20, 22, '@');
   for (let x = 17; x <= 19; x++) set(x, 22, 'f');
   for (let x = 22; x <= 24; x++) set(x, 24, 'f');
@@ -101,7 +101,7 @@ export const VILLAGE_ROWS: readonly string[] = buildVillage();
 
 const BLOCKING = new Set(['#', 'T', 'r', 'w', 'f', 'l', 'g', 'R', 'H', 'D', 'S']);
 /** Letras que el analizador de salas entiende tal cual; el resto del decorado se reduce a pared o suelo. */
-const KEEP = new Set(['@', 'V', 'W', 'P', 'm', 'F', 'b']);
+const KEEP = new Set(['@', 'V', 'W', 'P', 'm', 'F', 'b', 'K', 'I']);
 
 /** El mismo plano reducido a lo que ve el motor: pared, suelo, arbustos y personajes. */
 export const VILLAGE_TERRAIN_ROWS: readonly string[] = VILLAGE_ROWS.map((row) => [...row].map((ch) => (KEEP.has(ch) ? ch : BLOCKING.has(ch) ? '#' : '.')).join(''));

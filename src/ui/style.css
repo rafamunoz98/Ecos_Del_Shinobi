@@ -893,6 +893,8 @@ button.use:disabled {
 #choice,
 #forge,
 #shop,
+#companion,
+#chest,
 #affinity,
 #pick,
 #confirm {
@@ -910,6 +912,8 @@ button.use:disabled {
 #choice[hidden],
 #forge[hidden],
 #shop[hidden],
+#companion[hidden],
+#chest[hidden],
 #affinity[hidden],
 #pick[hidden],
 #confirm[hidden] {
@@ -1636,4 +1640,86 @@ button.note-item .ico {
 .dbg-btn.on {
   background: #7a4a12;
   border-color: #ffb84d;
+}
+
+/* ---------- Compañero y baúl (Hito 7.3) ---------- */
+
+.mate-panel,
+.chest-panel {
+  width: min(640px, 100%);
+}
+
+.mate-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.mate-section h4 {
+  margin: 0;
+  font-family: var(--serif);
+  color: var(--gold);
+  font-size: 15px;
+}
+
+.mate-title {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mate-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mate-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mate-seg button.use.on {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, #4a3f86, #322b5e);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+  cursor: default;
+}
+
+.mate-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mate-prompt {
+  margin: 10px 14px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #2a2412;
+  border: 1px solid #6b5a2a;
+  color: #ffe9a8;
+  font-size: 13px;
+}
+
+.mate-panel i.bad,
+.chest-panel i.bad {
+  color: #ff8fa3;
+  font-style: normal;
+  font-size: 12px;
+}
+
+.forge-row .txt i.note {
+  color: var(--gold);
+}
+
+.mate-panel .forge-row .pay,
+.chest-panel .forge-row .pay {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }

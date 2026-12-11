@@ -5,6 +5,7 @@ import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { FUSION_IDS, TECHNIQUES, fusionFor, learnableFor, techniqueAffinity, techniquesFor } from '../content/techniques';
 import { ADVANTAGE, beats, companionAffinityFor, scaleDamage, weakTo } from '../content/affinities';
 import { companionKind, getAllyDef } from '../content/allies';
+import { newCompanion } from '../content/companions';
 import { BALANCE } from '../content/balance';
 import { DIALOGUES, captiveKind, getNpc, isCaptiveKind } from '../content/story';
 import { applyCommand, MANUAL_PREFIX } from '../core/engine';
@@ -266,7 +267,7 @@ describe('compañero único', () => {
     expect(r.events.some((e) => e.type === 'CompanionJoined')).toBe(true);
     // Un segundo prisionero ya no se puede liberar.
     const again = makeGame(['########', '#@.....#', '########'], (g) => {
-      g.companion = { affinity: 'rayo', hp: 10, downed: false };
+      g.companion = { ...newCompanion('rayo', 1), hp: 10 };
       g.npcs = [{ id: 'npc-d', kind: captiveKind('marea'), pos: { x: 2, y: 1 }, used: false }];
     });
     expect(applyCommand(again, { type: 'Choose', npcId: 'npc-d', optionId: 'liberar' }).ok).toBe(false);
@@ -274,7 +275,7 @@ describe('compañero único', () => {
 
   const withMate = (enemyAff: Affinity | null, mateAff: Affinity = 'rayo') =>
     makeGame(['########', '#@E....#', '#......#', '########'], (g) => {
-      g.companion = { affinity: mateAff, hp: 20, downed: false };
+      g.companion = { ...newCompanion(mateAff, 1, { engage: 'auto', style: 'fisico' }), hp: 20 };
       g.allies = [{ id: 'ally-companion', kind: companionKind(mateAff), pos: { x: 2, y: 2 }, hp: 20, maxHp: 20, power: 4, turns: 999999, companion: true }];
       g.enemies[0].affinity = enemyAff;
       g.enemies[0].maxHp = g.enemies[0].hp = 80;
@@ -293,7 +294,7 @@ describe('compañero único', () => {
     const s = makeGame(['#########', '#@..>...#', '#.......#', '#########'], (g) => {
       g.maxFloor = 6;
       g.enemies = [];
-      g.companion = { affinity: 'rayo', hp: 1, downed: false };
+      g.companion = { ...newCompanion('rayo', 1), hp: 1 };
       g.allies = [{ id: 'ally-companion', kind: companionKind('rayo'), pos: { x: 1, y: 2 }, hp: 0, maxHp: 20, power: 4, turns: 999999, companion: true }];
     });
     const reaped = applyCommand(s, { type: 'Wait' }).state;
@@ -315,7 +316,7 @@ describe('compañero único', () => {
     const s = makeGame(['#########', '#@..>...#', '#.......#', '#########'], (g) => {
       g.maxFloor = 6;
       g.enemies = [];
-      g.companion = { affinity: 'piedra', hp: 5, downed: false };
+      g.companion = { ...newCompanion('piedra', 4), hp: 5 };
       g.allies = [{ id: 'ally-companion', kind: companionKind('piedra'), pos: { x: 1, y: 2 }, hp: 5, maxHp: 16, power: 4, turns: 999999, companion: true }];
       g.player.pos = { x: 3, y: 1 };
       g.player.level = 4;

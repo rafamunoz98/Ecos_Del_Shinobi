@@ -476,6 +476,34 @@ export class WorldRenderer {
           else add(puffFx(now + fl * 1.2, ev.to, '#b8b4a6', 4, 0.2));
           break;
         }
+        case 'MateThrew': {
+          const fl = 0.18;
+          add(projectileFx(now + 0.05, ev.from, ev.to, ev.itemId, fl));
+          if (ev.hit) add(impactFx(now + 0.05 + fl * 1.2, ev.to, '#ffffff'));
+          else add(puffFx(now + 0.05 + fl * 1.2, ev.to, '#b8b4a6', 4, 0.2));
+          break;
+        }
+        case 'MateStruck':
+          lunge(ev.allyId, ev.dir, 0.3, now + 0.05);
+          break;
+        case 'MateCast': {
+          const def = getTechnique(ev.techniqueId);
+          const aff: Affinity = techniqueAffinity(def) ?? 'ascua';
+          const kind = def?.target.kind;
+          const toward = ev.cells[0] ?? ev.target;
+          const dir = { x: Math.sign(toward.x - ev.from.x), y: Math.sign(toward.y - ev.from.y) };
+          add(ringFx(now + 0.05, ev.from, affinityColor(aff), 1, 0.5));
+          if (kind === 'self') add(sparkleFx(now + 0.05, ev.from, '#bfe0ff', 8));
+          else if (kind === 'place') {
+            add(puffFx(now + 0.05, ev.target, '#d8f2e6', 8, 0.4));
+            add(ringFx(now + 0.05, ev.target, affinityColor(aff), 0.9, 0.5));
+          }
+          for (const cell of ev.cells) {
+            const d = manhattan(cell, ev.from);
+            add(elementFx(now + 0.08 + (kind === 'line' || kind === 'dash' ? d * 0.045 : 0), aff, cell, dir));
+          }
+          break;
+        }
         case 'DamageApplied': {
           const at = where(ev.targetId);
           if (!at) break;

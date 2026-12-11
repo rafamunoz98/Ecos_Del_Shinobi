@@ -6,6 +6,7 @@
 
 import type { Affinity } from '../core/types';
 import { AFFINITIES, AFFINITY_NAMES } from './affinities';
+import { CHARACTERS } from './characters';
 import { HEROES } from './heroes';
 import { VILLAGE_NAME, ZONES, travelOptionId } from './world';
 
@@ -45,6 +46,14 @@ export const DIALOGUES: Record<string, DialogueDef> = {
     id: 'cartel_intro',
     speaker: 'Cartel del mundo',
     lines: ['Un mapa de madera clavado en un poste: caminos, tachaduras y notas de los Custodios.', 'Elige a dónde quieres ir. Cada zona termina en una Campana del Círculo.'],
+  },
+  posada_intro: {
+    id: 'posada_intro',
+    speaker: 'Posada de los Compañeros',
+    lines: [
+      'La posadera lleva la cuenta de quien pasa por Hotaru y quiere salir al camino con alguien a su lado.',
+      'Elige a quién llevas contigo: va siempre pegado a ti, pelea con lo suyo y se pone lo que le des. Si cambias de compañero, el anterior te deja todo su equipo en el baúl.',
+    ],
   },
   peregrina_intro: {
     id: 'peregrina_intro',
@@ -237,7 +246,9 @@ export type Gain =
   /** Cartel del mundo: viajas a una zona. */
   | { kind: 'travel'; zone: string }
   /** Solo cuenta algo (la Peregrina): muestra un diálogo cada vez. */
-  | { kind: 'dialogue'; id: string };
+  | { kind: 'dialogue'; id: string }
+  /** Posada de la aldea: eliges a tu compañero (null = ir sin compañero). */
+  | { kind: 'companionPick'; hero: Affinity | null };
 
 /** Coste de una opción. `kiro: 'all'` gasta todo el kiro actual (exige al menos `minKiro`). */
 export interface Cost {
@@ -451,10 +462,16 @@ for (const a of AFFINITIES) {
 
 // ---------- La aldea (Hito 7) ----------
 
+export const companionOptionId = (a: Affinity): string => `companero_${a}`;
+export const COMPANION_NONE = 'companero_ninguno';
+
 export const VILLAGE_NPCS = {
   santuario: 'santuario_aldea',
   cartel: 'cartel_mundo',
   peregrina: 'peregrina_aldea',
+  /** El baúl donde se guarda cosas entre expediciones (se abre con su propia ventana). */
+  baul: 'baul_aldea',
+  posada: 'posada_aldea',
 } as const;
 
 NPCS[VILLAGE_NPCS.santuario] = {
@@ -501,6 +518,25 @@ NPCS[VILLAGE_NPCS.peregrina] = {
     { id: 'circulo', label: '¿Quién es el Círculo de la Campana Hueca?', description: 'Sus nueve Campanas y lo que buscan.', gains: [{ kind: 'dialogue', id: 'peregrina_circulo' }] },
     { id: 'ecos', label: '¿Qué son los Ecos Primordiales?', description: 'Los sellos con forma que el Círculo quiere liberar.', gains: [{ kind: 'dialogue', id: 'peregrina_ecos' }] },
     { id: 'consejo', label: 'Pedir un consejo para el camino', description: 'Sobre el santuario, caer en una zona y repetir zonas.', gains: [{ kind: 'dialogue', id: 'peregrina_consejo' }] },
+  ],
+};
+
+NPCS[VILLAGE_NPCS.posada] = {
+  id: VILLAGE_NPCS.posada,
+  name: 'Posada de los Compañeros',
+  kindLabel: 'Elige compañero',
+  introId: 'posada_intro',
+  afterId: 'posada_intro',
+  reusable: true,
+  // Un compañero por cada personaje; `npc.offer` (lo gestiona el motor) deja solo los desbloqueados y distintos al tuyo.
+  options: [
+    ...AFFINITIES.map((a): NpcOption => ({
+      id: companionOptionId(a),
+      label: `Llamar a ${HEROES[a].name}`,
+      description: `${HEROES[a].epithet} · ${CHARACTERS[a].role} · ${AFFINITY_NAMES[a]}. ${CHARACTERS[a].playstyle}`,
+      gains: [{ kind: 'companionPick', hero: a }],
+    })),
+    { id: COMPANION_NONE, label: 'Ir sin compañero', description: 'Despide al que te acompaña (su equipo queda en el baúl de la aldea).', gains: [{ kind: 'companionPick', hero: null }] },
   ],
 };
 
