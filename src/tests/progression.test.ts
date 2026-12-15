@@ -84,7 +84,7 @@ describe('niveles por experiencia', () => {
   it('la profundidad aumenta lo que se gana, y los jefes dan el triple', () => {
     const e = createGame({ seed: 1, room: ['####', '#@E#', '####'] }).enemies[0];
     expect(xpFor(e, 1)).toBe(ENEMIES[e.kind].xp);
-    expect(xpFor(e, 11)).toBeGreaterThan(xpFor(e, 1));
+    expect(xpFor(e, 41)).toBeGreaterThan(xpFor(e, 1));
     const boss = { ...e, kind: 'sokan_predicador' };
     expect(xpFor(boss, 1)).toBe(ENEMIES.sokan_predicador.xp * BALANCE.xp.bossMult);
   });

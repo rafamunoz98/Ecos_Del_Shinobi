@@ -82,11 +82,11 @@ describe('Hito 7.4: los datos del reclutamiento', () => {
     }
   });
 
-  it('cada misión (zona) reparte uno o dos, juegues con quien juegues', () => {
+  it('las dos primeras misiones (zonas) reparten uno o dos, y ninguna más de dos, juegues con quien juegues', () => {
     for (const own of AFFINITIES) {
       for (const z of ZONES) {
         const inZone = AFFINITIES.filter((a) => a !== own && RECRUITS[a].place.kind === 'floor' && (RECRUITS[a].place as { zone: string }).zone === z.id);
-        expect(inZone.length).toBeGreaterThanOrEqual(1);
+        if (z.id === 'umbral' || z.id === 'raices') expect(inZone.length).toBeGreaterThanOrEqual(1);
         expect(inZone.length).toBeLessThanOrEqual(2);
       }
     }

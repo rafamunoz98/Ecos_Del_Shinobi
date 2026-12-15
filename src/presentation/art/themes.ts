@@ -23,7 +23,7 @@ export interface Theme {
   /** Color de la oscuridad (niebla) y de la luz cálida del jugador. */
   fog: string;
   glow: string;
-  ambient: 'luciernagas' | 'sal' | 'brasas';
+  ambient: 'luciernagas' | 'sal' | 'brasas' | 'chispas' | 'nieve' | 'estrellas';
   ambientColor: string;
   /** Variante de decoración del suelo. */
   deco: 'hierba' | 'cristal' | 'grieta';
@@ -110,9 +110,59 @@ const ROOTS: Theme = {
   deco: 'hierba',
 };
 
-/** Estética por jefes derrotados: 0 = Bosque del Umbral, 1 = Raíces Hundidas, 2 o más = Santuario de Ceniza. */
-export const ZONE_THEMES: readonly Theme[] = [THEMES[0], ROOTS, THEMES[2]];
-export const themeFor = (bossesDefeated: number): Theme => ZONE_THEMES[Math.min(Math.max(0, bossesDefeated), ZONE_THEMES.length - 1)];
+const T = (t: Theme): Theme => t;
+
+/** Canteras del Trueno Mudo: pizarra azulada, vetas amarillas que chispean y un aire cargado. */
+const CANTERAS = T({
+  name: 'Canteras del Trueno Mudo',
+  floorA: '#6b7080', floorB: '#7b8091', grout: '#2e313d',
+  faceLight: '#5d6272', faceDark: '#3a3e4c', mortar: '#1f222b', roof: '#2d303b', roofDark: '#15171e', lip: '#9aa0b4',
+  accent: '#ffd84a', accent2: '#8fb8ff', fog: '#05060a', glow: '#ffe9a0', ambient: 'chispas', ambientColor: '#ffe46a', deco: 'cristal',
+});
+
+/** Santuario de la Marea Negra: piedra mojada verdinegra y agua que brilla en turquesa. */
+const MAREA = T({
+  name: 'Santuario de la Marea Negra',
+  floorA: '#4a6670', floorB: '#587681', grout: '#1c2d34',
+  faceLight: '#44606a', faceDark: '#2a3f48', mortar: '#14232a', roof: '#1f3640', roofDark: '#0e1b21', lip: '#7fb2bd',
+  accent: '#2fe0d0', accent2: '#5a8cff', fog: '#02080b', glow: '#b8f0ff', ambient: 'sal', ambientColor: '#9ff5ee', deco: 'cristal',
+});
+
+/** Observatorio Roto: ruinas índigo bajo un cielo de estrellas que titilan. */
+const OBSERVATORIO = T({
+  name: 'Observatorio Roto',
+  floorA: '#5a5a86', floorB: '#6a6a98', grout: '#23233f',
+  faceLight: '#52527c', faceDark: '#34345a', mortar: '#1a1a30', roof: '#2a2a4a', roofDark: '#12122a', lip: '#a5a5e0',
+  accent: '#ffe9a8', accent2: '#c79cff', fog: '#04040f', glow: '#e0d8ff', ambient: 'estrellas', ambientColor: '#fff2b8', deco: 'cristal',
+});
+
+/** Yermo de las Mil Campanas: hueso y ceniza gris, grietas y copos de ceniza que caen sin ruido. */
+const YERMO = T({
+  name: 'Yermo de las Mil Campanas',
+  floorA: '#8a867a', floorB: '#9a968a', grout: '#3b3830',
+  faceLight: '#8a8578', faceDark: '#5a574d', mortar: '#2a2822', roof: '#4a473e', roofDark: '#22201b', lip: '#c9c4b0',
+  accent: '#c9d4c0', accent2: '#e8e2d0', fog: '#07070a', glow: '#f2ead0', ambient: 'nieve', ambientColor: '#b8b4a8', deco: 'grieta',
+});
+
+/** Cumbre Sorda: hielo azul pálido, cristales blancos y ventisca. */
+const CUMBRE = T({
+  name: 'Cumbre Sorda',
+  floorA: '#9db4c8', floorB: '#adc4d8', grout: '#46586a',
+  faceLight: '#8fa8bf', faceDark: '#5e7890', mortar: '#2f4052', roof: '#5b7186', roofDark: '#2a3a4a', lip: '#e8f4ff',
+  accent: '#e8f6ff', accent2: '#8fd0ff', fog: '#050a10', glow: '#e6f6ff', ambient: 'nieve', ambientColor: '#ffffff', deco: 'cristal',
+});
+
+/** Campanario Hueco: bronce oscuro y oro viejo, grietas incandescentes y brasas que suben. */
+const CAMPANARIO = T({
+  name: 'Campanario Hueco',
+  floorA: '#7a6244', floorB: '#8b7050', grout: '#35271a',
+  faceLight: '#6e5638', faceDark: '#43331f', mortar: '#241a10', roof: '#3a2b19', roofDark: '#1a120a', lip: '#d4af6a',
+  accent: '#ffd36a', accent2: '#ff8a3d', fog: '#080503', glow: '#ffe0a0', ambient: 'brasas', ambientColor: '#ffcf6a', deco: 'grieta',
+});
+
+/** Estética por zona (índice `ZoneDef.theme`); en el modo lineal, por jefes derrotados (0 = Umbral, 1 = Raíces, 2 = Ceniza). */
+export const ZONE_THEMES: readonly Theme[] = [THEMES[0], ROOTS, THEMES[2], CANTERAS, MAREA, OBSERVATORIO, YERMO, CUMBRE, CAMPANARIO];
+export const themeFor = (bossesDefeated: number): Theme => ZONE_THEMES[Math.min(Math.max(0, bossesDefeated), 2)];
 
 /** Aldea de Hotaru: tierra apisonada cálida, hierba y luciérnagas doradas (el único sitio seguro del mundo). */
 const VILLAGE: Theme = {

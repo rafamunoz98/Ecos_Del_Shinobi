@@ -209,7 +209,7 @@ export interface Telegraph {
   /** Estado que deja en el jugador si lo alcanza. */
   inflict?: { status: StatusId; turns: number };
   /** Efectos extra de la habilidad: empujar o atraer al jugador, robarle kiro, o que su dueño muera al liberarla. */
-  fx?: { push?: number; pull?: number; drainKiro?: number; selfDestruct?: boolean };
+  fx?: { push?: number; pull?: number; drainKiro?: number; selfDestruct?: boolean; lifesteal?: number; fire?: boolean };
 }
 
 /** Personaje no jugador o evento fijo en el mapa (maestra, altar...). Bloquea el paso como un cofre. */

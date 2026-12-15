@@ -5,7 +5,7 @@ import { type Ctx, INK, circle, ellipse, radial, roundRectPath, vGrad } from './
  * Todos los shinobi comparten esqueleto para que se lean como "de la misma especie" pero cada uno tiene su silueta.
  */
 export type HeadStyle = 'hood' | 'hat' | 'bandana' | 'spiky' | 'long' | 'bald' | 'eboshi';
-export type HeldWeapon = 'none' | 'kunai' | 'sword' | 'staff' | 'fan' | 'thread' | 'scroll' | 'blowgun' | 'bellstaff';
+export type HeldWeapon = 'none' | 'kunai' | 'sword' | 'staff' | 'fan' | 'thread' | 'scroll' | 'blowgun' | 'bellstaff' | 'hammer' | 'torch' | 'lantern' | 'spear' | 'harpoon' | 'orb' | 'greatbell';
 
 export interface ShinobiStyle {
   robe: [string, string];
@@ -252,6 +252,140 @@ function drawHeld(ctx: Ctx, w: HeldWeapon, t: number, charging: boolean, glow: s
       outline(ctx, 0.02);
       break;
     }
+    case 'hammer': {
+      ctx.strokeStyle = '#6a4a2a';
+      ctx.lineWidth = 0.045;
+      ctx.beginPath();
+      ctx.moveTo(0, 0.2);
+      ctx.lineTo(0, -0.36);
+      ctx.stroke();
+      roundRectPath(ctx, -0.15, -0.52, 0.3, 0.18, 0.03);
+      ctx.fillStyle = charging ? vGrad(ctx, -0.52, -0.34, '#ffffff', glow) : vGrad(ctx, -0.52, -0.34, '#c9ced9', '#69728a');
+      ctx.fill();
+      outline(ctx, 0.035);
+      break;
+    }
+    case 'torch': {
+      ctx.strokeStyle = '#5a3a22';
+      ctx.lineWidth = 0.04;
+      ctx.beginPath();
+      ctx.moveTo(0, 0.2);
+      ctx.lineTo(0, -0.34);
+      ctx.stroke();
+      ctx.fillStyle = radial(ctx, 0, -0.48, 0.02, 0.26, hexA(glow, 0.5), hexA(glow, 0));
+      circle(ctx, 0, -0.48, 0.26);
+      ctx.fill();
+      const fl = Math.sin(t * 12) * 0.03;
+      ctx.beginPath();
+      ctx.moveTo(-0.07, -0.34);
+      ctx.quadraticCurveTo(-0.09 + fl, -0.5, fl, -0.66);
+      ctx.quadraticCurveTo(0.1 - fl, -0.5, 0.07, -0.34);
+      ctx.closePath();
+      ctx.fillStyle = '#ff8a2a';
+      ctx.fill();
+      outline(ctx, 0.02);
+      ctx.beginPath();
+      ctx.moveTo(-0.035, -0.35);
+      ctx.quadraticCurveTo(-0.04, -0.46, fl * 0.5, -0.54);
+      ctx.quadraticCurveTo(0.05, -0.46, 0.035, -0.35);
+      ctx.closePath();
+      ctx.fillStyle = '#ffe08a';
+      ctx.fill();
+      break;
+    }
+    case 'lantern': {
+      ctx.strokeStyle = '#4a3a2a';
+      ctx.lineWidth = 0.035;
+      ctx.beginPath();
+      ctx.moveTo(0, 0.2);
+      ctx.lineTo(0, -0.46);
+      ctx.stroke();
+      ctx.fillStyle = radial(ctx, 0.0, -0.36, 0.01, 0.2, hexA(glow, 0.55), hexA(glow, 0));
+      circle(ctx, 0, -0.36, 0.2);
+      ctx.fill();
+      roundRectPath(ctx, -0.06, -0.46, 0.12, 0.15, 0.03);
+      ctx.fillStyle = glow;
+      ctx.fill();
+      outline(ctx, 0.03);
+      break;
+    }
+    case 'spear':
+    case 'harpoon': {
+      ctx.strokeStyle = '#6a4a2a';
+      ctx.lineWidth = 0.04;
+      ctx.beginPath();
+      ctx.moveTo(0, 0.26);
+      ctx.lineTo(0, -0.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-0.05, -0.5);
+      ctx.lineTo(0, -0.74);
+      ctx.lineTo(0.05, -0.5);
+      ctx.closePath();
+      ctx.fillStyle = vGrad(ctx, -0.74, -0.5, '#f5f8ff', '#8a96b0');
+      ctx.fill();
+      outline(ctx, 0.028);
+      if (w === 'harpoon') {
+        ctx.beginPath();
+        ctx.moveTo(-0.05, -0.54);
+        ctx.lineTo(-0.12, -0.48);
+        ctx.lineTo(-0.04, -0.46);
+        ctx.moveTo(0.05, -0.54);
+        ctx.lineTo(0.12, -0.48);
+        ctx.lineTo(0.04, -0.46);
+        ctx.strokeStyle = glow;
+        ctx.lineWidth = 0.025;
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'orb': {
+      const oy = -0.34 + Math.sin(t * 2.2) * 0.03;
+      ctx.fillStyle = radial(ctx, 0.02, oy, 0.01, 0.24, hexA(glow, charging ? 0.8 : 0.5), hexA(glow, 0));
+      circle(ctx, 0.02, oy, 0.24);
+      ctx.fill();
+      circle(ctx, 0.02, oy, 0.075);
+      ctx.fillStyle = vGrad(ctx, oy - 0.08, oy + 0.08, '#ffffff', glow);
+      ctx.fill();
+      outline(ctx, 0.022);
+      ctx.strokeStyle = hexA(glow, 0.8);
+      ctx.lineWidth = 0.014;
+      ctx.beginPath();
+      ctx.ellipse(0.02, oy, 0.13, 0.04, t * 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+    case 'greatbell': {
+      ctx.strokeStyle = '#4a3220';
+      ctx.lineWidth = 0.045;
+      ctx.beginPath();
+      ctx.moveTo(0, 0.24);
+      ctx.lineTo(0, -0.36);
+      ctx.stroke();
+      const sw = Math.sin(t * 2) * 0.05;
+      ctx.save();
+      ctx.translate(0, -0.4);
+      ctx.rotate(sw);
+      ctx.beginPath();
+      ctx.moveTo(-0.05, -0.04);
+      ctx.quadraticCurveTo(-0.07, -0.2, 0, -0.22);
+      ctx.quadraticCurveTo(0.07, -0.2, 0.05, -0.04);
+      ctx.quadraticCurveTo(0.2, 0.0, 0.22, 0.12);
+      ctx.lineTo(-0.22, 0.12);
+      ctx.quadraticCurveTo(-0.2, 0.0, -0.05, -0.04);
+      ctx.closePath();
+      ctx.fillStyle = vGrad(ctx, -0.22, 0.12, '#f0d27a', '#8a6a24');
+      ctx.fill();
+      outline(ctx, 0.035);
+      ctx.fillStyle = INK;
+      ellipse(ctx, 0, 0.12, 0.05, 0.02);
+      ctx.fill();
+      circle(ctx, 0, 0.16 + Math.abs(sw) * 0.2, 0.025);
+      ctx.fillStyle = '#6a4a2a';
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
     case 'blowgun': {
       ctx.rotate(-lift - 0.12);
       roundRectPath(ctx, -0.04, -0.025, 0.4, 0.05, 0.025);
@@ -416,6 +550,29 @@ export const SHINOBI_STYLES: Record<string, ShinobiStyle> = {
   clon_de_niebla: { robe: ['#9ab0c8', '#566678'], trim: '#c9d8ea', head: 'bandana', gear: '#8b9bb0', hair: '#4a5a6c', weapon: 'kunai', alpha: 0.6, scale: 0.9 },
   sokan_predicador: { robe: ['#6a3a82', '#2b1238'], trim: '#e0c46a', head: 'bald', mask: '#efe6d0', weapon: 'bellstaff', glow: '#c79cff', aura: true, scale: 1.3, scarf: '#4a2a5c' },
   yugiri_hilo_roto: { robe: ['#98a0b0', '#3f4452'], trim: '#e8ecf6', head: 'long', hair: '#d8dce8', mask: '#2a2e3a', weapon: 'thread', glow: '#7ae0d0', aura: true, scale: 1.25, scarf: '#5c6577' },
+  // ---------- La campaña larga (Hito 8.1) ----------
+  danzante_de_ceniza: { robe: ['#c25a2a', '#4a1a0c'], trim: '#ffd36a', head: 'bandana', gear: '#3a2a22', hair: '#2a1a14', weapon: 'torch', glow: '#ff9a4d' },
+  soldado_de_la_pira: { robe: ['#5c3a32', '#241512'], trim: '#ff8a3d', head: 'hat', gear: '#2a1a16', weapon: 'sword', glow: '#ff7a3a', scale: 1.08 },
+  minero_sordo: { robe: ['#6c6f7c', '#33353f'], trim: '#d6b04a', head: 'hat', gear: '#4a4d58', weapon: 'hammer', glow: '#ffe46a', scale: 1.08 },
+  chispero: { robe: ['#4a5a98', '#1d2550'], trim: '#ffe46a', head: 'spiky', hair: '#fff3a0', weapon: 'orb', glow: '#ffe46a', aura: true },
+  pescador_del_abismo: { robe: ['#2f5f6a', '#122a32'], trim: '#7ff0e0', head: 'hood', gear: '#1d3b44', mask: '#14262c', weapon: 'harpoon', glow: '#5fe0d0' },
+  guardia_de_compuerta: { robe: ['#3f5660', '#1a2a32'], trim: '#9ad0d8', head: 'hat', gear: '#2a3c44', weapon: 'spear', glow: '#9ad0d8', scale: 1.12 },
+  astrologo_roto: { robe: ['#4a3f8a', '#1c1640'], trim: '#ffe9a8', head: 'eboshi', gear: '#2a2358', weapon: 'orb', glow: '#c79cff', aura: true },
+  vigia_del_cenit: { robe: ['#3a3f6a', '#171a38'], trim: '#c9d4ff', head: 'hood', gear: '#22254a', mask: '#cfd4f0', weapon: 'lantern', glow: '#e0e8ff' },
+  peregrino_hueco: { robe: ['#b9b6a4', '#6a675a'], trim: '#a2382a', head: 'hood', gear: '#8a8777', mask: '#efe6d0', weapon: 'staff', glow: '#e8e2d0' },
+  tanedor_sin_nombre: { robe: ['#8c867a', '#47443b'], trim: '#d6b04a', head: 'bald', mask: '#efe6d0', weapon: 'bellstaff', glow: '#e8d488', scale: 1.12 },
+  sombra_de_la_cumbre: { robe: ['#dfe8f0', '#8b9bb0'], trim: '#8fd0ff', head: 'hood', gear: '#b8c8d8', mask: '#4a5a6c', weapon: 'kunai', glow: '#bfe6ff', alpha: 0.92 },
+  monje_de_la_ventisca: { robe: ['#e8eef4', '#9aaabb'], trim: '#5a7a9a', head: 'bald', weapon: 'staff', glow: '#e6f6ff', scale: 1.1 },
+  guardia_de_la_campana: { robe: ['#7a6244', '#33271a'], trim: '#ffd36a', head: 'hat', gear: '#4a3822', weapon: 'hammer', glow: '#ffd36a', aura: true, scale: 1.15 },
+  cantor_del_hueco: { robe: ['#5a3a72', '#24123a'], trim: '#e0c46a', head: 'long', hair: '#cfc6e0', mask: '#efe6d0', weapon: 'bellstaff', glow: '#c79cff', aura: true },
+  badajo_menor: { robe: ['#6a5236', '#2c2012'], trim: '#ffd36a', head: 'bald', mask: '#2a2418', weapon: 'hammer', glow: '#ffcf6a', aura: true, scale: 1.18 },
+  kagaribi_pira_muda: { robe: ['#8a2a1a', '#2a0c08'], trim: '#ffb347', head: 'hood', gear: '#2a1612', mask: '#d8cdb8', weapon: 'torch', glow: '#ff7a2a', aura: true, scale: 1.3, scarf: '#c44a1a' },
+  raiko_el_sordo: { robe: ['#2f3a82', '#12163a'], trim: '#ffe46a', head: 'spiky', hair: '#fff3a0', weapon: 'hammer', glow: '#ffe46a', aura: true, scale: 1.35, scarf: '#5a6ac0' },
+  gyoko_marea_negra: { robe: ['#1d3a46', '#08141a'], trim: '#4fe0d0', head: 'long', hair: '#1a1f2a', mask: '#0e1a20', weapon: 'sword', glow: '#3fe0d0', aura: true, scale: 1.3, scarf: '#0e2a34' },
+  hoshi_la_observadora: { robe: ['#3a3a7a', '#14143a'], trim: '#ffe9a8', head: 'eboshi', gear: '#2a2a5a', mask: '#e8e0ff', weapon: 'orb', glow: '#fff2b8', aura: true, scale: 1.3, scarf: '#6a5ac0' },
+  kukyo_tanido_ausente: { robe: ['#d8d4c8', '#6a675c'], trim: '#2a2a2a', head: 'bald', mask: '#1a1a22', weapon: 'none', glow: '#e8e2d0', aura: true, scale: 1.32, scarf: '#8a8778', alpha: 0.95 },
+  kogarashi_viento_desnudo: { robe: ['#cfe0ee', '#6f8aa4'], trim: '#ffffff', head: 'long', hair: '#f2f8ff', mask: '#4a6a88', weapon: 'sword', glow: '#bfe6ff', aura: true, scale: 1.32, scarf: '#e6f4ff' },
+  okane_badajo_mayor: { robe: ['#8a6a2c', '#2a1d0a'], trim: '#ffd36a', head: 'eboshi', gear: '#3a2a14', mask: '#f0e2b8', weapon: 'greatbell', glow: '#ffd36a', aura: true, scale: 1.45, scarf: '#6a3a1a' },
 };
 
 export function drawShinobiEnemy(ctx: Ctx, kind: string, pose: ShinobiPose): boolean {

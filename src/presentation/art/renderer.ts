@@ -1632,7 +1632,7 @@ export class WorldRenderer {
         x: this.cam.x + (hash2(i, 1, 5) - 0.5) * halfW * 2,
         y: this.cam.y + (hash2(i, 2, 5) - 0.5) * halfH * 2,
         vx: (hash2(i, 3, 5) - 0.5) * 0.25,
-        vy: th.ambient === 'sal' ? 0.12 + hash2(i, 4, 5) * 0.1 : th.ambient === 'brasas' ? -(0.25 + hash2(i, 4, 5) * 0.25) : (hash2(i, 4, 5) - 0.5) * 0.12,
+        vy: ambientDrift(th.ambient, hash2(i, 4, 5)),
         ph: hash2(i, 5, 5) * 6.28,
         s: 0.02 + hash2(i, 6, 5) * 0.035,
       }));
@@ -1648,12 +1648,30 @@ export class WorldRenderer {
       if (m.x > this.cam.x + halfW) m.x -= halfW * 2;
       if (m.y < this.cam.y - halfH) m.y += halfH * 2;
       if (m.y > this.cam.y + halfH) m.y -= halfH * 2;
-      const tw = th.ambient === 'luciernagas' ? 0.35 + 0.65 * Math.max(0, Math.sin(now * 1.6 + m.ph * 3)) : 0.55;
+      const tw = th.ambient === 'luciernagas' || th.ambient === 'estrellas' ? 0.35 + 0.65 * Math.max(0, Math.sin(now * (th.ambient === 'estrellas' ? 2.4 : 1.6) + m.ph * 3)) : th.ambient === 'chispas' ? Math.max(0.1, Math.sin(now * 9 + m.ph * 5)) : 0.55;
       ctx.fillStyle = radial(ctx, m.x, m.y, 0, m.s * 2.2, rgba(th.ambientColor, 0.6 * tw), rgba(th.ambientColor, 0));
       circle(ctx, m.x, m.y, m.s * 2.2);
       ctx.fill();
     }
     ctx.restore();
+  }
+}
+
+/** Velocidad vertical de las motas según el ambiente (casillas por segundo): la sal y la nieve caen, las brasas suben. */
+function ambientDrift(kind: Theme['ambient'], r: number): number {
+  switch (kind) {
+    case 'sal':
+      return 0.12 + r * 0.1;
+    case 'brasas':
+      return -(0.25 + r * 0.25);
+    case 'nieve':
+      return 0.25 + r * 0.3;
+    case 'chispas':
+      return (r - 0.5) * 0.5;
+    case 'estrellas':
+      return 0;
+    default:
+      return (r - 0.5) * 0.12;
   }
 }
 

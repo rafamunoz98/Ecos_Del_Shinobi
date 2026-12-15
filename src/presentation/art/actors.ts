@@ -3,6 +3,7 @@ import { HEROES, type Hero } from '../../content/heroes';
 import type { WeaponKind } from '../../content/weapons';
 import { echoWisp, explosiveDoll, hollowMonk, sealTablet } from './bosses';
 import { drawShinobiEnemy } from './shinobi';
+import { drawBossObject, drawCreature } from './creatures';
 import { type HeroView, drawHeroHairBehind, drawHeroHead } from './heroes';
 import { type Ctx, INK, circle, ellipse, radial, roundRectPath, vGrad } from './draw';
 
@@ -383,7 +384,7 @@ export function drawEnemy(ctx: Ctx, kind: string, o: EnemyPose): void {
     default:
       if (kind.startsWith('eco_') && Object.hasOwn(HEROES, kind.slice(4))) echoOfHero(ctx, kind.slice(4) as Affinity, o);
       else if (kind.startsWith('rival_') && Object.hasOwn(HEROES, kind.slice(6))) rivalHero(ctx, kind.slice(6) as Affinity, o);
-      else if (!drawShinobiEnemy(ctx, kind, o)) stalker(ctx, o);
+      else if (!drawShinobiEnemy(ctx, kind, o) && !drawCreature(ctx, kind, o) && !drawBossObject(ctx, kind, o)) stalker(ctx, o);
   }
   ctx.restore();
 }

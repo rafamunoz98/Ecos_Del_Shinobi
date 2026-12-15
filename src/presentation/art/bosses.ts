@@ -1,6 +1,7 @@
 import type { ActorPose } from './actors';
 import { type Ctx, INK, circle, ellipse, radial, roundRectPath, vGrad } from './draw';
-import { drawShinobiFigure } from './shinobi';
+import { MASTER_STYLES } from '../../content/campaign_story';
+import { type HeldWeapon, drawShinobiFigure } from './shinobi';
 
 /**
  * Enemigos del Hito 6 (Monje Hueco, Eco Menor) y personajes fijos (Maestra Sayoko,
@@ -325,6 +326,12 @@ export function drawNpc(ctx: Ctx, kind: string, t: number, used: boolean): void 
     ctx.restore();
   } else if (kind === 'maestro_tobari') {
     drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { robe: ['#8a7a58', '#4c4130'], trim: '#c9a24a', head: 'bald', weapon: 'staff', glow: '#9cff6a', scarf: used ? undefined : '#5d8a4a' });
+  } else if (Object.hasOwn(MASTER_STYLES, kind)) {
+    const ms = MASTER_STYLES[kind];
+    ctx.save();
+    ctx.translate(0, Math.sin(t * 1.6) * 0.008);
+    drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { ...ms, weapon: ms.weapon as HeldWeapon });
+    ctx.restore();
   } else maestra(ctx, t, used);
 }
 

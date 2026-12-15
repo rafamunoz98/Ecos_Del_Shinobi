@@ -187,10 +187,10 @@ describe('Hito 7.1: zonas y viaje', () => {
     expect(applyCommand(s, { type: 'Interact', target: e }).ok).toBe(true);
   });
 
-  it('las zonas son consecutivas, cada una más larga que la anterior, y acaban en el piso del jefe', () => {
+  it('las zonas son consecutivas, ninguna más corta que la anterior, y acaban en el piso del jefe', () => {
     for (const z of ZONES) expect(z.last - z.first).toBe(z.levels);
     expect(ZONES[1].first).toBe(ZONES[0].last + 1);
-    for (let i = 1; i < ZONES.length; i++) expect(ZONES[i].levels).toBeGreaterThan(ZONES[i - 1].levels);
+    for (let i = 1; i < ZONES.length; i++) expect(ZONES[i].levels).toBeGreaterThanOrEqual(ZONES[i - 1].levels);
   });
 });
 

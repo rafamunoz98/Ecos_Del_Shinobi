@@ -14,8 +14,12 @@ export interface ZoneDef {
   /** Número (global) del primer sector de la zona y del último: el último es la ARENA del jefe, un piso propio. */
   first: number;
   last: number;
-  /** Estética (índice en `ZONE_THEMES`): 0 bosque, 1 raíces, 2 ceniza. */
+  /** Estética (índice en `ZONE_THEMES`): 0 bosque, 1 raíces, 2 ceniza, 3 canteras, 4 marea, 5 observatorio, 6 yermo, 7 cumbre, 8 campanario. */
   theme: number;
+  /** Nivel recomendado para entrar (orientativo: el cartel lo muestra). */
+  recommended: number;
+  /** Zona final de la historia: al completarla empieza el desenlace. */
+  final?: boolean;
   /** Zona que hay que completar antes (null = abierta desde el principio). */
   requires: string | null;
   /** Enemigo jefe de la arena y su nombre para mostrar. */
@@ -33,6 +37,7 @@ const ZONE_SPECS: readonly ZoneSpec[] = [
     blurb: 'Un bosque oscuro donde las campanas aún suenan entre los árboles. Aquí empieza el rastro del Círculo.',
     levels: 5,
     theme: 0,
+    recommended: 1,
     requires: null,
     bossId: 'sokan_predicador',
     bossName: 'Sōkan, Predicador Hueco',
@@ -43,9 +48,88 @@ const ZONE_SPECS: readonly ZoneSpec[] = [
     blurb: 'Cuevas de raíces vivas y esporas. Un titiritero de hilos rotos guarda el paso.',
     levels: 6,
     theme: 1,
+    recommended: 5,
     requires: 'umbral',
     bossId: 'yugiri_hilo_roto',
     bossName: 'Yūgiri, el Hilo Roto',
+  },
+  {
+    id: 'ceniza',
+    name: 'Santuario de Ceniza',
+    blurb: 'Un santuario quemado donde las brasas no se apagan. Quien lo guarda calló a su aldea con fuego.',
+    levels: 6,
+    theme: 2,
+    recommended: 10,
+    requires: 'raices',
+    bossId: 'kagaribi_pira_muda',
+    bossName: 'Kagaribi, la Pira Muda',
+  },
+  {
+    id: 'canteras',
+    name: 'Canteras del Trueno Mudo',
+    blurb: 'Minas de veta conductora donde la tormenta vive bajo tierra y nadie oye el trueno.',
+    levels: 6,
+    theme: 3,
+    recommended: 15,
+    requires: 'ceniza',
+    bossId: 'raiko_el_sordo',
+    bossName: 'Raikō, el Sordo',
+  },
+  {
+    id: 'marea',
+    name: 'Santuario de la Marea Negra',
+    blurb: 'Canales y compuertas inundados de una marea que no refleja el cielo. Una espada bebe allí.',
+    levels: 7,
+    theme: 4,
+    recommended: 20,
+    requires: 'canteras',
+    bossId: 'gyoko_marea_negra',
+    bossName: 'Gyōkō, Espada de la Marea Negra',
+  },
+  {
+    id: 'observatorio',
+    name: 'Observatorio Roto',
+    blurb: 'Torres astrales con las lentes agrietadas. Desde ellas alguien lo vigila todo, incluido tu paso.',
+    levels: 7,
+    theme: 5,
+    recommended: 25,
+    requires: 'marea',
+    bossId: 'hoshi_la_observadora',
+    bossName: 'Hōshi, la Observadora',
+  },
+  {
+    id: 'yermo',
+    name: 'Yermo de las Mil Campanas',
+    blurb: 'El campo donde sonaron las mil campanas de la Noche. Allí no suena nada, y eso es lo peor.',
+    levels: 7,
+    theme: 6,
+    recommended: 30,
+    requires: 'observatorio',
+    bossId: 'kukyo_tanido_ausente',
+    bossName: 'Kūkyo, el Tañido Ausente',
+  },
+  {
+    id: 'cumbre',
+    name: 'Cumbre Sorda',
+    blurb: 'Un pico tan alto que el viento arrancó hasta su nombre. Sube quien aún quiere oír la campana mayor.',
+    levels: 8,
+    theme: 7,
+    recommended: 35,
+    requires: 'yermo',
+    bossId: 'kogarashi_viento_desnudo',
+    bossName: 'Kogarashi, el Viento Desnudo',
+  },
+  {
+    id: 'campanario',
+    name: 'Campanario Hueco',
+    blurb: 'La gran torre del Círculo, con la campana mayor suspendida en lo alto. Aquí acaba el rastro.',
+    levels: 8,
+    theme: 8,
+    recommended: 40,
+    requires: 'cumbre',
+    bossId: 'okane_badajo_mayor',
+    bossName: 'Ōkane, el Badajo Mayor',
+    final: true,
   },
 ];
 

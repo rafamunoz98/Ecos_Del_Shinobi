@@ -20,7 +20,8 @@ describe('habilidades de los shinobi', () => {
     expect(shinobi.length).toBeGreaterThanOrEqual(8);
     expect(shinobi.filter((e) => (e.skills ?? []).length > 0).length).toBeGreaterThanOrEqual(8);
     const bosses = Object.values(ENEMIES).filter((e) => e.behavior === 'boss');
-    expect(bosses).toHaveLength(2);
+    expect(bosses.length).toBeGreaterThanOrEqual(2);
+    expect(bosses.map((b) => b.id)).toEqual(expect.arrayContaining(['sokan_predicador', 'yugiri_hilo_roto']));
     expect(bosses.every((b) => b.family === 'shinobi')).toBe(true);
     expect(Object.keys(ENEMIES).some((k) => k.includes('campanero'))).toBe(false);
   });

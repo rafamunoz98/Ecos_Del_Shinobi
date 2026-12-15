@@ -9,6 +9,7 @@ import { AFFINITIES, AFFINITY_NAMES } from './affinities';
 import { CHARACTERS } from './characters';
 import { HEROES } from './heroes';
 import { RECRUITS, recruitKind, recruitWhere } from './recruits';
+import { CAMPAIGN_DIALOGUES, CAMPAIGN_NOTES, CAMPAIGN_NPCS, CAMPAIGN_NPC_BY_FLOOR, CAMPAIGN_RELICS } from './campaign_story';
 import { VILLAGE_NAME, ZONES, travelOptionId } from './world';
 
 export interface DialogueDef {
@@ -103,6 +104,14 @@ export const DIALOGUES: Record<string, DialogueDef> = {
     lines: [
       'Has silenciado a las dos primeras Campanas del Círculo. Quedan siete.',
       'Más allá de las Raíces Hundidas el camino aún está sin dibujar. Repite zonas para entrenar y reunir recursos: pronto habrá más mapa.',
+    ],
+  },
+  fin_campana: {
+    id: 'fin_campana',
+    speaker: 'Cartel del mundo',
+    lines: [
+      'Las nueve Campanas del Círculo han callado. El rastro de la Noche de las Mil Campanas termina aquí.',
+      'Las zonas siguen abiertas: repítelas para entrenar, reunir equipo y buscar lo que aún no has encontrado.',
     ],
   },
   eco_derrota: {
@@ -466,6 +475,9 @@ for (const a of AFFINITIES) {
   };
 }
 
+Object.assign(DIALOGUES, CAMPAIGN_DIALOGUES);
+Object.assign(NPCS, CAMPAIGN_NPCS);
+
 // ---------- La aldea (Hito 7) ----------
 
 export const companionOptionId = (a: Affinity): string => `companero_${a}`;
@@ -510,7 +522,7 @@ NPCS[VILLAGE_NPCS.cartel] = {
   options: ZONES.map((z) => ({
     id: travelOptionId(z.id),
     label: `Ir a ${z.name}`,
-    description: `${z.blurb} ${z.levels} pisos y, al final, el piso de su jefe: ${z.bossName}.`,
+    description: `${z.blurb} ${z.levels} pisos y, al final, el piso de su jefe: ${z.bossName}. Nivel recomendado: ${z.recommended}.`,
     gains: [{ kind: 'travel', zone: z.id } as Gain],
   })),
 };
@@ -640,6 +652,8 @@ export const NPC_BY_FLOOR: Record<number, string> = {
   11: 'maestro_tobari',
 };
 
+Object.assign(NPC_BY_FLOOR, CAMPAIGN_NPC_BY_FLOOR);
+
 // ---------- Notas de lectura opcional ----------
 
 export interface NoteDef {
@@ -730,6 +744,8 @@ export const NOTES: Record<string, NoteDef> = {
   },
 };
 
+Object.assign(NOTES, CAMPAIGN_NOTES);
+
 export function getNote(id: string): NoteDef | undefined {
   return Object.hasOwn(NOTES, id) ? NOTES[id] : undefined;
 }
@@ -758,6 +774,8 @@ export const RELICS: Record<string, RelicDef> = {
     description: 'Tres círculos y una campana partida. Abre cámaras selladas en futuras expediciones.',
   },
 };
+
+Object.assign(RELICS, CAMPAIGN_RELICS);
 
 export function getRelic(id: string): RelicDef | undefined {
   return Object.hasOwn(RELICS, id) ? RELICS[id] : undefined;

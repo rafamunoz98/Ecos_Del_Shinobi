@@ -2186,6 +2186,7 @@ function enterZone(ctx: Ctx, zoneId: string): void {
   ctx.events.push({ type: 'ZoneEntered', zone: z.id });
   say(ctx, `Partes hacia ${z.name}.`);
   descend(ctx);
+  dialogueOnce(ctx, `zona_${z.id}_intro`);
 }
 
 /** Cruzas la salida del sector del jefe: la zona queda completada, se abren las siguientes y vuelves a la aldea. */
@@ -2200,7 +2201,7 @@ function completeZone(ctx: Ctx): void {
     ctx.events.push({ type: 'ZoneCleared', zone: z.id, unlocked: opened.map((n) => n.id) });
     say(ctx, `Has completado ${z.name}.`);
     if (opened.length > 0) say(ctx, `Se abre en el cartel del mundo: ${opened.map((n) => n.name).join(', ')}.`);
-    else dialogueOnce(ctx, 'fin_primera_parte');
+    else dialogueOnce(ctx, z.final ? 'fin_campana' : 'fin_primera_parte');
   }
   returnToVillage(ctx);
 }
@@ -3460,7 +3461,7 @@ function startTelegraph(ctx: Ctx, enemy: Enemy, sk: SkillDef, cells: Vec[], powe
     power,
     turns: isFrenzied(enemy) ? Math.max(1, sk.delay - 1) : sk.delay,
     inflict: sk.inflict ? { status: sk.inflict.status, turns: sk.inflict.turns } : undefined,
-    fx: sk.pushPlayer || sk.pullPlayer || sk.drainKiro || sk.selfDestruct ? { push: sk.pushPlayer, pull: sk.pullPlayer, drainKiro: sk.drainKiro, selfDestruct: sk.selfDestruct } : undefined,
+    fx: sk.pushPlayer || sk.pullPlayer || sk.drainKiro || sk.selfDestruct || sk.lifesteal || sk.fire ? { push: sk.pushPlayer, pull: sk.pullPlayer, drainKiro: sk.drainKiro, selfDestruct: sk.selfDestruct, lifesteal: sk.lifesteal, fire: sk.fire } : undefined,
   };
   ctx.state.telegraphs.push(tg);
   ctx.events.push({ type: 'TelegraphStarted', ownerId: enemy.id, cells, turns: sk.delay });
@@ -3478,6 +3479,13 @@ function hitPlayerWithSkill(ctx: Ctx, enemy: Enemy, name: string, power: number,
     applyStatus(p, inflict.status, inflict.turns);
     ctx.events.push({ type: 'StatusApplied', targetId: 'player', status: inflict.status, turns: inflict.turns });
     say(ctx, `${STATUS_NAMES[inflict.status] ?? inflict.status} (${inflict.turns} rondas).`);
+  }
+  if (fx?.lifesteal && enemy.hp > 0 && dmg > 0) {
+    const healed = Math.min(enemy.maxHp - enemy.hp, Math.max(1, Math.round(dmg * fx.lifesteal)));
+    if (healed > 0) {
+      enemy.hp += healed;
+      say(ctx, `${enemyName(enemy)} se alimenta de tu golpe y recupera ${healed} de vida.`);
+    }
   }
   if (!fx || ctx.state.status !== 'playing') return;
   if (fx.drainKiro && p.kiro > 0) {
@@ -3532,6 +3540,7 @@ function processTelegraph(ctx: Ctx, enemy: Enemy, tg: Telegraph): void {
   }
   if (hit) hitPlayerWithSkill(ctx, enemy, tg.name, tg.power, tg.inflict, tg.fx);
   else say(ctx, `${tg.name} estalla en el vacío: lo esquivaste.`);
+  if (tg.fx?.fire) igniteArea(ctx, tg.cells);
   if (tg.fx?.selfDestruct) enemy.hp = 0;
 }
 
