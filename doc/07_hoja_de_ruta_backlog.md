@@ -97,7 +97,7 @@ Los tiempos dependen de experiencia, disponibilidad y producción de arte. Prior
 - [x] 10 shinobi con habilidades propias y monstruos nuevos; **jefes shinobi** Sōkan (sector 3) y Yūgiri (sector 6) en lugar del monstruo-campana.
 - [x] Equipo sin identificar con encantamientos y maldiciones (purificación en forja o con pergamino).
 - [x] 11 pociones y 12 pergaminos sin identificar al estilo Pixel Dungeon con motivos de ninja; una de cada clase conocida según la afinidad.
-- [x] Subida de nivel controlada: un nivel por sector, solo al despejarlo entero.
+- [x] Subida de nivel controlada: un nivel por sector, solo al despejarlo entero. *(Sustituido en el Hito 8.0 por nivel por experiencia.)*
 - [x] 3 sectores más (6 en total) y jefe final; estética de zona estable hasta caer el jefe y distinta después.
 **Aceptación:** una expedición completa son seis sectores con dos jefes shinobi, tienda y objetos por descubrir. *(237 pruebas automáticas; comprobado en Chromium de escritorio y móvil.)*
 **Pendiente de decidir con el equipo:** equilibrio fino de dificultad (ver «Pendientes conocidos») y qué técnicas deben enseñar los jefes.
@@ -220,7 +220,18 @@ Diseño completo en `14_hito7_mundo_aldea_circulo.md`. Pedido el 10-11 de diciem
 **Pendiente de decidir:** balance de la dificultad a lo largo de 13 pisos; si el compañero debería poder morir de verdad en un modo difícil; si, además de reclutarlos, los héroes deben bloquearse como personaje **jugable** (hoy se pueden elegir los cinco; requiere el perfil del 7.6).
 **Aceptación 7.1:** *(459 pruebas automáticas; Chromium de escritorio y móvil: elegir héroe → aldea → cartel → zona, caer y despertar con la mitad de las monedas, recargar la página y continuar.)*
 
-## Hito 8 — Beta web
+## Hito 8.x — Campaña larga, encargos, equipo, Ecos y desenlaces **[Completado]**
+Pedido el 15-dic. Detalle en `15_hito8_campana_final.md`. *(No confundir con la beta web (antes «Hito 8», ahora Hito 9) más abajo, que sigue pendiente.)*
+- [x] **8.0** Nivel por experiencia, técnicas más tardías, menos pociones y pergaminos, animación de veneno, debug con 10 toques.
+- [x] **8.1** Campaña de 9 zonas (69 pisos), 9 jefes, 28 enemigos nuevos, dificultad por tramos.
+- [x] **8.2** Tablón de encargos: 19 misiones, 9 shinobi con nombre, 14 piezas de equipo único, mejoras de la aldea.
+- [x] **8.3** Hacha, martillo, hojas gemelas y arco; equipo por tramos; materiales, recetas y fabricación.
+- [x] **8.4** Siete Ecos Primordiales opcionales: sellar en ti, en un compañero o liberar; técnica Despertar.
+- [x] **8.5** Campana Mayor, Gran Eco y cinco desenlaces (Silencio, Portador, Armonía, Alba, Tañido).
+- [ ] **8.6** Pendiente: partida completa de prueba y revisión de balance (precios de tienda, economía, XP, materiales), finales persistentes entre partidas, personajes jugables extra (`Player.hero`), vender y encantar, pruebas táctiles reales.
+**Aceptación 8.5:** *(623 pruebas automáticas; Chromium de escritorio: Ōkane → Campana Mayor → Armonía → pantalla de desenlace, y Tañido con el Gran Eco en combate.)*
+
+## Hito 9 — Beta web
 - [ ] Pruebas en navegadores principales.
 - [ ] Pruebas táctiles. *(Todos los dispositivos móviles son objetivo: hace falta un esquema de control táctil.)*
 - [ ] Guardado y recuperación.
@@ -228,7 +239,7 @@ Diseño completo en `14_hito7_mundo_aldea_circulo.md`. Pedido el 10-11 de diciem
 - [ ] Pruebas con jugadores.
 - [ ] Revisar privacidad y licencias.
 
-## Hito 9 — Posible app
+## Hito 10 — Posible app
 Solo después de validar la web: integrar Capacitor, adaptar safe areas, pausa/reanudación, almacenamiento, iconos, firma y requisitos vigentes de tiendas.
 
 ## No implementar aún

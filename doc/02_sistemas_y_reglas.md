@@ -137,7 +137,7 @@ Las armas y vestimentas encontradas se ven como «Nombre (?)». Pueden ser corri
 11 pociones y 12 pergaminos con apariencias al azar por partida; se identifican al usarlos. Hay **Poción de Sanación** (15 de vida y limpia estados) y **Poción de Kiro Mayor** (12 de kiro) para recuperarse; se empieza solo con 5 shuriken. Cada afinidad reconoce de entrada una poción y un pergamino. Muchos son invocaciones (sapo, cuervos, clones de sombra) y sellos al estilo ninja. Tabla en `08_biblia_de_contenido.md` §6.3.
 
 ### 11.5 Subida de nivel controlada **[Implementado]**
-Solo se sube un nivel al **despejar un sector**: derrotar a todos sus enemigos no invocados (`floorKilled === floorEnemies`). Un sector da como mucho un nivel; el nivel 6 se alcanza tras despejar el quinto sector. Desde el Hito 6.11, cada nivel desbloquea la siguiente técnica del **kit del personaje** (§15) y, tras el primer jefe, la siguiente de la segunda afinidad. Se pueden llevar **3 técnicas equipadas** (`BALANCE.techniqueSlots`); las que sobren van al grimorio y sustituyen a una equipada.
+**Desde el Hito 8.0 el nivel depende de la experiencia** (30 + 20 por nivel; máximo 50): los enemigos, los jefes y los encargos dan XP, y despejar un sector da un bonus. (Antes, hasta el Hito 7.4, se subía un solo nivel por sector despejado.) Desde el Hito 6.11, cada nivel desbloquea la siguiente técnica del **kit del personaje** (§15) y, tras el primer jefe, la siguiente de la segunda afinidad. Se pueden llevar **3 técnicas equipadas** (`BALANCE.techniqueSlots`); las que sobren van al grimorio y sustituyen a una equipada.
 
 ### 11.6 Comparativa con Pixel Dungeon
 | Idea de Pixel Dungeon | Estado en Ecos del Shinobi |
@@ -299,3 +299,12 @@ Diseño completo en `14_hito7_mundo_aldea_circulo.md` §13. Reglas del núcleo:
 - **Dónde**: `descend` pide al generador los reclutas de ese piso (`recruitsOnFloor`: nunca arena ni jefe, nunca el tuyo ni uno ya reclutado); `refreshInn` pone al visitante de la aldea (`recruitsInVillage`). Un recluta pendiente reaparece al repetir la zona.
 - El rival del duelo es `summoned` y `noLoot`: **no cuenta** para despejar el sector ni da el botín normal; sus estadísticas dependen del piso (`rivalStats`).
 - Eventos `HeroUnlocked` (aviso y, en la aldea, guardado) y `DuelStarted`. Las respuestas equivocadas de una charla gastan un turno y no desbloquean nada; no hay forma de quedarse sin reclutarlo: se puede volver a hablar, o repetir la zona.
+
+## 20. Reglas del Hito 8 **[Implementado]**
+Detalle y tablas en `15_hito8_campana_final.md`.
+- **Nivel por experiencia** (30 + 20 por nivel; máximo 50). Kit del personaje: la 2.ª técnica al nivel 4 y la 3.ª al 8.
+- **Campaña de nueve zonas** (69 pisos); el último piso de cada zona es la arena de su jefe. Los enemigos escalan desde el primer piso de su zona.
+- **Ecos Primordiales:** 7 jefes opcionales (pisos 70–76). Destino tras vencerlos: sellar en ti (máx. `ECO_CAPACITY` = 2), en un compañero o liberar. Los sellados en ti dan bonus y la técnica «Despertar: <Eco>» (poder y defensa unas rondas, después agotamiento).
+- **Encargos:** hasta 4 activos (`MAX_ACTIVE_QUESTS`); objetivos cazar, duelo, entregar y despejar; recompensas de monedas, esquirlas, XP, equipo, objetos, técnica, estadística y mejoras de la aldea.
+- **Fabricación:** materiales `mat:<slug>`, recetas, comando `Craft` en la mesa de forja.
+- **Final:** tras vencer a Ōkane, la Campana Mayor ofrece cinco desenlaces con requisitos (`endingAvailable`); el Tañido lanza al Gran Eco (1500 de vida +10 % por Eco no liberado). No se puede abandonar el Campanario sin elegir.

@@ -12,7 +12,7 @@ Las secciones marcadas **[Implementado]** ya existen en el prototipo (`src/conte
 Para el primer prototipo implementar solo Hoja Errante.
 
 ## 2. Afinidades
-Cada afinidad tiene **ocho técnicas propias**: cinco se desbloquean por nivel (1 a 5; se sube un nivel por sector despejado) y tres hay que **aprender** (manuales o maestros). Además hay dos técnicas **comunes** que cualquiera puede aprender. Se pueden llevar hasta **6 técnicas equipadas** (teclas 1–6); no hay que sustituir ninguna hasta llenar las seis. El resto queda en el **grimorio** y se cambia por una equipada desde el menú (Tab → Técnicas), gastando un turno. Una técnica aprendida con las seis ranuras llenas abre el menú para elegir cuál sustituir.
+Cada afinidad tiene **ocho técnicas propias**: cinco se desbloquean por nivel (1 a 5; el nivel sube por experiencia desde el Hito 8.0) y tres hay que **aprender** (manuales o maestros). Además hay dos técnicas **comunes** que cualquiera puede aprender. Se pueden llevar hasta **6 técnicas equipadas** (teclas 1–6); no hay que sustituir ninguna hasta llenar las seis. El resto queda en el **grimorio** y se cambia por una equipada desde el menú (Tab → Técnicas), gastando un turno. Una técnica aprendida con las seis ranuras llenas abre el menú para elegir cuál sustituir.
 
 **Segunda afinidad (recompensa del primer jefe).** Al derrotar a Sōkan se ofrecen **dos afinidades al azar** (distintas de la tuya) con su descripción y su técnica inicial. Eliges una: aprendes su técnica más básica (nivel 1), reconoces su poción y pergamino y, **con cada nivel**, desbloqueas la siguiente técnica de esa afinidad. Las técnicas de aprendizaje (manuales, maestros) de ambas afinidades quedan disponibles.
 
@@ -340,7 +340,7 @@ Una ranura de **anillo** y otra de **colgante**. Se encuentran en cofres y cáma
 La Fuerza inicial es 3 y sube con la **Poción de Fuerza** (una por jefe) y el Colgante del Toro; cada mejora de forja baja 1 el requisito del arma. La forja mejora hasta nivel 3 (+1 de poder por nivel).
 
 ## 7. Progresión durante la expedición **[Implementado]**
-- **Subida de nivel controlada:** como mucho **un nivel por sector**, y solo si se derrota a *todos* los enemigos de ese sector (los invocados no cuentan). El HUD muestra «enemigos x/y» y «sector despejado». Los enemigos dan XP y monedas pero ya no suben el nivel por sí solos.
+- **Subida de nivel (desde el Hito 8.0):** por **experiencia** (30 + 20 por nivel, máximo 50). El HUD sigue mostrando «enemigos x/y» y «sector despejado», que da un bonus de XP. *(Hasta el 7.4 se subía un nivel por sector despejado.)*
 - Cada nivel: +4 de vida máxima (y de vida actual), +1 de kiro máximo (y actual), +1 de poder en los niveles pares, y se desbloquea la técnica de nivel de tu afinidad (niveles 2 a 5) y, tras el primer jefe, la siguiente de tu segunda afinidad.
 - **Regeneración natural:** 1 de vida cada 10 rondas y **1 de kiro cada 3 rondas** (esperar recupera 2).
 - La estética del sector cambia al derrotar a cada jefe.
