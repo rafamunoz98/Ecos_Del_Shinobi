@@ -1,56 +1,107 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../content/balance';
-import { effectiveDefense, effectivePower } from '../core/combat';
-import { applyCommand } from '../core/engine';
+import { ENEMIES } from '../content/enemies';
+import { effectiveDefense, effectivePower, xpToNext } from '../core/combat';
+import { applyCommand, xpFor } from '../core/engine';
 import { createGame } from '../core/newGame';
 import type { GameState } from '../core/types';
 import { attack, interact, makeGame, move, wait } from './helpers';
 
-describe('niveles por sector despejado', () => {
+describe('niveles por experiencia', () => {
   const lone = (g: GameState) => {
     g.enemies[0].hp = 4;
     g.floorEnemies = 1;
   };
+  const kill = (s: GameState) => applyCommand(s, attack({ x: 2, y: 1 }));
 
-  it('derrotar enemigos no da experiencia: el nivel solo sube al despejar el sector', () => {
+  it('cada baja da la experiencia de su enemigo, y no sube de nivel hasta juntar lo necesario', () => {
     const s = makeGame(['#####', '#@EE#', '#####'], (g) => {
       g.enemies[0].hp = 4;
       g.floorEnemies = 2;
     });
-    const r = applyCommand(s, attack({ x: 2, y: 1 }));
+    const xp = ENEMIES[s.enemies[0].kind].xp;
+    const r = kill(s);
+    expect(r.state.player.xp).toBe(xp);
     expect(r.state.player.level).toBe(1);
     expect(r.state.floorKilled).toBe(1);
+    expect(r.events.some((e) => e.type === 'XpGained' && e.amount === xp)).toBe(true);
     expect(r.events.some((e) => e.type === 'FloorCleared')).toBe(false);
   });
 
-  it('al caer el último enemigo se sube un nivel: más vida, kiro y poder, y se anuncia', () => {
+  it('la experiencia necesaria crece con el nivel y el máximo no se pasa', () => {
+    expect(xpToNext(1)).toBe(BALANCE.xp.base + BALANCE.xp.step);
+    for (let l = 1; l < 30; l++) expect(xpToNext(l + 1)).toBeGreaterThan(xpToNext(l));
+    const s = makeGame(['####', '#@E#', '####'], (g) => {
+      lone(g);
+      g.player.level = BALANCE.xp.maxLevel;
+    });
+    const r = kill(s);
+    expect(r.state.player.level).toBe(BALANCE.xp.maxLevel);
+    expect(r.state.player.xp).toBe(0);
+  });
+
+  it('al juntar la experiencia se sube de nivel: más vida, kiro y poder, y se anuncia', () => {
     const s = makeGame(['####', '#@E#', '####'], (g) => {
       lone(g);
       g.maxFloor = 3;
+      g.player.xp = xpToNext(1) - 1;
     });
-    const r = applyCommand(s, attack({ x: 2, y: 1 }));
+    const r = kill(s);
     const p = r.state.player;
     expect(p.level).toBe(2);
-    expect(p.maxHp).toBe(24);
-    expect(p.hp).toBe(24);
-    expect(p.maxKiro).toBe(11);
+    expect(p.maxHp).toBe(20 + BALANCE.levelUp.hp);
+    expect(p.hp).toBe(20 + BALANCE.levelUp.hp);
+    expect(p.maxKiro).toBe(10 + BALANCE.levelUp.kiro);
     expect(p.power).toBe(5); // +1 de poder en niveles pares
-    expect(r.state.floorCleared).toBe(true);
-    expect(r.events.some((e) => e.type === 'FloorCleared')).toBe(true);
     expect(r.events.some((e) => e.type === 'LevelUp' && e.level === 2)).toBe(true);
+    // El sobrante cuenta para el siguiente nivel.
+    expect(p.xp).toBeLessThan(xpToNext(2));
   });
 
-  it('solo se sube un nivel por sector, aunque caigan más enemigos después', () => {
-    const s = makeGame(['#####', '#@E.#', '#####'], (g) => {
+  it('con mucha experiencia de golpe se suben varios niveles seguidos', () => {
+    const s = makeGame(['####', '#@E#', '####'], (g) => {
       lone(g);
-      g.maxFloor = 3;
+      g.player.xp = xpToNext(1) + xpToNext(2) + xpToNext(3) - 1;
     });
-    const once = applyCommand(s, attack({ x: 2, y: 1 })).state;
-    const again = structuredClone(once);
-    again.enemies.push({ ...structuredClone(s.enemies[0]), id: 'extra', hp: 1, pos: { x: 3, y: 1 } });
-    again.player.pos = { x: 2, y: 1 };
-    const r = applyCommand(again, attack({ x: 3, y: 1 }));
-    expect(r.state.player.level).toBe(2);
+    const r = kill(s);
+    expect(r.state.player.level).toBe(4);
+    expect(r.events.filter((e) => e.type === 'LevelUp')).toHaveLength(3);
+  });
+
+  it('despejar el sector no da un nivel: da un bonus de experiencia', () => {
+    const s = makeGame(['####', '#@E#', '####'], (g) => {
+      lone(g);
+      g.floor = 3;
+    });
+    const xp = Math.round(ENEMIES[s.enemies[0].kind].xp * (1 + BALANCE.xp.depthBonus * 2));
+    const r = kill(s);
+    expect(r.state.floorCleared).toBe(true);
+    expect(r.state.player.level).toBe(1);
+    expect(r.state.player.xp).toBe(xp + BALANCE.xp.clearBase + BALANCE.xp.clearPerFloor * 3);
+    expect(r.events.some((e) => e.type === 'FloorCleared')).toBe(true);
+  });
+
+  it('la profundidad aumenta lo que se gana, y los jefes dan el triple', () => {
+    const e = createGame({ seed: 1, room: ['####', '#@E#', '####'] }).enemies[0];
+    expect(xpFor(e, 1)).toBe(ENEMIES[e.kind].xp);
+    expect(xpFor(e, 11)).toBeGreaterThan(xpFor(e, 1));
+    const boss = { ...e, kind: 'sokan_predicador' };
+    expect(xpFor(boss, 1)).toBe(ENEMIES.sokan_predicador.xp * BALANCE.xp.bossMult);
+  });
+
+  it('los enemigos convocados no dan experiencia, salvo el rival de un duelo', () => {
+    const e = makeGame(['####', '#@E#', '####'], (g) => {
+      g.enemies[0].kind = 'eco_menor';
+      g.enemies[0].hp = 1;
+      g.floorEnemies = 1;
+    });
+    expect(kill(e).state.player.xp).toBe(0);
+    const d = makeGame(['####', '#@E#', '####'], (g) => {
+      g.enemies[0].kind = 'rival_rayo';
+      g.enemies[0].hp = 1;
+      g.floorEnemies = 1;
+    });
+    expect(kill(d).state.player.xp).toBe(ENEMIES.rival_rayo.xp);
   });
 
   it('los enemigos convocados no cuentan para despejar el sector', () => {

@@ -26,7 +26,7 @@ export interface CharacterDef {
   /** Ajustes sobre las estadísticas de partida (BALANCE.player). */
   mods: { maxHp: number; maxKiro: number; power: number; defense: number; strength: number };
   passive: PassiveDef;
-  /** Las tres técnicas del personaje y el nivel en que las aprende (la primera, desde el nivel 1). */
+  /** Las tres técnicas del personaje y el nivel en que las aprende (la primera, desde el nivel 1; la 2.ª al 4 y la 3.ª al 8). */
   kit: readonly { techniqueId: string; level: number }[];
 }
 
@@ -39,8 +39,8 @@ export const CHARACTERS: Record<Affinity, CharacterDef> = {
     passive: { id: 'piel_de_granito', name: 'Piel de Granito', description: 'Cada golpe que recibes te hace 1 de daño menos (nunca baja de 1).' },
     kit: [
       { techniqueId: 'muro_de_pizarra', level: 1 },
-      { techniqueId: 'piel_de_roca', level: 2 },
-      { techniqueId: 'golpe_sismico', level: 4 },
+      { techniqueId: 'piel_de_roca', level: 4 },
+      { techniqueId: 'golpe_sismico', level: 8 },
     ],
   },
   marea: {
@@ -51,8 +51,8 @@ export const CHARACTERS: Record<Affinity, CharacterDef> = {
     passive: { id: 'marea_viva', name: 'Marea Viva', description: 'Recuperas 1 de vida cada 4 rondas y toda curación (técnicas y Poción de Sanación) rinde un 50 % más.' },
     kit: [
       { techniqueId: 'velo_de_corriente', level: 1 },
-      { techniqueId: 'rocio_restaurador', level: 2 },
-      { techniqueId: 'aguja_de_agua', level: 4 },
+      { techniqueId: 'rocio_restaurador', level: 4 },
+      { techniqueId: 'aguja_de_agua', level: 8 },
     ],
   },
   ascua: {
@@ -63,8 +63,8 @@ export const CHARACTERS: Record<Affinity, CharacterDef> = {
     passive: { id: 'brasa_callada', name: 'Brasa Callada', description: 'Todas tus técnicas de daño hacen +2 de daño.' },
     kit: [
       { techniqueId: 'brasa_circular', level: 1 },
-      { techniqueId: 'lengua_de_fuego', level: 2 },
-      { techniqueId: 'pulso_del_crater', level: 4 },
+      { techniqueId: 'lengua_de_fuego', level: 4 },
+      { techniqueId: 'pulso_del_crater', level: 8 },
     ],
   },
   rayo: {
@@ -75,8 +75,8 @@ export const CHARACTERS: Record<Affinity, CharacterDef> = {
     passive: { id: 'relampago_blanco', name: 'Relámpago Blanco', description: 'Tus golpes furtivos (a un enemigo que no te ha visto) hacen ×3 de daño en vez de ×2.' },
     kit: [
       { techniqueId: 'aguja_resonante', level: 1 },
-      { techniqueId: 'garra_de_relampago', level: 2 },
-      { techniqueId: 'paso_relampago', level: 4 },
+      { techniqueId: 'garra_de_relampago', level: 4 },
+      { techniqueId: 'paso_relampago', level: 8 },
     ],
   },
   vendaval: {
@@ -87,8 +87,8 @@ export const CHARACTERS: Record<Affinity, CharacterDef> = {
     passive: { id: 'mil_sombras', name: 'Mil Sombras', description: 'Tus aliados invocados (clones, cuervos, sapo, tronco) duran un 50 % más y golpean con +1 de poder.' },
     kit: [
       { techniqueId: 'clon_de_sombra', level: 1 },
-      { techniqueId: 'sustitucion', level: 2 },
-      { techniqueId: 'corte_de_aire', level: 4 },
+      { techniqueId: 'sustitucion', level: 4 },
+      { techniqueId: 'corte_de_aire', level: 8 },
     ],
   },
 };

@@ -240,7 +240,8 @@ describe('objetos, cofres y salida', () => {
     const gotItem = count(r.state.player.inventory) > count(s.player.inventory);
     const gotGear = r.events.some((e) => e.type === 'EquipmentEquipped') || r.state.player.weapons.length > s.player.weapons.length;
     const betterGear = r.state.log[r.state.log.length - 1].includes('equipo actual es mejor');
-    expect(gotItem || gotGear || betterGear).toBe(true);
+    const gotMoney = r.state.player.coins > s.player.coins || r.state.player.shards > s.player.shards;
+    expect(gotItem || gotGear || betterGear || gotMoney).toBe(true);
     expect(r.state.chests[0].opened).toBe(true);
     expect(applyCommand(r.state, interact({ x: 2, y: 1 })).reason).toBe('already_opened');
   });

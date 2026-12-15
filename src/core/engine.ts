@@ -22,7 +22,7 @@ import { FISTS, FISTS_ID, THROWABLES, WEAPONS, getThrowable, getWeapon, weaponLa
 import { FORGE_KIND, echoFloorOf, generateLevel, type GeneratedLevel } from '../dungeon/generator';
 import { isEchoKind } from '../content/echo';
 import { createBoss, createEnemy } from '../dungeon/spawn';
-import { calcDamage, canWear, canWield, effectiveDefense, effectivePower, weaponLevel } from './combat';
+import { calcDamage, canWear, canWield, effectiveDefense, effectivePower, weaponLevel, xpToNext } from './combat';
 import { DIRS, DIRS8, adjacent, chebyshev, equals, findPath, hasLineOfSight, idx, inBounds, isStandable, isWalkable, lineCells, manhattan, mutualSight, stepOk, terrainAt } from './grid';
 import { ALL_TRINKET_IDS, RANDOM_TRINKET, getTrinket, isCursedTrinket, isTrinket, purifiedTrinket, rollTrinket, trinketDescription, trinketSlotOf, trinketTrueName, wornEffects, type TrinketEffects } from '../content/trinkets';
 import { FLAMMABLE, PERMANENT_HAZARD, addHazard, connectedWater, crackedNear, hashRoll, hazardAt, removeHazard } from './terrain';
@@ -1098,7 +1098,7 @@ function consume(p: Player, itemId: string, n = 1): void {
   else delete p.inventory[itemId];
 }
 
-/** Sube un nivel (solo se llama al despejar un sector): más vida, kiro y poder, y técnicas de la afinidad. */
+/** Sube un nivel: más vida, kiro y poder, y técnicas del kit o de la segunda afinidad. */
 function levelUp(ctx: Ctx): void {
   const p = ctx.state.player;
   p.level += 1;
@@ -1111,8 +1111,28 @@ function levelUp(ctx: Ctx): void {
   const unlocked = [...kitAt(p.affinity, p.level), ...(p.affinity2 ? techniquesFor(p.affinity2, p.tier2) : [])];
   const learned = unlocked.filter((id, i) => unlocked.indexOf(id) === i && !p.techniques.includes(id) && !p.grimoire.includes(id));
   ctx.events.push({ type: 'LevelUp', level: p.level, learned });
-  say(ctx, `¡Sector despejado! Subes al nivel ${p.level}.`);
+  say(ctx, `¡Subes al nivel ${p.level}!`);
   for (const id of learned) learnTechnique(ctx, id);
+}
+
+/** Experiencia que da un enemigo al caer en un sector: crece con la profundidad y se triplica con los jefes. */
+export function xpFor(e: Enemy, floor: number): number {
+  const base = getEnemy(e.kind)?.xp ?? 0;
+  const scaled = base * (1 + BALANCE.xp.depthBonus * Math.max(0, floor - 1)) * (isBoss(e) ? BALANCE.xp.bossMult : 1);
+  return Math.max(base > 0 ? 1 : 0, Math.round(scaled));
+}
+
+/** Suma experiencia y sube de nivel cuantas veces toque (hasta el nivel máximo). */
+export function gainXp(ctx: Ctx, amount: number): void {
+  const p = ctx.state.player;
+  if (amount <= 0 || p.level >= BALANCE.xp.maxLevel) return;
+  p.xp += amount;
+  ctx.events.push({ type: 'XpGained', amount });
+  while (p.level < BALANCE.xp.maxLevel && p.xp >= xpToNext(p.level)) {
+    p.xp -= xpToNext(p.level);
+    levelUp(ctx);
+  }
+  if (p.level >= BALANCE.xp.maxLevel) p.xp = 0;
 }
 
 /** Aprende una técnica: va a una ranura libre si la hay y, si no, al grimorio (el jugador elige luego cuál sustituir). */
@@ -1139,15 +1159,20 @@ function nextLearnable(p: Player): string | undefined {
   return teachableFor(p).find((id) => !p.techniques.includes(id) && !p.grimoire.includes(id) && !(p.inventory[MANUAL_PREFIX + id] > 0));
 }
 
-/** Cuenta una baja del sector; al caer el último enemigo (los convocados no cuentan) se sube de nivel, una vez por sector. */
+/** Cuenta una baja: da experiencia y, al caer el último enemigo del sector (los convocados no cuentan), un bonus por despejarlo. */
 function registerKill(ctx: Ctx, e: Enemy): void {
   const s = ctx.state;
-  if (getEnemy(e.kind)?.summoned) return;
+  const def = getEnemy(e.kind);
+  // Los convocados no dan experiencia (se evitan granjas con las invocaciones de los jefes), salvo el rival de un duelo.
+  if (def?.summoned && !isRivalKind(e.kind)) return;
+  gainXp(ctx, xpFor(e, s.floor));
+  if (def?.summoned) return;
   s.floorKilled += 1;
   if (!s.floorCleared && s.floorEnemies > 0 && s.floorKilled >= s.floorEnemies) {
     s.floorCleared = true;
     ctx.events.push({ type: 'FloorCleared', floor: s.floor });
-    if (s.player.level < s.maxFloor + 1) levelUp(ctx);
+    say(ctx, '¡Sector despejado!');
+    gainXp(ctx, BALANCE.xp.clearBase + BALANCE.xp.clearPerFloor * s.floor);
   }
 }
 
@@ -3838,6 +3863,9 @@ export function applyDebug(state: GameState, action: DebugAction): { state: Game
   const p = s.player;
   s.debug ??= { god: false };
   switch (action.kind) {
+    case 'enable':
+      say(ctx, '[debug] Modo debug activado: esta partida ya no se guarda.');
+      break;
     case 'heal':
       p.hp = p.maxHp;
       p.kiro = p.maxKiro;

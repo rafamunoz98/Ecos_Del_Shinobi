@@ -1723,3 +1723,10 @@ button.note-item .ico {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+
+/* La semilla se puede tocar (diez veces seguidas activan el modo debug): no debe parecer un botón. */
+.seed-tap {
+  cursor: default;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}

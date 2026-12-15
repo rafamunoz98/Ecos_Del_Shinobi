@@ -60,6 +60,14 @@ function icon(id: string, px = 48): HTMLImageElement {
   return i;
 }
 
+/** Tarjeta de la semilla: se puede tocar (diez veces seguidas activan el modo debug). */
+function seedRow(seed: number, onTap: () => void): HTMLElement {
+  const d = stat('Semilla', String(seed));
+  d.classList.add('seed-tap');
+  d.addEventListener('click', onTap);
+  return d;
+}
+
 function stat(label: string, value: string): HTMLElement {
   const d = h('div', 'stat');
   d.append(h('span', undefined, label), h('b', undefined, value));
@@ -77,6 +85,12 @@ export class Menu {
   actions: MenuActions;
   /** Pide reiniciar la expedición (la escena pregunta antes de hacerlo). */
   onRestart: () => void = () => undefined;
+  /** Toque sobre la semilla (diez seguidos activan el modo debug). */
+  onSeedTap: () => void = () => undefined;
+
+  private seedStat(seed: number): HTMLElement {
+    return seedRow(seed, () => this.onSeedTap());
+  }
 
   constructor(actions: MenuActions) {
     this.actions = actions;
@@ -205,7 +219,7 @@ export class Menu {
       stat('Enemigos del sector', s.floorCleared ? 'despejado (nivel ganado)' : `${s.floorKilled} / ${s.floorEnemies}`),
       stat('Sector', `${s.floor} / ${s.maxFloor}`),
       stat('Turno', String(s.turn)),
-      stat('Semilla', String(s.seed)),
+      this.seedStat(s.seed),
     );
     right.append(grid);
 

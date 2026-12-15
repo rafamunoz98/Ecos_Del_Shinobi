@@ -1,3 +1,5 @@
+import { getPotion } from '../../content/arcana';
+import { BALANCE } from '../../content/balance';
 import { getEnemy } from '../../content/enemies';
 import { isRecruitKind } from '../../content/recruits';
 import { getTechnique, techniqueAffinity } from '../../content/techniques';
@@ -20,6 +22,8 @@ import {
   deathFx,
   elementFx,
   impactFx,
+  poisonedFx,
+  potionBurstFx,
   projectileFx,
   puffFx,
   ringFx,
@@ -27,6 +31,7 @@ import {
   secretFx,
   slashFx,
   sparkleFx,
+  statusFx,
   thrustFx,
   trailFx,
   whipFx,
@@ -85,6 +90,21 @@ interface Mote {
 }
 
 const PLAYER = 'player';
+/** Color de la onda que acompaña a un estado recién aplicado. */
+const STATUS_COLORS: Record<string, string> = {
+  ceguera: '#8a6fc0',
+  aturdido: '#ffe66b',
+  atado: '#c9a56a',
+  protegido: '#7fd0ff',
+  regeneracion: '#6fe39a',
+  potenciado: '#ff9a4a',
+  sigilo: '#9fb3c8',
+  levitando: '#bfe9ff',
+  ralentizado: '#8fa8c8',
+  vulnerable: '#e2514b',
+  quemadura: '#ff8a3a',
+};
+
 const ENEMY_DELAY = 0.2;
 const AFFINITY_COLOR: Record<Affinity, string> = {
   ascua: '#ff7a2a',
@@ -473,8 +493,19 @@ export class WorldRenderer {
           lunge(PLAYER, { x: Math.sign(ev.to.x - ev.from.x), y: Math.sign(ev.to.y - ev.from.y) }, -0.1, now);
           const fl = 0.18;
           add(projectileFx(now, ev.from, ev.to, ev.itemId, fl));
-          if (ev.hit) add(impactFx(now + fl * 1.2, ev.to, '#ffffff'));
+          const potion = getPotion(ev.itemId);
+          if (potion) {
+            // Un frasco: se rompe en una nube que cubre el área (envenena, ciega, incendia, atrae o solo se derrama).
+            add(potionBurstFx(now + fl * 1.1, ev.to, potion.thrown?.kind ?? 'good', BALANCE.potionThrow.radius));
+          } else if (ev.hit) add(impactFx(now + fl * 1.2, ev.to, '#ffffff'));
           else add(puffFx(now + fl * 1.2, ev.to, '#b8b4a6', 4, 0.2));
+          break;
+        }
+        case 'StatusApplied': {
+          const at = where(ev.targetId);
+          if (!at) break;
+          if (ev.status === 'veneno') add(poisonedFx(now + delay + 0.05, at));
+          else add(statusFx(now + delay + 0.05, at, ev.status, STATUS_COLORS[ev.status] ?? '#ffffff'));
           break;
         }
         case 'MateThrew': {
@@ -527,8 +558,10 @@ export class WorldRenderer {
           }
           flash(ev.targetId, t);
           const burn = ev.source === 'quemadura';
-          this.text(at, `${ev.amount}`, burn ? '#ff9a4a' : isPlayer ? '#ff6b6b' : '#fff1b0', now, t - now, isPlayer ? 0.46 : 0.4);
-          if (!burn) add(impactFx(t, at, isPlayer ? '#ff8080' : '#ffffff', ev.amount >= 6));
+          const poison = ev.source === 'veneno';
+          this.text(at, `${ev.amount}`, burn ? '#ff9a4a' : poison ? '#a8e63c' : isPlayer ? '#ff6b6b' : '#fff1b0', now, t - now, isPlayer ? 0.46 : 0.4);
+          if (poison) add(poisonedFx(t, at));
+          else if (!burn) add(impactFx(t, at, isPlayer ? '#ff8080' : '#ffffff', ev.amount >= 6));
           // La afinidad cambió el daño: un aviso sobre el mapa para que se note que el golpe fue muy bueno (o malo).
           if (ev.mult !== undefined && ev.mult !== 1) {
             const strong = ev.mult > 1;

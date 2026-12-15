@@ -63,9 +63,13 @@ export const BALANCE = {
   sneakMultiplier: 2,
   /** Sectores de una expedición (el último se completa cruzando su salida). */
   maxFloors: 6,
-  /** Experiencia necesaria para subir del nivel N: xpBase * N. */
-  xpBase: 8,
-  levelUp: { hp: 4, kiro: 1, powerEvery: 2 },
+  /**
+   * Experiencia: para pasar del nivel N al siguiente hacen falta `base + step * N`. Cada baja da el `xp` de su enemigo (+10 % por
+   * sector de profundidad, ×3 si es un jefe) y despejar un sector entero da un bonus. Antes se subía un nivel por sector;
+   * ahora el nivel depende de lo que combates y de las misiones, así que una campaña larga llega más lejos sin desbordarse.
+   */
+  xp: { base: 30, step: 20, depthBonus: 0.1, bossMult: 3, clearBase: 8, clearPerFloor: 3, maxLevel: 40 },
+  levelUp: { hp: 5, kiro: 1, powerEvery: 2 },
   /** Técnicas que se pueden llevar equipadas a la vez (el resto queda en el grimorio). Hasta llenarlas no hay que sustituir ninguna. */
   techniqueSlots: 3,
   /** Rondas con una pieza de equipo o una joya puesta hasta descubrir qué esconde (las malditas se revelan al instante). */

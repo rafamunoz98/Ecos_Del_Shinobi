@@ -323,13 +323,15 @@ describe('generación con jefe, eventos y lore', () => {
     }
   });
 
-  it('el sector 1 trae el altar y el 2 la maestra; todo es alcanzable y está en suelo', () => {
+  it('la primera misión casi no trae mejoras permanentes (solo un altar en el sector 4); todo es alcanzable y está en suelo', () => {
     for (const seed of SEEDS) {
       const l1 = generateLevel({ seed, floor: 1 });
       const l2 = generateLevel({ seed, floor: 2 });
-      expect(l1.npcs.map((n) => n.kind)).toEqual(['altar_eco_roto']);
-      expect(l2.npcs.map((n) => n.kind)).toEqual(['maestra_sayoko', 'mesa_forja']);
-      for (const lv of [l1, l2, generateLevel({ seed, floor: 3, boss: true })]) {
+      expect(l1.npcs.map((n) => n.kind)).toEqual([]);
+      expect(l2.npcs.map((n) => n.kind)).toEqual(['mesa_forja']);
+      expect(generateLevel({ seed, floor: 4 }).npcs.map((n) => n.kind)).toContain('altar_eco_roto');
+      expect(generateLevel({ seed, floor: 9 }).npcs.map((n) => n.kind)).toContain('maestra_sayoko');
+      for (const lv of [l1, l2, generateLevel({ seed, floor: 4 }), generateLevel({ seed, floor: 9 }), generateLevel({ seed, floor: 3, boss: true })]) {
         const blocked = new Set([...lv.npcs.map((n) => idx(lv.map, n.pos)), ...lv.chests.map((c) => idx(lv.map, c.pos))]);
         const dist = distancesFrom(lv.map, lv.playerStart, blocked);
         for (const n of lv.npcs) {

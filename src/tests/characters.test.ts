@@ -4,7 +4,7 @@ import { CHARACTERS, CHARACTER_ORDER, hasPassive, kitAt, startingStats, teachabl
 import { ENEMIES } from '../content/enemies';
 import { HEROES } from '../content/heroes';
 import { getTechnique } from '../content/techniques';
-import { effectiveDefense } from '../core/combat';
+import { effectiveDefense, xpToNext } from '../core/combat';
 import { applyCommand } from '../core/engine';
 import { createGame } from '../core/newGame';
 import type { Affinity, Enemy, GameState } from '../core/types';
@@ -77,18 +77,21 @@ describe('arranque con cada personaje', () => {
     expect(startingStats('rayo').strength).toBeLessThan(4);
   });
 
-  it('al subir de nivel aprende su siguiente técnica del kit y nunca pasa de 3', () => {
+  it('aprende su 2.ª técnica al nivel 4 y la 3.ª al 8 (nunca más de 3)', () => {
+    expect(kitAt('rayo', 3)).toHaveLength(1);
+    expect(kitAt('rayo', 4)).toHaveLength(2);
+    expect(kitAt('rayo', 7)).toHaveLength(2);
+    expect(kitAt('rayo', 8)).toHaveLength(3);
+    expect(kitAt('rayo', 99)).toHaveLength(3);
     const s = createGame({ seed: 5, room: ['####', '#@E#', '####'], affinity: 'rayo' });
     s.enemies[0].hp = 4;
     s.floorEnemies = 1;
-    s.maxFloor = 5;
+    s.player.level = 3;
+    s.player.xp = xpToNext(3) - 1;
     const r = applyCommand(s, attack({ x: 2, y: 1 }));
-    expect(r.state.player.level).toBe(2);
-    expect(r.state.player.techniques).toEqual(kitAt('rayo', 2));
+    expect(r.state.player.level).toBe(4);
+    expect(r.state.player.techniques).toEqual(kitAt('rayo', 4));
     expect(r.state.player.techniques).toHaveLength(2);
-    // En el nivel 4 ya tiene las tres.
-    expect(kitAt('rayo', 4)).toHaveLength(3);
-    expect(kitAt('rayo', 99)).toHaveLength(3);
   });
 });
 

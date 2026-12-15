@@ -286,7 +286,7 @@ describe('muros agrietados y puertas secretas', () => {
 
 describe('minidesafíos y cámaras ocultas generadas', () => {
   const SEEDS = 80;
-  it('cada sector que no es de jefe trae un minidesafío con su objeto asegurado (sin identificar, en pila de 2) y accesible', () => {
+  it('cada sector que no es de jefe trae un minidesafío con su objeto asegurado (sin identificar, UNO solo) y accesible', () => {
     for (let seed = 1; seed <= SEEDS; seed++) {
       for (const floor of [1, 2, 4, 5]) {
         const lv = generateLevel({ seed, floor });
@@ -295,7 +295,7 @@ describe('minidesafíos y cámaras ocultas generadas', () => {
         const kind = lv.challenge as 'zarzal' | 'grieta' | 'isla';
         const item = lv.drops.find((d) => d.itemId === CHALLENGE_ITEM[kind]);
         expect(item?.known, ctx).toBeUndefined();
-        expect(item?.count, ctx).toBe(2);
+        expect(item?.count, ctx).toBe(1);
         const stand = distancesFrom(lv.map, lv.playerStart, undefined, true);
         expect(stand[(item?.pos.y ?? 0) * lv.map.width + (item?.pos.x ?? 0)], `${ctx}: objeto inalcanzable`).toBeGreaterThanOrEqual(0);
         // La recompensa (un cofre) está en la alcoba.

@@ -459,3 +459,128 @@ export function searchFx(start: number, at: Vec, found: boolean): Fx {
 export function secretFx(start: number, at: Vec): Fx[] {
   return [puffFx(start, at, '#c9b88a', 12, 0.7), sparkleFx(start, at, '#ffe08a', 16), ringFx(start, at, '#ffe08a', 1.6, 0.8)];
 }
+
+// ---------- Pociones y estados ----------
+
+/** Colores de la nube (centro, borde) de cada efecto de una poción lanzada. */
+const CLOUD_COLORS: Record<string, [string, string]> = {
+  poison: ['#b7e84f', '#4a7a24'],
+  blind: ['#5a4a7a', '#17121f'],
+  fire: ['#ffd36a', '#e2491b'],
+  lure: ['#fff2c4', '#d9b34a'],
+  good: ['#bfe9ff', '#4f9fd6'],
+};
+
+/**
+ * Una poción se hace añicos: destello, y una NUBE que cubre el área de radio 1 y se queda unos instantes con burbujas que suben.
+ * `kind` es el efecto al lanzarla (`poison`, `blind`, `fire`, `lure`) o `good` para las pociones buenas, que solo se derraman.
+ */
+export function potionBurstFx(start: number, at: Vec, kind: string, radius = 1): Fx {
+  const p0 = c(at);
+  const [core, edge] = CLOUD_COLORS[kind] ?? CLOUD_COLORS.good;
+  const r = makeRand(Math.floor(at.x * 131 + at.y * 17 + start * 999));
+  const reach = kind === 'good' ? 0.45 : radius + 0.55;
+  const puffs = Array.from({ length: kind === 'good' ? 6 : 16 }, () => ({ a: r() * Math.PI * 2, d: r() * reach, s: 0.28 + r() * 0.3, w: r() * 6 }));
+  const bubbles = Array.from({ length: kind === 'lure' ? 0 : 9 }, () => ({ x: (r() - 0.5) * 2 * reach, y: (r() - 0.2) * reach, s: 0.03 + r() * 0.05, w: r() * 6, v: 0.25 + r() * 0.4 }));
+  return {
+    start,
+    dur: kind === 'good' ? 0.7 : 1.5,
+    draw(ctx, p) {
+      const grow = easeOut(clamp(p * 3.5, 0, 1));
+      const fade = 1 - clamp((p - 0.55) / 0.45, 0, 1);
+      ctx.save();
+      // Destello del frasco al romperse.
+      if (p < 0.22) {
+        ctx.globalAlpha = (1 - p / 0.22) * 0.9;
+        ctx.fillStyle = '#ffffff';
+        circle(ctx, p0.x, p0.y, 0.12 + p * 1.2);
+        ctx.fill();
+      }
+      if (kind === 'lure') {
+        for (let k = 0; k < 3; k++) {
+          const q = clamp((p - k * 0.18) / 0.6, 0, 1);
+          if (q <= 0 || q >= 1) continue;
+          ctx.globalAlpha = (1 - q) * 0.85;
+          ctx.strokeStyle = edge;
+          ctx.lineWidth = 0.07 * (1 - q) + 0.01;
+          ellipse(ctx, p0.x, p0.y, (radius + 0.9) * easeOut(q), (radius + 0.9) * easeOut(q) * 0.7);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
+      for (const q of puffs) {
+        const x = p0.x + Math.cos(q.a) * q.d * grow;
+        const y = p0.y + Math.sin(q.a) * q.d * grow * 0.75 - p * 0.1 + Math.sin(p * 4 + q.w) * 0.02;
+        const rad = q.s * (0.5 + grow * 0.7);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+        g.addColorStop(0, core);
+        g.addColorStop(1, edge);
+        ctx.globalAlpha = 0.42 * fade;
+        ctx.fillStyle = g;
+        circle(ctx, x, y, rad);
+        ctx.fill();
+      }
+      for (const b of bubbles) {
+        const y = p0.y + b.y * 0.5 - p * b.v;
+        ctx.globalAlpha = 0.8 * fade * clamp(p * 4, 0, 1);
+        ctx.strokeStyle = core;
+        ctx.lineWidth = 0.02;
+        circle(ctx, p0.x + b.x + Math.sin(p * 9 + b.w) * 0.03, y, b.s * (0.8 + Math.sin(p * 7 + b.w) * 0.2));
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  };
+}
+
+/** Gotas verdes que suben en torno a alguien envenenado (se repite cada vez que el veneno le hace daño). */
+export function poisonedFx(start: number, at: Vec): Fx {
+  const p0 = c(at);
+  const r = makeRand(Math.floor(at.x * 29 + at.y * 13 + start * 555));
+  const drops = Array.from({ length: 7 }, () => ({ x: (r() - 0.5) * 0.7, y: r() * 0.2, s: 0.035 + r() * 0.045, v: 0.35 + r() * 0.35, w: r() * 6 }));
+  return {
+    start,
+    dur: 0.8,
+    draw(ctx, p) {
+      ctx.save();
+      // Un velo verdoso sobre el cuerpo.
+      ctx.globalAlpha = Math.sin(p * Math.PI) * 0.22;
+      ctx.fillStyle = '#9be05a';
+      ellipse(ctx, p0.x, p0.y, 0.36, 0.42);
+      ctx.fill();
+      for (const d of drops) {
+        const y = p0.y + 0.2 - d.y - p * d.v;
+        ctx.globalAlpha = (1 - p) * 0.9;
+        ctx.fillStyle = '#a8e63c';
+        ctx.strokeStyle = '#2f5a14';
+        ctx.lineWidth = 0.02;
+        circle(ctx, p0.x + d.x + Math.sin(p * 8 + d.w) * 0.03, y, d.s);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    },
+  };
+}
+
+/** Un estado recién aplicado (ceguera, aturdimiento, protección...): una onda del color del estado y su icono subiendo. */
+export function statusFx(start: number, at: Vec, status: string, color: string): Fx {
+  const p0 = c(at);
+  return {
+    start,
+    dur: 0.8,
+    draw(ctx, p) {
+      const e = easeOut(p);
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 0.07 * (1 - p) + 0.01;
+      ellipse(ctx, p0.x, p0.y + 0.1, 0.7 * e, 0.7 * e * 0.6);
+      ctx.stroke();
+      ctx.globalAlpha = Math.min(1, p * 5) * (1 - clamp((p - 0.6) / 0.4, 0, 1));
+      drawIcon(ctx, status, p0.x, p0.y - 0.45 - p * 0.25, 0.34);
+      ctx.restore();
+    },
+  };
+}

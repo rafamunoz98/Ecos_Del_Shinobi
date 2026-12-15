@@ -78,10 +78,10 @@ export interface LootEntry {
  * Lo potente (armas, vestimenta) vive en cofres y cámaras selladas.
  */
 export const GROUND_LOOT: readonly LootEntry[] = [
-  { kind: 'coins', id: 'moneda', weight: 5, minFloor: 1, amount: 2 },
+  { kind: 'coins', id: 'moneda', weight: 6, minFloor: 1, amount: 2 },
   { kind: 'shards', id: 'esquirla', weight: 2, minFloor: 1, amount: 1 },
-  { kind: 'item', id: RANDOM_POTION, weight: 6, minFloor: 1 },
-  { kind: 'item', id: RANDOM_SCROLL, weight: 4, minFloor: 1 },
+  { kind: 'item', id: RANDOM_POTION, weight: 3, minFloor: 1 },
+  { kind: 'item', id: RANDOM_SCROLL, weight: 2, minFloor: 1 },
   { kind: 'throwable', id: 'shuriken', weight: 2, minFloor: 1, amount: 2 },
   { kind: 'throwable', id: 'senbon', weight: 1, minFloor: 1, amount: 2 },
   { kind: 'throwable', id: 'kunai_arrojadizo', weight: 1, minFloor: 2, amount: 1 },
@@ -99,8 +99,10 @@ export const CHEST_LOOT: readonly LootEntry[] = [
   { kind: 'equipment', id: 'cota_de_laminas', weight: 6, minFloor: 2 },
   { kind: 'equipment', id: 'coraza_de_pizarra', weight: 3, minFloor: 3 },
   { kind: 'item', id: RANDOM_TRINKET, weight: 6, minFloor: 1 },
-  { kind: 'item', id: RANDOM_POTION, weight: 9, minFloor: 1, amount: 2 },
-  { kind: 'item', id: RANDOM_SCROLL, weight: 9, minFloor: 1, amount: 2 },
+  { kind: 'item', id: RANDOM_POTION, weight: 4, minFloor: 1 },
+  { kind: 'item', id: RANDOM_SCROLL, weight: 3, minFloor: 1 },
+  { kind: 'coins', id: 'moneda', weight: 4, minFloor: 1, amount: 4 },
+  { kind: 'shards', id: 'esquirla', weight: 3, minFloor: 1, amount: 2 },
   { kind: 'throwable', id: 'shuriken', weight: 3, minFloor: 1, amount: 3 },
   { kind: 'throwable', id: 'senbon', weight: 3, minFloor: 1, amount: 3 },
   { kind: 'throwable', id: 'kunai_arrojadizo', weight: 3, minFloor: 2, amount: 2 },
@@ -124,8 +126,8 @@ export const VAULT_EXTRAS: readonly LootEntry[] = [
   { kind: 'shards', id: 'esquirla', weight: 3, minFloor: 1, amount: 2 },
   { kind: 'coins', id: 'moneda', weight: 3, minFloor: 1, amount: 6 },
   { kind: 'item', id: 'manual_tecnica', weight: 1, minFloor: 2 },
-  { kind: 'item', id: RANDOM_SCROLL, weight: 3, minFloor: 1, amount: 2 },
-  { kind: 'item', id: RANDOM_POTION, weight: 2, minFloor: 1, amount: 2 },
+  { kind: 'item', id: RANDOM_SCROLL, weight: 2, minFloor: 1 },
+  { kind: 'item', id: RANDOM_POTION, weight: 1, minFloor: 1 },
 ];
 
 export const ALL_LOOT_TABLES: readonly (readonly LootEntry[])[] = [GROUND_LOOT, CHEST_LOOT, LACQUER_LOOT, VAULT_EXTRAS];

@@ -120,17 +120,17 @@ describe('altar del Eco Roto: variedad', () => {
     expect(seen.size).toBe(9);
   });
 
-  it('el generador coloca el altar (sectores 1 y 4) con su lista de 3 opciones, determinista por semilla', () => {
+  it('el generador coloca el altar (sectores 4 y 8) con su lista de 3 opciones, determinista por semilla', () => {
     let different = 0;
     for (let seed = 1; seed <= 20; seed++) {
-      for (const floor of [1, 4]) {
+      for (const floor of [4, 8]) {
         const altar = generateLevel({ seed, floor }).npcs.find((n) => n.kind === ALTAR_KIND);
         expect(altar, `semilla ${seed} sector ${floor}`).toBeDefined();
         expect(altar?.offer).toHaveLength(3);
         expect(generateLevel({ seed, floor }).npcs.find((n) => n.kind === ALTAR_KIND)?.offer).toEqual(altar?.offer);
       }
-      const a = generateLevel({ seed, floor: 1 }).npcs.find((n) => n.kind === ALTAR_KIND)?.offer?.join();
-      const b = generateLevel({ seed, floor: 4 }).npcs.find((n) => n.kind === ALTAR_KIND)?.offer?.join();
+      const a = generateLevel({ seed, floor: 4 }).npcs.find((n) => n.kind === ALTAR_KIND)?.offer?.join();
+      const b = generateLevel({ seed, floor: 8 }).npcs.find((n) => n.kind === ALTAR_KIND)?.offer?.join();
       if (a !== b) different++;
     }
     expect(different).toBeGreaterThan(10); // los dos altares de una partida suelen ofrecer cosas distintas

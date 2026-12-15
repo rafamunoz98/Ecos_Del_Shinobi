@@ -114,7 +114,8 @@ export class DebugPanel {
   }
 
   /** Refresca lo que depende de la partida (invulnerabilidad, si hay mundo). */
-  sync(state: GameState): void {
+  sync(state?: GameState): void {
+    if (!state) return;
     this.god = state.debug?.god ?? false;
     this.godBtn.textContent = `Invulnerable: ${this.god ? 'sí' : 'no'}`;
     this.godBtn.classList.toggle('on', this.god);

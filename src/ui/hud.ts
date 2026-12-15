@@ -1,3 +1,5 @@
+import { BALANCE } from '../content/balance';
+import { xpToNext } from '../core/combat';
 import { VILLAGE_NAME, ZONES, getZone } from '../content/world';
 import { AFFINITY_NAMES } from '../content/affinities';
 import { STATUS_NAMES } from '../content/describe';
@@ -63,6 +65,8 @@ export class Hud {
   onAction: (a: UiAction) => void = () => undefined;
   /** Arrojadiza elegida con V (la usa el botón de lanzar). */
   throwSel = '';
+  /** Toque sobre la semilla (diez seguidos activan el modo debug). */
+  onSeedTap: () => void = () => undefined;
   private lastQuick = '';
 
   constructor() {
@@ -75,6 +79,9 @@ export class Hud {
       });
     }
     el('result-new').addEventListener('click', () => this.onAction({ type: 'key', key: 'r' }));
+    el('meta').addEventListener('click', (ev) => {
+      if ((ev.target as HTMLElement).closest('.seed-tap')) this.onSeedTap();
+    });
     el('actions').addEventListener('click', (ev) => {
       const btn = (ev.target as HTMLElement).closest('button[data-i]') as HTMLElement | null;
       if (!btn) return;
@@ -91,10 +98,11 @@ export class Hud {
     el('hp-fill').style.width = `${(p.hp / p.maxHp) * 100}%`;
     el('kiro-text').textContent = `${p.kiro}/${p.maxKiro}`;
     el('kiro-fill').style.width = `${(p.kiro / p.maxKiro) * 100}%`;
-    const total = Math.max(1, state.floorEnemies);
     const village = !!state.world && !state.world.zone;
-    el('xp-text').textContent = village ? `Nv ${p.level} · a salvo en la aldea` : state.floorCleared ? `Nv ${p.level} · sector despejado` : `Nv ${p.level} · enemigos ${state.floorKilled}/${state.floorEnemies}`;
-    el('xp-fill').style.width = `${village || state.floorCleared ? 100 : (state.floorKilled / total) * 100}%`;
+    const need = xpToNext(p.level);
+    const left = village ? '' : state.floorCleared ? ' · sector despejado' : ` · enemigos ${state.floorKilled}/${state.floorEnemies}`;
+    el('xp-text').textContent = p.level >= BALANCE.xp.maxLevel ? `Nv ${p.level} (máximo)${left}` : `Nv ${p.level} · XP ${p.xp}/${need}${left}`;
+    el('xp-fill').style.width = `${p.level >= BALANCE.xp.maxLevel ? 100 : Math.min(100, (p.xp / need) * 100)}%`;
 
     const weapon = getWeapon(p.equipment.weapon);
     const armor = getEquipment(p.equipment.armor);
@@ -105,8 +113,11 @@ export class Hud {
       `Vestimenta: ${armor && p.equipment.armor ? `${gearLabel(p.equipment.armor, 0, state)} (+${armor.bonus + (getMod(p.equipment.armor)?.defense ?? 0)})` : '—'}`,
       `Joyas: ${p.equipment.ring ? itemName(p.equipment.ring, state) : '—'} · ${p.equipment.pendant ? itemName(p.equipment.pendant, state) : '—'}`,
       ...(state.companion ? [companionLine(state)] : []),
-      `Semilla ${state.seed}`,
     ].join('\n');
+    const seed = document.createElement('span');
+    seed.className = 'seed-tap';
+    seed.textContent = `Semilla ${state.seed}`;
+    el('meta').append('\n', seed);
 
     el('statuses').replaceChildren(
       ...p.statuses.map((s) => {

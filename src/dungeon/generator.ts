@@ -638,8 +638,8 @@ function addExtras(a: ExtrasInput): ExtrasOutput {
       continue;
     }
     used.add(idx(map, item));
-    // Sin revelar qué es (hay que probarlo) y en pila de 2: así puedes gastar uno en probar lejos del obstáculo sin quedarte sin solución.
-    drops.push({ pos: item, itemId: CHALLENGE_ITEM[kind], count: 2 });
+    // Sin revelar qué es (hay que probarlo) y UNO solo: hay que probarlo junto al obstáculo, no se puede malgastar.
+    drops.push({ pos: item, itemId: CHALLENGE_ITEM[kind], count: 1 });
     const treasure = kind === 'isla' ? nook.cells.slice(9) : nook.cells;
     if (kind === 'isla') for (const c of nook.cells.slice(0, 9)) map.tiles[idx(map, c)] = 'chasm';
     chestAt(treasure[4]);

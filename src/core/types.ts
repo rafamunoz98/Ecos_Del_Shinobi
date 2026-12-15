@@ -569,6 +569,8 @@ export interface DebugFlags {
 
 /** Acciones del modo debug: cambian el estado a conveniencia (ver `applyDebug` en el motor). */
 export type DebugAction =
+  /** Solo marca la partida como debug (la secuencia secreta de toques sobre la semilla). */
+  | { kind: 'enable' }
   | { kind: 'heal' }
   | { kind: 'god'; on: boolean }
   | { kind: 'levels'; amount: number }

@@ -31,6 +31,7 @@ import { CompanionBox } from '../ui/companionBox';
 import { ChestBox } from '../ui/chestBox';
 import { MERCHANT_KIND } from '../content/shop';
 import { DebugPanel } from '../ui/debugPanel';
+import { SeedTap } from '../ui/seedTap';
 import { DialogueBox } from '../ui/dialogue';
 import { Hud, TECHNIQUE_KEYS, type AimInfo, type UiAction } from '../ui/hud';
 import { Menu } from '../ui/menu';
@@ -158,7 +159,9 @@ export class GameScene extends Phaser.Scene {
   /** `?linear` en la dirección: el modo de siempre, sin aldea ni mapa (pruebas y comparaciones). */
   private readonly linear = new URLSearchParams(window.location.search).has('linear');
   /** `?debug` en la dirección: panel con atajos para probar (la partida no se guarda ni deja eco). */
-  private readonly debug = new URLSearchParams(window.location.search).has('debug');
+  private debug = new URLSearchParams(window.location.search).has('debug');
+  /** Diez toques seguidos sobre la semilla (en el HUD o en el menú) activan el modo debug sin tocar la dirección. */
+  private readonly seedTap = new SeedTap();
   private debugPanel: DebugPanel | null = null;
 
   constructor(private readonly initialSeed: number) {
@@ -225,10 +228,12 @@ export class GameScene extends Phaser.Scene {
     this.affinityBox.onChoose = (affinity) => void this.dispatch({ type: 'ChooseAffinity', affinity });
     this.pickBox.onChoose = (choice) => void this.dispatch({ type: 'Pick', choice });
     this.menu.onRestart = () => this.requestRestart();
-    if (this.debug) {
-      this.debugPanel = new DebugPanel();
-      this.debugPanel.onAction = (a) => this.debugDo(a);
-    }
+    if (this.debug) this.openDebugPanel();
+    const onSeed = (): void => {
+      if (this.seedTap.tap()) this.enableDebug();
+    };
+    this.hud.onSeedTap = onSeed;
+    this.menu.onSeedTap = onSeed;
     this.rebuildTexture();
     this.newExpedition(this.initialSeed, new URLSearchParams(window.location.search).get('hero'));
   }
@@ -670,6 +675,26 @@ export class GameScene extends Phaser.Scene {
     this.refreshHud();
     this.showStory(result.events as GameEvent[]);
     return true;
+  }
+
+  private openDebugPanel(): void {
+    if (this.debugPanel) return;
+    this.debugPanel = new DebugPanel();
+    this.debugPanel.onAction = (a) => this.debugDo(a);
+    this.debugPanel.sync(this.state ?? undefined);
+  }
+
+  /** Activa el modo debug en plena partida (la secuencia secreta sobre la semilla): marca la partida y abre el panel. */
+  private enableDebug(): void {
+    if (this.state.debug) {
+      this.debugPanel?.toggle();
+      return;
+    }
+    this.debug = true;
+    this.openDebugPanel();
+    this.debugDo({ kind: 'enable' });
+    this.debugPanel?.toggle(true);
+    this.hud.notice('Modo debug activado: esta partida ya no se guarda. (F2 abre y cierra el panel.)');
   }
 
   /** Acción del panel debug: cambia el estado sin pasar por las reglas del turno. */

@@ -32,7 +32,7 @@ export function effectiveDefense(p: Player): number {
 
 /** Experiencia necesaria para pasar del nivel dado al siguiente. */
 export function xpToNext(level: number): number {
-  return BALANCE.xpBase * level;
+  return BALANCE.xp.base + BALANCE.xp.step * level;
 }
 
 /** Fuerza total del jugador: la base más lo que den las joyas que lleva puestas. */

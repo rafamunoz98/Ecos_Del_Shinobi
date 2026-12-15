@@ -628,12 +628,12 @@ export function npcOptions(npc: { kind: string; offer?: readonly string[] }): Np
   return npc.offer.map((id) => def.options.find((o) => o.id === id)).filter((o): o is NpcOption => o !== undefined);
 }
 
-/** Eventos/maestros que aparecen en cada sector (uno por sector, por ahora). */
+/**
+ * Eventos/maestros que aparecen en cada sector (uno por sector, por ahora). Son mejoras permanentes, así que la primera misión
+ * (el Bosque del Umbral) casi no las tiene: solo un altar en el sector 4. Los maestros llegan con las Raíces Hundidas.
+ */
 export const NPC_BY_FLOOR: Record<number, string> = {
-  1: 'altar_eco_roto',
-  2: 'maestra_sayoko',
   4: 'altar_eco_roto',
-  5: 'maestro_tobari',
   // Raíces Hundidas (el modo lineal no llega tan lejos).
   8: 'altar_eco_roto',
   9: 'maestra_sayoko',
