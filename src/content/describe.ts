@@ -36,7 +36,7 @@ export const STATUS_HELP: Record<StatusId, string> = {
   levitando: 'Flotas: cruzas precipicios sin caer y no pisas fuego ni charcos.',
 };
 
-export const WEAPON_KIND_NAMES: Record<WeaponKind, string> = { blade: 'Hoja', whip: 'Látigo', spear: 'Lanza' };
+export const WEAPON_KIND_NAMES: Record<WeaponKind, string> = { blade: 'Hoja', whip: 'Látigo', spear: 'Lanza', axe: 'Hacha', hammer: 'Martillo', twin: 'Hojas gemelas', bow: 'Arco' };
 
 export function describeShape(def: TechniqueDef): string {
   const t = def.target;
@@ -88,5 +88,13 @@ export function describeWeaponPattern(w: WeaponDef): string {
       return `Alcanza ${w.reach} casillas en línea recta y golpea al primero que encuentre. Tecla F.`;
     case 'spear':
       return `Ataca ${w.reach} casillas en línea y atraviesa a todos. Tecla F.`;
+    case 'axe':
+      return 'Golpea a un enemigo adyacente y barre en arco a los que estén pegados a ti y a él.';
+    case 'hammer':
+      return 'Golpea a un enemigo adyacente y lo empuja una casilla (si choca, se estrella).';
+    case 'twin':
+      return 'Golpea a un enemigo adyacente dos veces seguidas: cada golpe resta su defensa, así que rinde contra los blindados poco.';
+    case 'bow':
+      return `Dispara hasta ${w.reach} casillas en línea recta y alcanza al primero que encuentre. Tecla F.`;
   }
 }

@@ -2,6 +2,7 @@ import type { EquipSlot } from '../core/types';
 import { RANDOM_POTION, RANDOM_SCROLL } from './arcana';
 import { RANDOM_TRINKET } from './trinkets';
 import { baseGearId } from './enchants';
+import { CAMPAIGN_ARMORS, CAMPAIGN_WEAPONS, tierFloorRange } from './gear_campaign';
 
 /*
  * Ya no hay tónicos ni ungüentos: la vida y el kiro se recuperan con pociones (sin identificar al principio; ver arcana.ts),
@@ -21,6 +22,9 @@ export interface EquipmentDef {
   /** Vestimenta: Fuerza mínima para ponérsela. */
   req?: number;
   description: string;
+  /** Colores del icono (claro, oscuro) y tramo de zona (1-9) de las vestimentas de la campaña. */
+  look?: readonly [string, string];
+  tier?: number;
 }
 
 export type ArmorClass = 'ligera' | 'media' | 'pesada';
@@ -31,6 +35,8 @@ export const EQUIPMENT: Record<string, EquipmentDef> = {
   cota_de_laminas: { id: 'cota_de_laminas', name: 'Cota de láminas', slot: 'armor', bonus: 2, armorClass: 'media', req: 4, description: 'Armadura media: +2 de defensa. Exige Fuerza 4.' },
   coraza_de_pizarra: { id: 'coraza_de_pizarra', name: 'Coraza de pizarra', slot: 'armor', bonus: 4, armorClass: 'pesada', req: 5, description: 'Armadura pesada: +4 de defensa, la que más aguanta. Exige Fuerza 5.' },
 };
+
+Object.assign(EQUIPMENT, CAMPAIGN_ARMORS);
 
 /** Acepta ids con modificador («cota_de_laminas~roca»): devuelve la definición de la vestimenta base. */
 export function getEquipment(id: string | null | undefined): EquipmentDef | undefined {
@@ -69,6 +75,8 @@ export interface LootEntry {
   weight: number;
   /** Primer sector en el que puede aparecer (lo raro no es obligatorio para avanzar). */
   minFloor: number;
+  /** Último sector en el que sale (el equipo de tramos bajos deja de salir en las zonas hondas). */
+  maxFloor?: number;
   /** Unidades (arrojadizas, consumibles apilados) o cantidad base (monedas y esquirlas; las monedas crecen con el sector). */
   amount?: number;
 }
@@ -88,16 +96,16 @@ export const GROUND_LOOT: readonly LootEntry[] = [
 ];
 
 /** Cofre de madera: equipo y reservas generosas. */
-export const CHEST_LOOT: readonly LootEntry[] = [
+export let CHEST_LOOT: readonly LootEntry[] = [
   // Las armas cuerpo a cuerpo son raras (cuentan menos de una de cada ocho): lo normal son vestimentas, joyas y reservas.
-  { kind: 'weapon', id: 'kunai_de_hierro', weight: 1, minFloor: 1 },
-  { kind: 'weapon', id: 'latigo_de_cadena', weight: 1, minFloor: 1 },
-  { kind: 'weapon', id: 'hoja_afilada', weight: 1, minFloor: 2 },
-  { kind: 'weapon', id: 'lanza_de_bambu', weight: 1, minFloor: 2 },
-  { kind: 'weapon', id: 'hoja_de_ceniza', weight: 1, minFloor: 3 },
-  { kind: 'equipment', id: 'chaleco_acolchado', weight: 3, minFloor: 1 },
-  { kind: 'equipment', id: 'cota_de_laminas', weight: 6, minFloor: 2 },
-  { kind: 'equipment', id: 'coraza_de_pizarra', weight: 3, minFloor: 3 },
+  { kind: 'weapon', id: 'kunai_de_hierro', weight: 1, minFloor: 1, maxFloor: 13 },
+  { kind: 'weapon', id: 'latigo_de_cadena', weight: 1, minFloor: 1, maxFloor: 20 },
+  { kind: 'weapon', id: 'hoja_afilada', weight: 1, minFloor: 2, maxFloor: 20 },
+  { kind: 'weapon', id: 'lanza_de_bambu', weight: 1, minFloor: 2, maxFloor: 20 },
+  { kind: 'weapon', id: 'hoja_de_ceniza', weight: 1, minFloor: 3, maxFloor: 27 },
+  { kind: 'equipment', id: 'chaleco_acolchado', weight: 3, minFloor: 1, maxFloor: 13 },
+  { kind: 'equipment', id: 'cota_de_laminas', weight: 6, minFloor: 2, maxFloor: 20 },
+  { kind: 'equipment', id: 'coraza_de_pizarra', weight: 3, minFloor: 3, maxFloor: 27 },
   { kind: 'item', id: RANDOM_TRINKET, weight: 6, minFloor: 1 },
   { kind: 'item', id: RANDOM_POTION, weight: 4, minFloor: 1 },
   { kind: 'item', id: RANDOM_SCROLL, weight: 3, minFloor: 1 },
@@ -109,14 +117,39 @@ export const CHEST_LOOT: readonly LootEntry[] = [
 ];
 
 /** Cofre lacado (exige llave de laca): siempre equipo bueno. */
-export const LACQUER_LOOT: readonly LootEntry[] = [
-  { kind: 'weapon', id: 'hoja_afilada', weight: 1, minFloor: 1 },
-  { kind: 'weapon', id: 'lanza_de_bambu', weight: 1, minFloor: 1 },
-  { kind: 'weapon', id: 'hoja_de_ceniza', weight: 1, minFloor: 2 },
-  { kind: 'equipment', id: 'cota_de_laminas', weight: 3, minFloor: 1 },
-  { kind: 'equipment', id: 'coraza_de_pizarra', weight: 3, minFloor: 2 },
+export let LACQUER_LOOT: readonly LootEntry[] = [
+  { kind: 'weapon', id: 'hoja_afilada', weight: 1, minFloor: 1, maxFloor: 20 },
+  { kind: 'weapon', id: 'lanza_de_bambu', weight: 1, minFloor: 1, maxFloor: 20 },
+  { kind: 'weapon', id: 'hoja_de_ceniza', weight: 1, minFloor: 2, maxFloor: 27 },
+  { kind: 'equipment', id: 'cota_de_laminas', weight: 3, minFloor: 1, maxFloor: 20 },
+  { kind: 'equipment', id: 'coraza_de_pizarra', weight: 3, minFloor: 2, maxFloor: 27 },
   { kind: 'item', id: RANDOM_TRINKET, weight: 4, minFloor: 1 },
 ];
+
+/**
+ * Equipo de la campaña (Hito 8.3): cada arma y vestimenta sale desde su tramo y deja de salir cuando hay dos tramos mejores.
+ * Lo que solo se fabrica con una esencia de Eco (ver crafting.ts) no cae en cofres.
+ */
+export const CRAFT_ONLY: ReadonlySet<string> = new Set(['maza_del_musgo', 'ala_de_alua', 'cuerno_de_cenicorno', 'colmillo_de_tronante', 'espina_de_marejal', 'rayo_de_lumbrel', 'badajo_de_sordal', 'manto_de_alua', 'caparazon_de_mohoron', 'piel_de_sordal', 'badajo_hendido']);
+
+function campaignEntries(chestWeight: { weapon: number; armor: number }): LootEntry[] {
+  const out: LootEntry[] = [];
+  for (const wp of Object.values(CAMPAIGN_WEAPONS)) {
+    if (CRAFT_ONLY.has(wp.id) || !wp.tier) continue;
+    const r = tierFloorRange(wp.tier);
+    out.push({ kind: 'weapon', id: wp.id, weight: chestWeight.weapon, minFloor: r.min, maxFloor: r.max });
+  }
+  for (const ar of Object.values(CAMPAIGN_ARMORS)) {
+    if (CRAFT_ONLY.has(ar.id) || !ar.tier) continue;
+    const r = tierFloorRange(ar.tier);
+    out.push({ kind: 'equipment', id: ar.id, weight: chestWeight.armor, minFloor: r.min, maxFloor: r.max });
+  }
+  return out;
+}
+
+// Las armas siguen siendo raras: pesan poco aunque haya muchas (se prefiere que el equipo sea sobre todo vestimenta y joyas).
+CHEST_LOOT = [...CHEST_LOOT, ...campaignEntries({ weapon: 0.2, armor: 1 })];
+LACQUER_LOOT = [...LACQUER_LOOT, ...campaignEntries({ weapon: 0.2, armor: 1 })];
 
 /** Cámara sellada (exige llave de hierro): una pieza de equipo y varias reservas. */
 export const VAULT_GEAR: readonly LootEntry[] = LACQUER_LOOT;
@@ -133,7 +166,7 @@ export const VAULT_EXTRAS: readonly LootEntry[] = [
 export const ALL_LOOT_TABLES: readonly (readonly LootEntry[])[] = [GROUND_LOOT, CHEST_LOOT, LACQUER_LOOT, VAULT_EXTRAS];
 
 export function lootTableFor(floor: number, table: readonly LootEntry[] = CHEST_LOOT): LootEntry[] {
-  return table.filter((e) => e.minFloor <= floor);
+  return table.filter((e) => e.minFloor <= floor && (e.maxFloor ?? Number.POSITIVE_INFINITY) >= floor);
 }
 
 /** Monedas de una entrada: la cantidad base crece con el sector. */

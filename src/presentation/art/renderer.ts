@@ -484,9 +484,14 @@ export class WorldRenderer {
           if (!first) break;
           const dir = { x: Math.sign(first.x - pPos.x), y: Math.sign(first.y - pPos.y) };
           const kind = getWeapon(ev.weaponId)?.kind ?? 'blade';
-          lunge(PLAYER, dir, kind === 'blade' ? 0.28 : 0.18, now);
-          if (kind === 'blade') add(slashFx(now + 0.04, first, dir));
-          else if (kind === 'whip') add(whipFx(now + 0.02, pPos, last));
+          const melee = kind === 'blade' || kind === 'axe' || kind === 'hammer' || kind === 'twin';
+          lunge(PLAYER, dir, melee ? 0.28 : 0.18, now);
+          if (melee) {
+            add(slashFx(now + 0.04, first, dir));
+            // Hacha en arco y hojas gemelas: un segundo destello (por cada casilla barrida o el segundo golpe).
+            if (kind === 'axe') for (const c of ev.cells.slice(1)) add(slashFx(now + 0.07, c, { x: Math.sign(c.x - pPos.x), y: Math.sign(c.y - pPos.y) }));
+            if (kind === 'twin') add(slashFx(now + 0.14, first, { x: -dir.y || dir.x, y: dir.x || -dir.y }));
+          } else if (kind === 'whip' || kind === 'bow') add(whipFx(now + 0.02, pPos, last));
           else add(thrustFx(now + 0.02, pPos, last));
           break;
         }

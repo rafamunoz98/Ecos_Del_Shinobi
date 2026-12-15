@@ -19,7 +19,7 @@ describe('Hito 7.2: arrojadizas y armas', () => {
   });
 
   it('las armas cuerpo a cuerpo salen poco: menos de una de cada ocho en el cofre y menos de una de cuatro en el lacado', () => {
-    for (const floor of [1, 2, 3, 6, 12]) {
+    for (const floor of [1, 2, 3, 6, 12, 20, 30, 45, 60, 69]) {
       expect(share(lootTableFor(floor, CHEST_LOOT), 'weapon')).toBeLessThan(0.125);
       expect(share(lootTableFor(floor, LACQUER_LOOT), 'weapon')).toBeLessThan(0.25);
     }

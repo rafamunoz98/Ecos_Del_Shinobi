@@ -38,6 +38,11 @@ export const CHALLENGE_ITEM: Record<Challenge, string> = {
 /** Identificador de la mesa de forja entre los PNJ. */
 export const FORGE_KIND = 'mesa_forja';
 
+/** Sectores con mesa de forja: los de siempre y, en la campaña larga, uno de cada cuatro desde el 14 (sin contar las arenas de jefe). */
+export function isForgeFloor(floor: number): boolean {
+  return (BALANCE.forgeFloors as readonly number[]).includes(floor) || (floor >= 14 && (floor - 14) % 4 === 0);
+}
+
 export interface GeneratedLevel {
   map: GameMap;
   playerStart: Vec;
@@ -412,7 +417,7 @@ function buildLevel(rng: Rng, width: number, height: number, floor: number, with
     return null;
   };
 
-  if ((BALANCE.forgeFloors as readonly number[]).includes(floor)) {
+  if (isForgeFloor(floor)) {
     for (let t = 0; t < 30; t++) {
       const c = placeSolid(rooms[rng.pick(spawnRooms)], 4);
       if (c) {

@@ -47,7 +47,7 @@ function cueFor(ev: GameEvent): Cue | null {
     }
     case 'PlayerAttacked': {
       const kind = getWeapon(ev.weaponId)?.kind ?? 'blade';
-      return kind === 'blade' ? 'slash' : kind === 'whip' ? 'whip' : 'thrust';
+      return kind === 'blade' || kind === 'axe' || kind === 'hammer' || kind === 'twin' ? 'slash' : kind === 'whip' || kind === 'bow' ? 'whip' : 'thrust';
     }
     case 'SneakAttack':
       return 'sneak';

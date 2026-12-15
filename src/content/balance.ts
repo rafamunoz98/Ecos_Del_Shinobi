@@ -109,10 +109,12 @@ export const BALANCE = {
   /** Monedas que cuesta purificar una pieza maldita en la forja. */
   purifyCost: 10,
   /** Mejora de armas: +1 de poder por nivel. Cada nivel se paga con monedas O con esquirlas. */
-  forge: { maxLevel: 3, bonusPerLevel: 1, coins: [12, 20, 30], shards: [2, 3, 4] },
+  forge: { maxLevel: 6, bonusPerLevel: 1, coins: [12, 20, 30, 44, 62, 85], shards: [2, 3, 4, 6, 8, 11] },
   /** Monedas que sueltan los enemigos al caer, y botín fijo del jefe. */
   enemyCoins: { chance: 0.35, min: 1, max: 2, perFloor: 0 },
   bossLoot: { coins: 15, shards: 3 },
+  /** Materiales de fabricación: probabilidad de que un enemigo corriente suelte uno común de su tramo, y lo que deja un jefe. */
+  materials: { chance: 0.16, bossCommons: 3, ecoCommons: 4 },
   /** Los enemigos mejoran con el sector: +hp por sector y +poder cada N sectores. */
   enemyScale: { hpPerFloor: 2, powerEvery: 2 },
 } as const;

@@ -1265,9 +1265,25 @@ button.note-item .ico {
 
 .forge-sub {
   padding: 10px 14px 0;
-  color: #ff8a9a;
+  color: #c8c2e8;
   font-size: 13px;
   font-weight: 600;
+}
+
+.forge-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px 0;
+}
+
+.forge-tabs button.use.on {
+  background: #4a4478;
+  border-color: #9a8fe0;
+  color: #fff;
+}
+
+.forge-needs {
+  color: #d8c890 !important;
 }
 
 /* ---------- Sonido ---------- */

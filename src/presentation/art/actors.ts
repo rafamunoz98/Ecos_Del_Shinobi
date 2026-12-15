@@ -315,6 +315,72 @@ function drawHeldWeapon(ctx: Ctx, kind: WeaponKind, side: boolean): void {
     ctx.fillStyle = '#6a4326';
     ctx.fill();
     stroke(ctx, 0.022);
+  } else if (kind === 'axe') {
+    ctx.rotate(side ? -1.15 : 0.35);
+    ctx.strokeStyle = '#6a4326';
+    ctx.lineWidth = 0.04;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0.1);
+    ctx.lineTo(0, -0.3);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -0.34);
+    ctx.quadraticCurveTo(0.2, -0.36, 0.17, -0.16);
+    ctx.quadraticCurveTo(0.08, -0.2, 0, -0.12);
+    ctx.closePath();
+    ctx.fillStyle = vGrad(ctx, -0.36, -0.12, '#f0f2f8', '#8a92a6');
+    ctx.fill();
+    stroke(ctx, 0.03);
+  } else if (kind === 'hammer') {
+    ctx.rotate(side ? -1.15 : 0.3);
+    ctx.strokeStyle = '#6a4326';
+    ctx.lineWidth = 0.045;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0.14);
+    ctx.lineTo(0, -0.32);
+    ctx.stroke();
+    roundRectPath(ctx, -0.12, -0.46, 0.24, 0.16, 0.03);
+    ctx.fillStyle = vGrad(ctx, -0.46, -0.3, '#c9ced9', '#5c6478');
+    ctx.fill();
+    stroke(ctx, 0.03);
+  } else if (kind === 'twin') {
+    for (const r of side ? [-1.35, -0.9] : [0.1, 0.55]) {
+      ctx.save();
+      ctx.rotate(r);
+      ctx.fillStyle = '#5b3a24';
+      ctx.fillRect(-0.02, -0.04, 0.04, 0.09);
+      ctx.beginPath();
+      ctx.moveTo(-0.025, -0.05);
+      ctx.lineTo(-0.015, -0.26);
+      ctx.lineTo(0.0, -0.3);
+      ctx.lineTo(0.025, -0.26);
+      ctx.lineTo(0.025, -0.05);
+      ctx.closePath();
+      ctx.fillStyle = vGrad(ctx, -0.3, -0.05, '#f5f8ff', '#97a0b8');
+      ctx.fill();
+      stroke(ctx, 0.025);
+      ctx.restore();
+    }
+  } else if (kind === 'bow') {
+    ctx.rotate(side ? -0.2 : 0.1);
+    ctx.strokeStyle = '#7a5230';
+    ctx.lineWidth = 0.04;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0.02, -0.34);
+    ctx.quadraticCurveTo(0.2, -0.05, 0.02, 0.24);
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.012;
+    ctx.stroke();
+    ctx.strokeStyle = '#e8e2d0';
+    ctx.lineWidth = 0.012;
+    ctx.beginPath();
+    ctx.moveTo(0.02, -0.34);
+    ctx.lineTo(0.02, 0.24);
+    ctx.stroke();
   } else {
     ctx.rotate(side ? -1.35 : 0.22);
     ctx.strokeStyle = '#8a9a52';

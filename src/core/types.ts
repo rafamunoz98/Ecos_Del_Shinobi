@@ -375,6 +375,8 @@ export type Command =
   | { type: 'UnequipTrinket'; slot: 'ring' | 'pendant' }
   /** Rompe la maldición de una pieza en una mesa de forja adyacente (cuesta monedas). */
   | { type: 'Purify'; npcId: string; itemId: string }
+  /** Fabrica una pieza de equipo en una mesa de forja adyacente con materiales (ver content/crafting). */
+  | { type: 'Craft'; npcId: string; recipeId: string }
   /** Equipa una técnica del grimorio; si no hay ranura libre sustituye a `replace`. Gasta un turno. */
   | { type: 'EquipTechnique'; techniqueId: string; replace?: string }
   | { type: 'Interact'; target: Vec }
@@ -437,6 +439,10 @@ export type InvalidReason =
   | 'not_at_forge'
   | 'max_upgrade'
   | 'cannot_afford'
+  | 'unknown_recipe'
+  | 'missing_materials'
+  | 'missing_relic'
+  | 'already_owned'
   | 'sold_out'
   | 'unknown_option'
   | 'option_unavailable'

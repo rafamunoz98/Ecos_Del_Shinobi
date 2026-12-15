@@ -4,7 +4,9 @@ import { getEquipment } from '../content/items';
 import { getWeapon } from '../content/weapons';
 import { isCursedGear } from '../content/enchants';
 import { gearLabel, iconIdFor } from '../content/names';
-import { upgradeQuote } from '../core/engine';
+import { RECIPES, getMaterial, recipeBase, tierOfFloor, type RecipeDef } from '../content/crafting';
+import { getZone } from '../content/world';
+import { upgradeQuote, validateCommand } from '../core/engine';
 import type { GameState } from '../core/types';
 import { iconDataUrl } from '../presentation/art/icons';
 
@@ -29,6 +31,8 @@ export class ForgeBox {
   private state: GameState | null = null;
   onUpgrade: (npcId: string, weaponId: string, pay: 'coins' | 'shards') => void = () => undefined;
   onPurify: (npcId: string, itemId: string) => void = () => undefined;
+  onCraft: (npcId: string, recipeId: string) => void = () => undefined;
+  private tab: 'mejorar' | 'fabricar' = 'mejorar';
 
   constructor() {
     const root = document.getElementById('forge');
@@ -65,6 +69,12 @@ export class ForgeBox {
       this.close();
       return true;
     }
+    if (key === 'f' && this.state?.world) {
+      this.tab = this.tab === 'mejorar' ? 'fabricar' : 'mejorar';
+      this.render();
+      return true;
+    }
+    if (this.tab === 'fabricar') return true;
     const n = Number(key);
     const s = this.state;
     if (s && Number.isInteger(n) && n >= 1 && n <= s.player.weapons.length) {
@@ -75,6 +85,49 @@ export class ForgeBox {
       if (pay && this.npcId) this.onUpgrade(this.npcId, id, pay);
     }
     return true;
+  }
+
+  /** Recetas visibles: las de los tramos alcanzados (y el siguiente) y las de Eco cuya esencia ya tienes. */
+  private craftList(s: GameState): HTMLElement {
+    const p = s.player;
+    const w = s.world;
+    const reached = Math.max(1, ...(w?.unlocked ?? []).filter((id) => !getZone(id)?.optional).map((id) => tierOfFloor(getZone(id)?.first ?? 1))) + 1;
+    const visible = RECIPES.filter((r) => (r.relic ? p.relics.includes(r.relic) : r.tier <= reached));
+    const list = h('div', 'choice-list');
+    const mats = Object.entries(p.inventory).filter(([id, n]) => n > 0 && getMaterial(id));
+    list.append(h('div', 'forge-sub', mats.length > 0 ? `Materiales: ${mats.map(([id, n]) => `${getMaterial(id)?.name} ×${n}`).join(' · ')}` : 'Aún no llevas materiales: los sueltan los enemigos de cada zona y sus jefes.'));
+    if (visible.length === 0) list.append(h('div', 'muted', 'Sin recetas por ahora.'));
+    const ownsBase = (r: RecipeDef): boolean =>
+      p.weapons.some((x) => x.split('~')[0] === recipeBase(r)) || p.armors.some((x) => x.split('~')[0] === recipeBase(r)) || p.equipment.armor?.split('~')[0] === recipeBase(r);
+    const row = (r: RecipeDef): HTMLElement => {
+      const el = h('div', 'forge-row');
+      el.append(img(iconIdFor(recipeBase(r), s), 48));
+      const txt = h('div', 'txt');
+      const wd = getWeapon(recipeBase(r));
+      const ar = getEquipment(recipeBase(r));
+      const stats = wd ? `${WEAPON_KIND_NAMES[wd.kind]} · poder +${wd.bonus} · Fuerza ${wd.req}` : ar ? `${ar.description}` : '';
+      const owned = ownsBase(r);
+      txt.append(h('b', undefined, `${gearLabel(r.result, 0)}${owned ? ' · ya la tienes' : ''}`), h('i', undefined, stats));
+      const needs = h('i', 'forge-needs');
+      needs.textContent = [...Object.entries(r.needs).map(([id, n]) => `${getMaterial(id)?.name} ${p.inventory[id] ?? 0}/${n}`), `${r.coins} monedas`, ...(r.relic ? ['esencia: ✓'] : [])].join(' · ');
+      txt.append(needs);
+      el.append(txt);
+      const pay = h('div', 'pay');
+      const b = h('button', 'use', 'Fabricar');
+      b.type = 'button';
+      const ok = !!this.npcId && validateCommand(s, { type: 'Craft', npcId: this.npcId, recipeId: r.id }) === null;
+      b.disabled = !ok;
+      b.addEventListener('click', () => this.npcId && this.onCraft(this.npcId, r.id));
+      pay.append(b);
+      el.append(pay);
+      return el;
+    };
+    // Primero lo que ya se puede fabricar, luego el resto por tramo.
+    const can = (r: RecipeDef): number => Number(!!this.npcId && validateCommand(s, { type: 'Craft', npcId: this.npcId, recipeId: r.id }) === null);
+    const has = (r: RecipeDef): number => Number(ownsBase(r));
+    const sorted = [...visible].sort((a, b) => can(b) - can(a) || has(a) - has(b) || a.tier - b.tier);
+    for (const r of sorted) list.append(row(r));
+    return list;
   }
 
   private render(): void {
@@ -91,6 +144,21 @@ export class ForgeBox {
     head.append(img('forja', 48), t, close);
     panel.append(head);
 
+    // Pestañas (solo con mundo: la fabricación necesita materiales de zona).
+    if (s.world) {
+      const tabs = h('div', 'forge-tabs');
+      for (const [id, label] of [['mejorar', 'Mejorar y purificar'], ['fabricar', 'Fabricar (F)']] as const) {
+        const b = h('button', `use${this.tab === id ? ' on' : ''}`, label);
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          this.tab = id;
+          this.render();
+        });
+        tabs.append(b);
+      }
+      panel.append(tabs);
+    }
+
     const wallet = h('div', 'forge-wallet');
     const chip = (icon: string, text: string): HTMLElement => {
       const c = h('span', 'chip');
@@ -102,6 +170,14 @@ export class ForgeBox {
     };
     wallet.append(chip('moneda', `${p.coins} monedas`), chip('esquirla', `${p.shards} esquirlas`));
     panel.append(wallet);
+
+    if (this.tab === 'fabricar' && s.world) {
+      panel.append(this.craftList(s));
+      panel.append(h('div', 'menu-foot', 'Los enemigos de cada zona sueltan materiales y los jefes su núcleo · F: volver a mejorar · Esc o X: cerrar'));
+      this.root.replaceChildren(panel);
+      this.root.hidden = false;
+      return;
+    }
 
     const list = h('div', 'choice-list');
     p.weapons.forEach((id, i) => {

@@ -1,4 +1,5 @@
 import { baseGearId } from './enchants';
+import { CAMPAIGN_WEAPONS } from './gear_campaign';
 
 /*
  * Armas. Dos familias:
@@ -9,7 +10,13 @@ import { baseGearId } from './enchants';
  *  - Arrojadizas (THROWABLES): se llevan en el inventario por unidades y se lanzan a una casilla visible.
  *    Al acertar se clavan en el enemigo y caen al suelo cuando muere (salvo que se rompan); si fallan, caen donde llegan.
  */
-export type WeaponKind = 'blade' | 'whip' | 'spear';
+export type WeaponKind = 'blade' | 'whip' | 'spear' | 'axe' | 'hammer' | 'twin' | 'bow';
+
+/** Armas que golpean a un enemigo adyacente (se ataca al caminar hacia él): la hoja y las tres que añaden un efecto. */
+export const MELEE_KINDS: readonly WeaponKind[] = ['blade', 'axe', 'hammer', 'twin'];
+/** Armas de línea que golpean solo al primer enemigo que encuentran. */
+export const FIRST_HIT_KINDS: readonly WeaponKind[] = ['whip', 'bow'];
+export const isMeleeKind = (k: WeaponKind): boolean => MELEE_KINDS.includes(k);
 
 export interface WeaponDef {
   id: string;
@@ -22,6 +29,10 @@ export interface WeaponDef {
   /** Fuerza mínima para empuñarla; cada nivel de forja la reduce en 1 (mínimo 1). */
   req: number;
   description: string;
+  /** Colores del icono (claro, oscuro) para las armas de la campaña. */
+  look?: readonly [string, string];
+  /** Nivel de zona al que pertenece (1-9): lo usan el botín y la tienda. */
+  tier?: number;
 }
 
 /** Sin arma equipada peleas a puños: ataque adyacente sin bonificación, y no exige fuerza. */
@@ -35,6 +46,8 @@ export const WEAPONS: Record<string, WeaponDef> = {
   hoja_afilada: { id: 'hoja_afilada', name: 'Hoja afilada', kind: 'blade', bonus: 2, reach: 1, req: 4, description: 'Una espada corta bien cuidada. +2 de poder.' },
   hoja_de_ceniza: { id: 'hoja_de_ceniza', name: 'Hoja de ceniza', kind: 'blade', bonus: 3, reach: 1, req: 5, description: 'Acero ennegrecido por el fuego del santuario. +3 de poder.' },
 };
+
+Object.assign(WEAPONS, CAMPAIGN_WEAPONS);
 
 /** Acepta ids con modificador («hoja_afilada~llama»): devuelve la definición del arma base. */
 export function getWeapon(id: string | null | undefined): WeaponDef | undefined {

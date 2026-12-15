@@ -19,7 +19,8 @@ import { ZONES, ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, travelOptionId, zonesUn
 import { ECO_CAPACITY, ecoFateKind, ecoFreeOption, ecoMateOption, ecoOfBoss, ecoOfFateKind, ecosCarriedBy, describePackage, type EcoDef, type EcoPackage } from '../content/ecos';
 import { VISITOR_SPOT, villageLevel } from '../dungeon/village';
 import { STATUS_NAMES } from '../content/describe';
-import { FISTS, FISTS_ID, THROWABLES, WEAPONS, getThrowable, getWeapon, weaponLabel, weaponOrFists, type WeaponDef } from '../content/weapons';
+import { getRecipe, recipeBase, tierOfFloor, commonMaterialOf, coreMaterialOf, type RecipeDef } from '../content/crafting';
+import { FIRST_HIT_KINDS, FISTS, FISTS_ID, THROWABLES, WEAPONS, isMeleeKind, getThrowable, getWeapon, weaponLabel, weaponOrFists, type WeaponDef } from '../content/weapons';
 import { FORGE_KIND, echoFloorOf, generateLevel, type GeneratedLevel } from '../dungeon/generator';
 import { isEchoKind } from '../content/echo';
 import { createBoss, createEnemy } from '../dungeon/spawn';
@@ -96,6 +97,10 @@ export const REASON_TEXT: Record<InvalidReason, string> = {
   not_at_forge: 'Necesitas estar junto a una mesa de forja.',
   max_upgrade: 'Esa arma ya está al máximo.',
   cannot_afford: 'No tienes suficientes monedas o esquirlas.',
+  unknown_recipe: 'Esa receta no existe.',
+  missing_materials: 'Te faltan materiales para fabricarlo.',
+  missing_relic: 'Te falta la esencia o reliquia que exige esa pieza.',
+  already_owned: 'Ya tienes esa pieza.',
   sold_out: 'Eso ya está vendido.',
   unknown_option: 'Esa opción no existe.',
   option_unavailable: 'No puedes pagar el coste de esa opción.',
@@ -289,10 +294,16 @@ function attackPlan(s: GameState, target: Vec): AttackPlan {
   const weapon = getWeapon(s.player.equipment.weapon) ?? FISTS;
   const p = s.player.pos;
   const fail = (reason: InvalidReason): AttackPlan => ({ reason, cells: [], hits: [], weapon });
-  if (weapon.kind === 'blade') {
+  if (isMeleeKind(weapon.kind)) {
     if (!adjacent(s.map, p, target)) return fail('not_adjacent');
     const e = enemyAt(s, target);
-    return e ? { reason: null, cells: [target], hits: [e], weapon } : fail('no_target');
+    if (!e) return fail('no_target');
+    if (weapon.kind === 'axe') {
+      // Barrido: también los enemigos pegados a ti Y al objetivo (un arco de tres casillas).
+      const arc = s.enemies.filter((o) => o !== e && o.hp > 0 && chebyshev(o.pos, p) === 1 && chebyshev(o.pos, target) === 1 && adjacent(s.map, p, o.pos));
+      return { reason: null, cells: [target, ...arc.map((o) => o.pos)], hits: [e, ...arc], weapon };
+    }
+    return { reason: null, cells: [target], hits: [e], weapon };
   }
   const dir = alignedDir(p, target);
   if (!dir) return fail('not_aligned');
@@ -306,7 +317,7 @@ function attackPlan(s: GameState, target: Vec): AttackPlan {
     const e = enemyAt(s, c);
     if (e) {
       hits.push(e);
-      if (weapon.kind === 'whip') break; // el látigo golpea al primero
+      if (FIRST_HIT_KINDS.includes(weapon.kind)) break; // el látigo y el arco golpean al primero
     }
   }
   return { reason: hits.length > 0 ? null : 'no_target', cells, hits, weapon };
@@ -549,6 +560,15 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       if (!offer) return 'unknown_item';
       if (offer.sold) return 'sold_out';
       return p.coins >= offer.price ? null : 'cannot_afford';
+    }
+    case 'Craft': {
+      if (!forgeNear(state, cmd.npcId)) return 'not_at_forge';
+      const r = getRecipe(cmd.recipeId);
+      if (!r) return 'unknown_recipe';
+      if (r.relic && !p.relics.includes(r.relic)) return 'missing_relic';
+      if (ownsGear(p, recipeBase(r))) return 'already_owned';
+      if (Object.entries(r.needs).some(([id, n]) => (p.inventory[id] ?? 0) < n)) return 'missing_materials';
+      return p.coins >= r.coins ? null : 'cannot_afford';
     }
     case 'Purify': {
       if (!forgeNear(state, cmd.npcId)) return 'not_at_forge';
@@ -1441,14 +1461,26 @@ function dropEnemyLoot(ctx: Ctx, e: Enemy): void {
     releaseEcho(ctx, e);
     return;
   }
+  const zone = s.world?.zone ? getZone(s.world.zone) : undefined;
+  // Las cámaras de los Ecos sueltan los materiales de la zona de la que cuelgan; el resto, los del sector.
+  const tier = tierOfFloor(zone?.optional && zone.requires ? (getZone(zone.requires)?.first ?? s.floor) : s.floor);
   if (isBoss(e)) {
     placeDrop(s, e.pos, 'moneda', BALANCE.bossLoot.coins);
     placeDrop(s, e.pos, 'esquirla', BALANCE.bossLoot.shards);
+    if (s.world) {
+      if (zone?.optional) placeDrop(s, e.pos, commonMaterialOf(Math.min(9, tier + 1)), BALANCE.materials.ecoCommons);
+      else {
+        placeDrop(s, e.pos, coreMaterialOf(tier), 1);
+        placeDrop(s, e.pos, commonMaterialOf(tier), BALANCE.materials.bossCommons);
+      }
+    }
     return;
   }
   const rng = new Rng(mixSeed((s.seed + Math.imul(s.turn, 0x9e3779b1)) >>> 0, s.floor, hashId(e.id)));
   const c = BALANCE.enemyCoins;
   if (rng.chance(c.chance)) placeDrop(s, e.pos, 'moneda', rng.int(c.min, c.max) + (s.floor - 1) * c.perFloor);
+  // Material común del tramo (solo con mundo: en el modo lineal no hay forja de recetas) y nunca de lo que invoca un jefe.
+  if (s.world && !def.summoned && rng.chance(BALANCE.materials.chance)) placeDrop(s, e.pos, commonMaterialOf(tier), 1);
 }
 
 /** Tirada ponderada en una tabla de botín: sin repetir armas ya tenidas ni vestimenta peor que la puesta (si no queda nada, vale todo). */
@@ -1814,7 +1846,7 @@ function collect(ctx: Ctx, rawId: string, count: number, verb: string, fixed = f
   let itemId = rawId;
   // Los ids «al azar» se resuelven al recoger (tirada determinista con el generador de la partida).
   if (rawId === RANDOM_TRINKET) {
-    const rolled = rollTrinket(rand(ctx), p.trinkets);
+    const rolled = rollTrinket(rand(ctx), p.trinkets, undefined, ctx.state.floor);
     if (!rolled) {
       p.shards += 2;
       say(ctx, `${verb} una joya, pero ya tienes todas las que existen: la desmontas (+2 esquirlas).`);
@@ -2314,6 +2346,8 @@ function wakeInVillage(ctx: Ctx): void {
   ctx.events.push({ type: 'Dialogue', id: 'despertar_aldea' });
 }
 
+const ownsGear = (p: Player, base: string): boolean => p.weapons.some((w) => baseGearId(w) === base) || p.armors.some((a) => baseGearId(a) === base) || baseGearId(p.equipment.armor ?? '') === base || baseGearId(p.equipment.weapon ?? '') === base;
+
 function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
   const s = ctx.state;
   const p = s.player;
@@ -2373,6 +2407,15 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
         }
         damageEnemy(ctx, enemy, dmg, 'ataque_basico', factor);
         applyWeaponMod(ctx, enemy);
+        // Hojas gemelas: un segundo golpe (no es furtivo: el primero ya alertó al enemigo).
+        if (plan.weapon.kind === 'twin' && enemy.hp > 0) {
+          const second = scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor);
+          say(ctx, `Y otra vez (${second} de daño).`);
+          damageEnemy(ctx, enemy, second, 'ataque_basico', factor);
+          applyWeaponMod(ctx, enemy);
+        }
+        // Martillo: empuja una casilla al enemigo (los jefes no se mueven).
+        if (plan.weapon.kind === 'hammer' && enemy.hp > 0 && !isBoss(enemy)) pushEnemy(ctx, enemy, 1);
       }
       return;
     }
@@ -2466,6 +2509,23 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       ctx.events.push({ type: 'ItemBought', itemId: offer.itemId, price: offer.price });
       collect(ctx, offer.itemId, offer.count, 'Compras', true);
       if (isArcana(offer.itemId) && !p.known.includes(offer.itemId)) p.known.push(offer.itemId);
+      return;
+    }
+    case 'Craft': {
+      const r = getRecipe(cmd.recipeId) as RecipeDef;
+      p.coins -= r.coins;
+      for (const [id, n] of Object.entries(r.needs)) {
+        const left = (p.inventory[id] ?? 0) - n;
+        if (left > 0) p.inventory[id] = left;
+        else delete p.inventory[id];
+      }
+      // Lo fabricado ya se conoce (nace identificado y nunca maldito).
+      if (r.kind === 'weapon') p.weapons.push(r.result);
+      else p.armors.push(r.result);
+      if (!p.identified.includes(r.result)) p.identified.push(r.result);
+      s.stats.upgrades += 1;
+      ctx.events.push({ type: 'ItemPickedUp', itemId: r.result, count: 1 });
+      say(ctx, `El herrero trabaja los materiales y te entrega: ${itemName(r.result, s)}.`);
       return;
     }
     case 'Purify': {
@@ -3308,7 +3368,7 @@ function mateCast(ctx: Ctx, ally: Ally, rec: CompanionRecord, def: TechniqueDef,
 /** Casillas que alcanza un golpe cuerpo a cuerpo del compañero desde su sitio, según el arma (puños, hoja, látigo o lanza). */
 function mateMeleeTargets(s: GameState, from: Vec, weapon: WeaponDef, foes: Enemy[]): Enemy[] {
   const adjacentFoe = foes.find((e) => adjacent(s.map, from, e.pos));
-  if (weapon.kind === 'blade' || weapon.reach <= 1) return adjacentFoe ? [adjacentFoe] : [];
+  if (isMeleeKind(weapon.kind) || weapon.reach <= 1) return adjacentFoe ? [adjacentFoe] : [];
   for (const foe of foes) {
     const dir = alignedDir(from, foe.pos);
     if (!dir) continue;
@@ -3319,7 +3379,7 @@ function mateMeleeTargets(s: GameState, from: Vec, weapon: WeaponDef, foes: Enem
       const e = enemyAt(s, c);
       if (e && e.hp > 0) {
         hits.push(e);
-        if (weapon.kind === 'whip') break;
+        if (FIRST_HIT_KINDS.includes(weapon.kind)) break;
       }
     }
     if (hits.length > 0) return hits;

@@ -3,6 +3,7 @@ import { getArcana, isArcana } from '../content/arcana';
 import { BALANCE } from '../content/balance';
 import { STATUS_HELP, STATUS_NAMES, WEAPON_KIND_NAMES, describeEffects, describeShape, describeWeaponPattern } from '../content/describe';
 import { getMod, isCursedGear } from '../content/enchants';
+import { getMaterial } from '../content/crafting';
 import { ARMOR_CLASS_NAMES, CURRENCY, KEYS, getEquipment } from '../content/items';
 import { gearLabel, iconIdFor, itemName } from '../content/names';
 import { getTrinket, isCursedTrinket, trinketDescription } from '../content/trinkets';
@@ -477,6 +478,23 @@ export class Menu {
       out.push(cons);
     }
     if (out.length === 0) out.push(h('div', 'muted', 'No llevas consumibles. Los hay en el suelo, en los cofres y en la tienda que aparece tras cada jefe.'));
+    const mats = ids.filter((id) => getMaterial(id));
+    if (mats.length > 0) {
+      out.push(h('h4', undefined, 'Materiales (se cambian por equipo en una mesa de forja)'));
+      const mg = h('div', 'cards');
+      for (const id of mats) {
+        const def = getMaterial(id);
+        if (!def) continue;
+        const c = h('div', 'card');
+        const top = h('div', 'ctop');
+        const t = h('div', 'rt');
+        t.append(h('b', undefined, def.name), h('span', undefined, `×${p.inventory[id] ?? 0}`));
+        top.append(icon(id, 52), t);
+        c.append(top, h('p', undefined, def.description));
+        mg.append(c);
+      }
+      out.push(mg);
+    }
     out.push(h('h4', undefined, 'Armas arrojadizas'));
     const thr = h('div', 'cards');
     for (const def of Object.values(THROWABLES)) {

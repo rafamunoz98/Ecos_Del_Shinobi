@@ -1,4 +1,5 @@
 import { mixSeed, Rng } from '../core/rng';
+import { CAMPAIGN_TRINKETS, TIER_FIRST_FLOOR } from './gear_campaign';
 
 /*
  * Joyas: anillos y colgantes. Cada uno ocupa un hueco propio (un anillo y un colgante a la vez) y da efectos pasivos mientras
@@ -35,12 +36,15 @@ export interface TrinketDef {
   name: string;
   slot: TrinketSlot;
   description: string;
+  /** Tramo de zona (1-9) en el que empieza a aparecer; las de siempre no lo llevan (salen desde el principio). */
+  tier?: number;
   good: TrinketEffects;
   /** Parte mala de una joya maldita: desaparece al purificarla. */
   curse?: TrinketEffects;
 }
 
 const list: TrinketDef[] = [
+  ...CAMPAIGN_TRINKETS,
   // ----- Anillos -----
   { id: 'anillo_vigor', name: 'Anillo del Vigor', slot: 'ring', description: '+5 de vida máxima.', good: { maxHp: 5 } },
   { id: 'anillo_filo', name: 'Anillo del Filo', slot: 'ring', description: '+1 de poder.', good: { power: 1 } },
@@ -145,8 +149,8 @@ function describeEffects(fx: TrinketEffects): string {
 
 // ---------- Aspecto por partida ----------
 
-const RING_LOOKS = ['de jade', 'de plata', 'de hueso', 'de cobre', 'de ónice', 'de coral', 'de ámbar', 'de marfil'];
-const PENDANT_LOOKS = ['de colmillo', 'de concha', 'de vidrio', 'de madera', 'de pluma', 'de hierro'];
+const RING_LOOKS = ['de jade', 'de plata', 'de hueso', 'de cobre', 'de ónice', 'de coral', 'de ámbar', 'de marfil', 'de obsidiana', 'de nácar', 'de cuarzo', 'de bronce', 'de turquesa', 'de granate', 'de cristal', 'de azabache', 'de lapislázuli', 'de latón', 'de estaño', 'de ébano', 'de cerámica', 'de laca roja', 'de seda trenzada', 'de hierro viejo'];
+const PENDANT_LOOKS = ['de colmillo', 'de concha', 'de vidrio', 'de madera', 'de pluma', 'de hierro', 'de garra', 'de perla', 'de piedra lisa', 'de cascabel', 'de asta', 'de cuerda', 'de ágata', 'de jaspe', 'de espejo', 'de campanilla', 'de escama', 'de carbón', 'de sal', 'de hueso tallado', 'de bambú', 'de moneda', 'de cuenta de laca', 'de lente'];
 
 /** Aspecto de cada joya en esta partida: «trinket:anillo_vigor» → «Anillo de jade». No toca el generador de la partida. */
 export function trinketAppearances(seed: number): Record<string, string> {
@@ -162,9 +166,13 @@ export function trinketAppearances(seed: number): Record<string, string> {
 }
 
 /** Sortea una joya (`u` ∈ [0,1)): un 30 % maldita; entre las que no se tienen ya. Null si ya las tienes todas. */
-export function rollTrinket(u: number, owned: readonly string[], cursedChance = 0.3): string | null {
+export function rollTrinket(u: number, owned: readonly string[], cursedChance = 0.3, floor = Number.POSITIVE_INFINITY): string | null {
   const have = new Set(owned.map(baseTrinketId));
-  const pool = list.filter((t) => !have.has(t.id));
+  // Las joyas de la campaña salen desde su tramo y dejan de salir cuando hay dos tramos mejores (si no queda nada, vale todo).
+  const fits = (t: TrinketDef): boolean => !t.tier || (floor >= TIER_FIRST_FLOOR[t.tier - 1] && (t.tier + 2 > TIER_FIRST_FLOOR.length || floor < TIER_FIRST_FLOOR[t.tier + 1]));
+  const fresh = list.filter((t) => !have.has(t.id));
+  const nearby = fresh.filter(fits);
+  const pool = nearby.length > 0 ? nearby : fresh;
   if (pool.length === 0) return null;
   const cursed = pool.filter((t) => t.curse);
   const good = pool.filter((t) => !t.curse);

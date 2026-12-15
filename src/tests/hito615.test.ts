@@ -27,10 +27,12 @@ const withTrinkets = (...ids: string[]) =>
   });
 
 describe('joyas: contenido y aspecto', () => {
-  it('hay 8 anillos y 6 colgantes, 5 de ellos malditos, todos con descripción', () => {
-    expect(ALL_TRINKET_IDS).toHaveLength(14);
-    expect(Object.values(TRINKETS).filter((t) => t.slot === 'ring')).toHaveLength(8);
-    expect(Object.values(TRINKETS).filter((t) => t.curse)).toHaveLength(5);
+  it('hay 8 anillos y 6 colgantes de siempre, 5 de ellos malditos, todos con descripción (más los de la campaña)', () => {
+    const base = Object.values(TRINKETS).filter((t) => !t.tier);
+    expect(base).toHaveLength(14);
+    expect(base.filter((t) => t.slot === 'ring')).toHaveLength(8);
+    expect(base.filter((t) => t.curse)).toHaveLength(5);
+    expect(ALL_TRINKET_IDS.length).toBe(Object.keys(TRINKETS).length);
     for (const t of Object.values(TRINKETS)) expect(t.description.length).toBeGreaterThan(10);
   });
 
@@ -38,7 +40,7 @@ describe('joyas: contenido y aspecto', () => {
     const a = trinketAppearances(7);
     expect(a).toEqual(trinketAppearances(7));
     expect(a).not.toEqual(trinketAppearances(8));
-    expect(new Set(Object.values(a)).size).toBe(14);
+    expect(new Set(Object.values(a)).size).toBe(ALL_TRINKET_IDS.length);
     const g = createGame({ seed: 7, affinity: 'ascua' });
     expect(g.appearance['trinket:anillo_vigor']).toBe(a['trinket:anillo_vigor']);
   });
@@ -248,7 +250,7 @@ describe('joyas: botín', () => {
     });
     full.drops.push({ pos: { x: 2, y: 1 }, itemId: RANDOM_TRINKET, count: 1 });
     const t = run(full, { type: 'Move', dx: 1, dy: 0 }, { type: 'Move', dx: 1, dy: 0 });
-    expect(t.player.trinkets).toHaveLength(14);
+    expect(t.player.trinkets).toHaveLength(ALL_TRINKET_IDS.length);
     expect(t.player.shards).toBe(2);
   });
 

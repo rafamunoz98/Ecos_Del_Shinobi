@@ -222,6 +222,7 @@ export class GameScene extends Phaser.Scene {
     this.choice.onChoose = (npcId, optionId) => void this.dispatch({ type: 'Choose', npcId, optionId });
     this.forge.onUpgrade = (npcId, weaponId, pay) => void this.dispatch({ type: 'Upgrade', npcId, weaponId, pay });
     this.forge.onPurify = (npcId, itemId) => void this.dispatch({ type: 'Purify', npcId, itemId });
+    this.forge.onCraft = (npcId, recipeId) => void this.dispatch({ type: 'Craft', npcId, recipeId });
     this.shop.onBuy = (npcId, offerId) => void this.dispatch({ type: 'Buy', npcId, offerId });
     this.companionBox.onCommand = (cmd) => void this.dispatch(cmd);
     this.chestBox.onCommand = (cmd) => void this.dispatch(cmd);

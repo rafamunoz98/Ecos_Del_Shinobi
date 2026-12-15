@@ -1,4 +1,7 @@
 import { type Ctx, INK, circle, ellipse, radial, roundRectPath, vGrad } from './draw';
+import { getMaterial } from '../../content/crafting';
+import { getEquipment } from '../../content/items';
+import { getWeapon } from '../../content/weapons';
 
 /**
  * Iconos vectoriales de objetos, armas, vestimenta, afinidades y estados. Se dibujan en una caja de
@@ -596,6 +599,178 @@ function ancientSeal(ctx: Ctx): void {
   ctx.fill();
 }
 
+// ---------- Armas y vestimentas de la campaña: un dibujo por tipo, pintado con los colores del objeto ----------
+
+function axeIcon(ctx: Ctx, c0: string, c1: string): void {
+  ctx.save();
+  ctx.rotate(0.5);
+  ctx.strokeStyle = '#6a4326';
+  ctx.lineWidth = 0.08;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0.46);
+  ctx.lineTo(0, -0.36);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, -0.42);
+  ctx.bezierCurveTo(0.36, -0.5, 0.42, -0.1, 0.28, 0.0);
+  ctx.bezierCurveTo(0.2, -0.08, 0.08, -0.06, 0, -0.04);
+  ctx.closePath();
+  ctx.fillStyle = vGrad(ctx, -0.5, 0.0, c0, c1);
+  ctx.fill();
+  outline(ctx, 0.05);
+  ctx.beginPath();
+  ctx.moveTo(-0.0, -0.42);
+  ctx.bezierCurveTo(-0.2, -0.4, -0.22, -0.16, -0.12, -0.08);
+  ctx.lineTo(0, -0.04);
+  ctx.closePath();
+  ctx.fillStyle = c1;
+  ctx.fill();
+  outline(ctx, 0.04);
+  ctx.restore();
+}
+
+function hammerIcon(ctx: Ctx, c0: string, c1: string): void {
+  ctx.save();
+  ctx.rotate(0.5);
+  ctx.strokeStyle = '#6a4326';
+  ctx.lineWidth = 0.08;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0.48);
+  ctx.lineTo(0, -0.28);
+  ctx.stroke();
+  roundRectPath(ctx, -0.26, -0.5, 0.52, 0.3, 0.05);
+  ctx.fillStyle = vGrad(ctx, -0.5, -0.2, c0, c1);
+  ctx.fill();
+  outline(ctx, 0.05);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 0.025;
+  ctx.beginPath();
+  ctx.moveTo(-0.2, -0.44);
+  ctx.lineTo(0.2, -0.44);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function twinIcon(ctx: Ctx, c0: string, c1: string): void {
+  for (const [rot, dx] of [[-0.35, -0.1], [0.35, 0.1]] as const) {
+    ctx.save();
+    ctx.translate(dx, 0.05);
+    ctx.rotate(rot);
+    ctx.scale(0.8, 0.8);
+    blade(ctx, 0.5, 0.07, c0, c1);
+    ctx.restore();
+  }
+}
+
+function bowIcon(ctx: Ctx, c0: string, c1: string): void {
+  ctx.beginPath();
+  ctx.moveTo(-0.2, -0.44);
+  ctx.quadraticCurveTo(0.46, 0, -0.2, 0.44);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.12;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.strokeStyle = vGrad(ctx, -0.44, 0.44, c0, c1);
+  ctx.lineWidth = 0.07;
+  ctx.stroke();
+  ctx.strokeStyle = '#efe9d6';
+  ctx.lineWidth = 0.025;
+  ctx.beginPath();
+  ctx.moveTo(-0.2, -0.44);
+  ctx.lineTo(-0.2, 0.44);
+  ctx.stroke();
+  // Flecha.
+  ctx.strokeStyle = '#7a5a36';
+  ctx.lineWidth = 0.04;
+  ctx.beginPath();
+  ctx.moveTo(-0.2, 0);
+  ctx.lineTo(0.4, 0);
+  ctx.stroke();
+  ctx.fillStyle = c0;
+  ctx.beginPath();
+  ctx.moveTo(0.5, 0);
+  ctx.lineTo(0.36, -0.07);
+  ctx.lineTo(0.36, 0.07);
+  ctx.closePath();
+  ctx.fill();
+  outline(ctx, 0.025);
+}
+
+function coloredSpear(ctx: Ctx, c0: string, c1: string): void {
+  ctx.save();
+  ctx.rotate(0.55);
+  ctx.strokeStyle = c1;
+  ctx.lineWidth = 0.08;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0.5);
+  ctx.lineTo(0, -0.3);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, -0.56);
+  ctx.quadraticCurveTo(0.15, -0.36, 0.06, -0.26);
+  ctx.lineTo(-0.06, -0.26);
+  ctx.quadraticCurveTo(-0.15, -0.36, 0, -0.56);
+  ctx.closePath();
+  ctx.fillStyle = vGrad(ctx, -0.56, -0.26, c0, c1);
+  ctx.fill();
+  outline(ctx, 0.045);
+  ctx.restore();
+}
+
+function coloredWhip(ctx: Ctx, c0: string, c1: string): void {
+  roundRectPath(ctx, -0.07, 0.04, 0.14, 0.4, 0.04);
+  ctx.fillStyle = '#6a4326';
+  ctx.fill();
+  outline(ctx, 0.045);
+  ctx.strokeStyle = c1;
+  ctx.lineWidth = 0.1;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0.04);
+  ctx.bezierCurveTo(-0.4, -0.05, -0.45, -0.45, -0.1, -0.34);
+  ctx.bezierCurveTo(0.2, -0.26, 0.2, -0.06, 0.34, -0.3);
+  ctx.stroke();
+  ctx.strokeStyle = c0;
+  ctx.lineWidth = 0.055;
+  ctx.stroke();
+  ctx.fillStyle = c0;
+  ctx.beginPath();
+  ctx.moveTo(0.34, -0.3);
+  ctx.lineTo(0.46, -0.44);
+  ctx.lineTo(0.42, -0.2);
+  ctx.closePath();
+  ctx.fill();
+  outline(ctx, 0.03);
+}
+
+/** Icono de un arma o vestimenta de la campaña (con su `look`), o undefined si no es una de ellas. */
+function campaignGearIcon(id: string): ((ctx: Ctx) => void) | undefined {
+  const base = id.split('~')[0];
+  const w = getWeapon(base);
+  if (w?.look) {
+    const [c0, c1] = w.look;
+    switch (w.kind) {
+      case 'blade': return (c) => blade(c, 0.4 + Math.min(0.22, w.bonus * 0.012), 0.08, c0, c1);
+      case 'axe': return (c) => axeIcon(c, c0, c1);
+      case 'hammer': return (c) => hammerIcon(c, c0, c1);
+      case 'twin': return (c) => twinIcon(c, c0, c1);
+      case 'bow': return (c) => bowIcon(c, c0, c1);
+      case 'spear': return (c) => coloredSpear(c, c0, c1);
+      case 'whip': return (c) => coloredWhip(c, c0, c1);
+    }
+  }
+  const a = getEquipment(base);
+  if (a?.look) {
+    const [c0, c1] = a.look;
+    const plates = a.armorClass === 'pesada' ? 'slate' : a.armorClass === 'media' ? 'mail' : 'cloth';
+    return (c) => armor(c, c0, c1, plates);
+  }
+  return undefined;
+}
+
 /** Reliquias de la campaña larga (Hito 8): fragmento facetado con su color y un destello. */
 const RELIC_COLORS: Record<string, [string, string]> = {
   brasa_de_la_pira: ['#ffb347', '#a8321a'],
@@ -1075,6 +1250,13 @@ function resolveIcon(id: string): ((ctx: Ctx) => void) | undefined {
   if (Object.hasOwn(ICONS, id)) return ICONS[id];
   const base = id.split('~')[0];
   if (base !== id && Object.hasOwn(ICONS, base)) return ICONS[base];
+  const material = id.startsWith('mat:') ? getMaterial(id) : undefined;
+  if (material) {
+    const [c0, c1] = material.look;
+    return (c) => (material.core ? ecoEssence(c, c0, c1) : relicShard(c, c0, c1));
+  }
+  const gear = campaignGearIcon(id);
+  if (gear) return gear;
   if (Object.hasOwn(RELIC_COLORS, id)) {
     const [a, b] = RELIC_COLORS[id];
     return (c) => relicShard(c, a, b);

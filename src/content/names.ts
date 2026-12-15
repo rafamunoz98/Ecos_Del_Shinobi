@@ -1,6 +1,7 @@
 import { getArcana, POTION_PREFIX, RANDOM_POTION, RANDOM_SCROLL, SCROLL_PREFIX } from './arcana';
 import { getMod, splitGear } from './enchants';
 import { CURRENCY, KEYS, getEquipment } from './items';
+import { getMaterial } from './crafting';
 import { getTechnique } from './techniques';
 import { RANDOM_TRINKET, getTrinket, trinketTrueName } from './trinkets';
 import { getThrowable, getWeapon } from './weapons';
@@ -43,7 +44,7 @@ export function itemName(id: string, ctx?: NameContext): string {
     if (ctx && !ctx.player.identified.includes(id)) return `${getWeapon(id)?.name ?? getEquipment(id)?.name} (?)`;
     return gearTrueName(id);
   }
-  return getThrowable(id)?.name ?? CURRENCY[id]?.name ?? KEYS[id]?.name ?? id;
+  return getThrowable(id)?.name ?? getMaterial(id)?.name ?? CURRENCY[id]?.name ?? KEYS[id]?.name ?? id;
 }
 
 /** ¿Se sabe qué es este objeto? (las pociones y pergaminos sin identificar y el equipo sin probar, no.) */
