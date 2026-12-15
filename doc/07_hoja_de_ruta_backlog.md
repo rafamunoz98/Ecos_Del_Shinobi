@@ -206,12 +206,17 @@ Diseño completo en `14_hito7_mundo_aldea_circulo.md`. Pedido el 10-11 de diciem
 - [x] **Equipo, pociones y arrojadizas** para el compañero (solo objetos identificados y no malditos); lo que lanza se recoge y vuelve a su carcaj.
 - [x] **Baúl de la aldea**; al cambiar de compañero todo su equipo pasa al baúl y al elegir otro se pregunta qué darle.
 - [x] Ventana del compañero (K) y del baúl, con diseño móvil; arte del baúl y la posadera; efectos de sus ataques.
-**7.4** El Círculo de la Campana Hueca: lore y diálogos, 3.ª zona y 3.ª Campana, recompensas de jefe coherentes, **vender** en la tienda y **encantar armas** (pendientes del 6.11).
-**7.5** Perfil y desbloqueos por hazañas/lugares (la lista `world.heroes` ya existe), tarjetas veladas, `Player.hero` (personaje ≠ afinidad) y los primeros personajes nuevos.
-**7.6** Resto del plantel (~15), encuentros de historia con diálogo, zonas 4–6 y Ecos/pactos.
-**7.7** Pantalla propia del mapa del mundo, modo clásico (muerte permanente), equilibrio.
+**7.4 — Reclutar compañeros [Implementado]** *(pedido del 15-dic)*
+- [x] Los compañeros **no están desde el principio**: `world.heroes` empieza vacía y se llena por el camino, uno o dos por zona.
+- [x] Cada uno se gana distinto: **hablar** (Mizuna, Umbral 3), **duelo** (Tōma, Umbral 5), **pagar** (Ren, aldea tras el Umbral), **liberar** (Jūrō, Raíces 4) y **entregar** esquirlas o monedas (Momoka, Raíces 6).
+- [x] **Rumores** en la posada (dónde está cada pendiente); el recluta vuelve a esperar si repites la zona; el héroe que juegas nunca aparece.
+- [x] Se coloca sin alterar el resto del sector ni cortar pasos; arte con globo («quiere algo» / duelo); botón debug «Reclutar a todos»; 35 pruebas nuevas.
+**7.5** El Círculo de la Campana Hueca: lore y diálogos, 3.ª zona y 3.ª Campana, recompensas de jefe coherentes, **vender** en la tienda y **encantar armas** (pendientes del 6.11).
+**7.6** Perfil permanente y desbloqueo de personajes **jugables** por hazañas/lugares, tarjetas veladas, `Player.hero` (personaje ≠ afinidad) y los primeros personajes nuevos (con su forma de reclutarlos).
+**7.7** Resto del plantel (~15), encuentros de historia con diálogo, zonas 4–6 y Ecos/pactos.
+**7.8** Pantalla propia del mapa del mundo, modo clásico (muerte permanente), equilibrio.
 **Aceptación 7.2 y 7.3:** *(500 pruebas automáticas; Chromium de escritorio y móvil: elegir compañero en la posada, darle equipo desde la ventana, guardar en el baúl, ver cómo lanza arrojadizas y usa técnicas en combate, sin errores de consola.)*
-**Pendiente de decidir:** balance de la dificultad a lo largo de 13 pisos; si el compañero debería poder morir de verdad en un modo difícil; cómo se desbloquean más héroes como compañeros.
+**Pendiente de decidir:** balance de la dificultad a lo largo de 13 pisos; si el compañero debería poder morir de verdad en un modo difícil; si, además de reclutarlos, los héroes deben bloquearse como personaje **jugable** (hoy se pueden elegir los cinco; requiere el perfil del 7.6).
 **Aceptación 7.1:** *(459 pruebas automáticas; Chromium de escritorio y móvil: elegir héroe → aldea → cartel → zona, caer y despertar con la mitad de las monedas, recargar la página y continuar.)*
 
 ## Hito 8 — Beta web

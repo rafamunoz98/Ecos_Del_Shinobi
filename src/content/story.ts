@@ -8,6 +8,7 @@ import type { Affinity } from '../core/types';
 import { AFFINITIES, AFFINITY_NAMES } from './affinities';
 import { CHARACTERS } from './characters';
 import { HEROES } from './heroes';
+import { RECRUITS, recruitKind, recruitWhere } from './recruits';
 import { VILLAGE_NAME, ZONES, travelOptionId } from './world';
 
 export interface DialogueDef {
@@ -52,7 +53,8 @@ export const DIALOGUES: Record<string, DialogueDef> = {
     speaker: 'Posada de los Compañeros',
     lines: [
       'La posadera lleva la cuenta de quien pasa por Hotaru y quiere salir al camino con alguien a su lado.',
-      'Elige a quién llevas contigo: va siempre pegado a ti, pelea con lo suyo y se pone lo que le des. Si cambias de compañero, el anterior te deja todo su equipo en el baúl.',
+      'Aquí solo esperan los shinobi que ya has conocido por el camino: los demás andan por ahí y no siguen a cualquiera. Pregúntame por ellos y te diré dónde los han visto.',
+      'A quien llevas contigo va siempre pegado a ti, pelea con lo suyo y se pone lo que le des. Si cambias de compañero, el anterior te deja todo su equipo en el baúl.',
     ],
   },
   peregrina_intro: {
@@ -248,7 +250,11 @@ export type Gain =
   /** Solo cuenta algo (la Peregrina): muestra un diálogo cada vez. */
   | { kind: 'dialogue'; id: string }
   /** Posada de la aldea: eliges a tu compañero (null = ir sin compañero). */
-  | { kind: 'companionPick'; hero: Affinity | null };
+  | { kind: 'companionPick'; hero: Affinity | null }
+  /** Convences, liberas o pagas a ese héroe: queda disponible como compañero en la posada. */
+  | { kind: 'recruit'; hero: Affinity }
+  /** Aceptas el duelo con ese héroe: aparece como rival y, si lo vences, queda disponible como compañero. */
+  | { kind: 'duel'; hero: Affinity };
 
 /** Coste de una opción. `kiro: 'all'` gasta todo el kiro actual (exige al menos `minKiro`). */
 export interface Cost {
@@ -463,6 +469,8 @@ for (const a of AFFINITIES) {
 // ---------- La aldea (Hito 7) ----------
 
 export const companionOptionId = (a: Affinity): string => `companero_${a}`;
+/** Opción de la posada que cuenta dónde está un shinobi que aún no se ha unido. */
+export const rumorOptionId = (a: Affinity): string => `rumor_${a}`;
 export const COMPANION_NONE = 'companero_ninguno';
 
 export const VILLAGE_NPCS = {
@@ -537,8 +545,67 @@ NPCS[VILLAGE_NPCS.posada] = {
       gains: [{ kind: 'companionPick', hero: a }],
     })),
     { id: COMPANION_NONE, label: 'Ir sin compañero', description: 'Despide al que te acompaña (su equipo queda en el baúl de la aldea).', gains: [{ kind: 'companionPick', hero: null }] },
+    // Los rumores: dónde está cada shinobi que aún no se ha unido (el motor deja solo los de los que faltan).
+    ...AFFINITIES.map((a): NpcOption => ({
+      id: rumorOptionId(a),
+      label: `Preguntar por ${HEROES[a].name}`,
+      description: `${HEROES[a].epithet} · ${CHARACTERS[a].role}. Aún no lo has conocido: la posadera sabe dónde se le ha visto.`,
+      gains: [{ kind: 'dialogue', id: `rumor_${a}` }],
+    })),
   ],
 };
+
+// ---------- Reclutas: los otros shinobi, repartidos por el mundo (ver content/recruits) ----------
+
+for (const a of AFFINITIES) {
+  const r = RECRUITS[a];
+  const hero = HEROES[a];
+  const kind = recruitKind(a);
+  const portrait = { kind: 'npc' as const, id: kind };
+  const speaker = `${hero.name}, ${hero.epithet}`;
+  const where = recruitWhere(r);
+  DIALOGUES[`rumor_${a}`] = {
+    id: `rumor_${a}`,
+    speaker: 'La posadera',
+    lines: [`«${hero.name}... ${r.rumor}»`, `«Lo vi ${where}.»`],
+  };
+  DIALOGUES[`${kind}_intro`] = { id: `${kind}_intro`, speaker, portrait, lines: r.intro };
+  DIALOGUES[`${kind}_ok`] = { id: `${kind}_ok`, speaker, portrait, lines: r.ok };
+  const options: NpcOption[] = [];
+  const recruit: Gain[] = [{ kind: 'recruit', hero: a }];
+  switch (r.method) {
+    case 'talk':
+      (r.answers ?? []).forEach((ans, i) => {
+        const id = `charla_${i + 1}`;
+        if (ans.correct) options.push({ id, label: ans.label, description: ans.description, gains: recruit });
+        else {
+          DIALOGUES[`${kind}_${id}`] = { id: `${kind}_${id}`, speaker, portrait, lines: ans.reply ?? ['«No es eso.»'] };
+          options.push({ id, label: ans.label, description: ans.description, gains: [{ kind: 'dialogue', id: `${kind}_${id}` }] });
+        }
+      });
+      break;
+    case 'duel':
+      options.push({ id: 'duelo', label: r.accept?.label ?? 'Aceptar el duelo', description: r.accept?.description ?? '', gains: [{ kind: 'duel', hero: a }] });
+      break;
+    case 'rescue':
+      options.push({ id: 'liberar', label: r.free?.label ?? 'Cortar las ataduras', description: r.free?.description ?? '', gains: recruit });
+      break;
+    case 'gift':
+    case 'pay':
+      (r.offers ?? []).forEach((o, i) => options.push({ id: `${r.method === 'gift' ? 'entrega' : 'pago'}_${i + 1}`, label: o.label, description: o.description, cost: o.cost, gains: recruit }));
+      break;
+  }
+  NPCS[kind] = {
+    id: kind,
+    name: hero.name,
+    kindLabel: { talk: 'Conversación', duel: 'Desafío', rescue: 'Prisionero', gift: 'Petición', pay: 'Trato' }[r.method],
+    introId: `${kind}_intro`,
+    afterId: `${kind}_ok`,
+    // Se puede volver a hablar hasta que se consigue (entonces el PNJ se marcha): una respuesta errónea no lo cierra.
+    reusable: true,
+    options,
+  };
+}
 
 export function getNpc(kind: string): NpcDef | undefined {
   return Object.hasOwn(NPCS, kind) ? NPCS[kind] : undefined;

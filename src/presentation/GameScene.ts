@@ -656,11 +656,16 @@ export class GameScene extends Phaser.Scene {
     if (!this.debug) {
       if (result.events.some((e) => e.type === 'PlayerDefeated')) saveEcho(echoFromState(this.state));
       const villageEdit = !!this.state.world && this.state.floor === 0 && ['CompanionOrder', 'CompanionGive', 'CompanionTake', 'ChestPut', 'ChestTake'].includes(cmd.type);
-      if (villageEdit || result.events.some((e) => e.type === 'CheckpointSaved' || e.type === 'CompanionChosen')) saveGame(this.state);
+      const joinedInVillage = this.state.floor === 0 && result.events.some((e) => e.type === 'HeroUnlocked');
+      if (villageEdit || joinedInVillage || result.events.some((e) => e.type === 'CheckpointSaved' || e.type === 'CompanionChosen')) saveGame(this.state);
       if (result.events.some((e) => e.type === 'EchoDefeated')) clearEcho();
     }
     this.world.resetPan();
-    this.hud.notice(effectivenessNotice(this.lastEvents) ?? (this.lastEvents.some((e) => e.type === 'CheckpointSaved') ? 'Partida guardada.' : ''));
+    const joined = this.lastEvents.find((e): e is Extract<GameEvent, { type: 'HeroUnlocked' }> => e.type === 'HeroUnlocked');
+    this.hud.notice(
+      effectivenessNotice(this.lastEvents) ??
+        (joined ? `¡${heroFor(joined.hero).name} puede acompañarte! Búscalo en la posada de la aldea.` : this.lastEvents.some((e) => e.type === 'CheckpointSaved') ? 'Partida guardada.' : ''),
+    );
     this.world.setState(this.state, result.events as GameEvent[], now());
     this.refreshHud();
     this.showStory(result.events as GameEvent[]);

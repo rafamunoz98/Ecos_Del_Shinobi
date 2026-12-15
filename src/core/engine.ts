@@ -13,9 +13,10 @@ import { heroFor } from '../content/heroes';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { POTIONS, SCROLLS, getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
 import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
-import { COMPANION_NONE, VILLAGE_NPCS, companionOptionId, getNpc, getNote, npcOptions, type NpcOption } from '../content/story';
+import { COMPANION_NONE, VILLAGE_NPCS, companionOptionId, getNpc, getNote, npcOptions, rumorOptionId, type NpcOption } from '../content/story';
+import { isRecruitKind, isRivalKind, recruitHeroOf, recruitKind, recruitsInVillage, recruitsOnFloor, rivalHeroOf, rivalKind, rivalStats } from '../content/recruits';
 import { ZONES, ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
-import { villageLevel } from '../dungeon/village';
+import { VISITOR_SPOT, villageLevel } from '../dungeon/village';
 import { STATUS_NAMES } from '../content/describe';
 import { FISTS, FISTS_ID, THROWABLES, WEAPONS, getThrowable, getWeapon, weaponLabel, weaponOrFists, type WeaponDef } from '../content/weapons';
 import { FORGE_KIND, echoFloorOf, generateLevel, type GeneratedLevel } from '../dungeon/generator';
@@ -421,6 +422,12 @@ export function optionBlocker(state: GameState, opt: NpcOption): string | null {
   }
   const trip = opt.gains.find((g) => g.kind === 'travel');
   if (trip && !state.world?.unlocked.includes(trip.zone)) return 'Esa zona aún está cerrada.';
+  const join = opt.gains.find((g): g is Extract<typeof g, { kind: 'recruit' | 'duel' }> => g.kind === 'recruit' || g.kind === 'duel');
+  if (join) {
+    if (!state.world) return 'Solo en el mundo por zonas.';
+    if (state.world.heroes.includes(join.hero)) return 'Ya se ha unido a ti.';
+    if (join.kind === 'duel' && state.enemies.some((e) => isRivalKind(e.kind))) return 'Ya hay un duelo en marcha.';
+  }
   if (opt.gains.some((g) => g.kind === 'identify') && !hasUnidentified(p)) return 'No llevas nada sin identificar.';
   return null;
 }
@@ -1274,6 +1281,7 @@ function reapDead(ctx: Ctx): void {
     registerKill(ctx, e);
     releaseStuck(ctx.state, e);
     dropEnemyLoot(ctx, e);
+    if (isRivalKind(e.kind)) winDuel(ctx, e);
     if (isBoss(e)) defeatBoss(ctx, e);
     // Cae la última tablilla: el escudo del jefe se rompe.
     for (const boss of ctx.state.enemies) {
@@ -2070,8 +2078,11 @@ function descend(ctx: Ctx, fall = false): void {
   // El prisionero del sector 2 es de la afinidad que cubre tu debilidad (solo en el modo lineal: con mundo, el compañero se elige en la aldea).
   const companion = !w && !revisit && next === BALANCE.companion.floor && !s.companion ? companionAffinityFor(s.player.affinity) : undefined;
   const echo = !revisit && s.echo && next === echoFloorOf(s.seed) ? s.echo : undefined;
+  // Los shinobi que esperan en este sector (también al repetir una zona: así no se pierde ninguno).
+  const waiting = w && !bossFloor ? recruitsOnFloor(next, w.heroes, s.player.affinity) : [];
+  const recruits = waiting.length > 0 ? waiting : undefined;
   // Con mundo, el jefe tiene un piso propio (una arena) y las «fases» de los objetos garantizados son las zonas.
-  const level = generateLevel({ seed: levelSeed(s), floor: next, boss: bossFloor, companion, echo, revisit, arena: w ? bossFloor : false, bossId: zone?.bossId, bossFloors: w ? ZONE_BOSS_FLOORS : undefined });
+  const level = generateLevel({ seed: levelSeed(s), floor: next, boss: bossFloor, companion, echo, recruits, revisit, arena: w ? bossFloor : false, bossId: zone?.bossId, bossFloors: w ? ZONE_BOSS_FLOORS : undefined });
   loadLevel(ctx, level, next, fall && !bossFloor ? landingSpot(ctx, level) : level.playerStart);
   say(ctx, fall ? `Aterrizas en el sector ${s.floor}.` : `Desciendes al sector ${s.floor}.`);
   if (!w && s.bossesDefeated > 0 && isBossFloor(s.floor - 1)) say(ctx, `El aire cambia: has entrado en ${zoneName(s.bossesDefeated)}.`);
@@ -2082,7 +2093,28 @@ function descend(ctx: Ctx, fall = false): void {
 
 /** Estado inicial del mundo: abierta solo la primera zona. */
 export function initialWorld(): WorldState {
-  return { zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0, heroes: [...AFFINITIES], chest: emptyChest() };
+  return { zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0, heroes: [], chest: emptyChest() };
+}
+
+/** La posada ofrece a quien ya conoces (y rumores del resto) y, si toca, aparece en la plaza el shinobi que se contrata. Solo en la aldea. */
+function refreshInn(ctx: Ctx): void {
+  const s = ctx.state;
+  const w = s.world;
+  if (!w || s.floor !== 0) return;
+  const inn = s.npcs.find((n) => n.kind === VILLAGE_NPCS.posada);
+  if (inn) {
+    // Los que ya conoces, ir sin nadie y, para los que aún no, un rumor de dónde se les ha visto.
+    const rumors = AFFINITIES.filter((a) => a !== s.player.affinity && !w.heroes.includes(a)).map(rumorOptionId);
+    inn.offer = [...companionCandidates(w.heroes, s.player.affinity).map(companionOptionId), COMPANION_NONE, ...rumors];
+  }
+  // Un shinobi que se contrata en la plaza aparece cuando se completa la zona que lo abre (y se marcha al unirse).
+  {
+    const waiting = recruitsInVillage(w.cleared, w.heroes, s.player.affinity);
+    s.npcs = s.npcs.filter((n) => !isRecruitKind(n.kind) || waiting.includes(recruitHeroOf(n.kind) as Affinity));
+    for (const a of waiting) {
+      if (!s.npcs.some((n) => n.kind === recruitKind(a))) s.npcs.push({ id: `npc-recluta-${a}`, kind: recruitKind(a), pos: { ...VISITOR_SPOT }, used: false });
+    }
+  }
 }
 
 /** Deja la aldea al día: el cartel ofrece las zonas abiertas y el mercader repone su género según lo lejos que hayas llegado. */
@@ -2092,8 +2124,7 @@ function refreshVillage(ctx: Ctx): void {
   if (!w) return;
   const cartel = s.npcs.find((n) => n.kind === VILLAGE_NPCS.cartel);
   if (cartel) cartel.offer = w.unlocked.map(travelOptionId);
-  const inn = s.npcs.find((n) => n.kind === VILLAGE_NPCS.posada);
-  if (inn) inn.offer = [...companionCandidates(w.heroes, s.player.affinity).map(companionOptionId), COMPANION_NONE];
+  refreshInn(ctx);
   const merchant = s.npcs.find((n) => n.kind === MERCHANT_KIND);
   if (merchant) merchant.stock = makeStock(ctx, Math.max(1, ...w.unlocked.map((id) => getZone(id)?.first ?? 1)));
 }
@@ -2461,6 +2492,12 @@ function applyOption(ctx: Ctx, npc: Npc, opt: NpcOption): void {
       case 'companionPick':
         chooseCompanion(ctx, g.hero);
         break;
+      case 'recruit':
+        recruitHero(ctx, g.hero, npc);
+        break;
+      case 'duel':
+        startDuel(ctx, g.hero, npc);
+        break;
       case 'identify':
         identifyEverything(ctx);
         break;
@@ -2489,7 +2526,7 @@ function applyOption(ctx: Ctx, npc: Npc, opt: NpcOption): void {
     // Los PNJ de la aldea no se «gastan»; solo se recuerda que ya se oyó su presentación.
     if (!ctx.state.seenDialogues.includes(def.introId)) ctx.state.seenDialogues.push(def.introId);
     ctx.events.push({ type: 'NpcChoice', npcId: npc.id, optionId: opt.id });
-    if (!opt.gains.some((g) => g.kind === 'travel' || g.kind === 'companionPick')) say(ctx, `${def.name}: ${opt.label}.`);
+    if (!opt.gains.some((g) => g.kind === 'travel' || g.kind === 'companionPick' || g.kind === 'recruit' || g.kind === 'duel')) say(ctx, `${def.name}: ${opt.label}.`);
     return;
   }
   npc.used = true;
@@ -2537,6 +2574,49 @@ function refreshMate(s: GameState): void {
   ally.power = st.power;
   ally.defense = st.defense + ((ally.guard ?? 0) > 0 ? BALANCE.protectedDefense : 0);
   ally.hp = gain > 0 ? ally.hp + gain : Math.min(ally.hp, ally.maxHp);
+}
+
+// ----- Reclutamiento (Hito 7.4): los otros shinobi se ganan por el camino -----
+
+/** El shinobi queda disponible en la posada. Si lo conocías por un PNJ del mapa, ese PNJ se marcha hacia la aldea. */
+function unlockHero(ctx: Ctx, hero: Affinity): void {
+  const w = ctx.state.world;
+  if (!w || w.heroes.includes(hero)) return;
+  w.heroes.push(hero);
+  ctx.events.push({ type: 'HeroUnlocked', hero });
+  say(ctx, `${heroFor(hero).name} puede acompañarte: búscalo en la posada de Hotaru.`);
+  refreshInn(ctx);
+}
+
+/** Convences, liberas o pagas a un shinobi: se une a tu causa y su PNJ desaparece del sector. */
+function recruitHero(ctx: Ctx, hero: Affinity, npc: Npc): void {
+  ctx.state.npcs = ctx.state.npcs.filter((n) => n.id !== npc.id);
+  ctx.events.push({ type: 'Dialogue', id: `${recruitKind(hero)}_ok` });
+  unlockHero(ctx, hero);
+}
+
+/** Aceptas el duelo: el shinobi ocupa su sitio como rival (con la fuerza que toca a este piso) y te ataca. */
+function startDuel(ctx: Ctx, hero: Affinity, npc: Npc): void {
+  const s = ctx.state;
+  const def = getEnemy(rivalKind(hero));
+  if (!def) return;
+  s.npcs = s.npcs.filter((n) => n.id !== npc.id);
+  const st = rivalStats(s.floor);
+  const rival: Enemy = { ...createEnemy(def, `enemy-rival-${hero}`, { ...npc.pos }, s.floor), maxHp: st.maxHp, hp: st.maxHp, power: st.power, defense: st.defense };
+  s.enemies.push(rival);
+  alertEnemy(ctx, rival);
+  ctx.events.push({ type: 'DuelStarted', hero, enemyId: rival.id });
+  say(ctx, `${heroFor(hero).name} desenvaina: ¡el duelo ha empezado!`);
+}
+
+/** Cae el rival: reconoce tu fuerza, te deja un obsequio y se une a ti. */
+function winDuel(ctx: Ctx, e: Enemy): void {
+  const hero = rivalHeroOf(e.kind);
+  if (!hero) return;
+  placeDrop(ctx.state, e.pos, 'moneda', BALANCE.echoLoot.coins);
+  placeDrop(ctx.state, e.pos, 'esquirla', BALANCE.echoLoot.shards);
+  ctx.events.push({ type: 'Dialogue', id: `${recruitKind(hero)}_ok` });
+  unlockHero(ctx, hero);
 }
 
 /** Pone al compañero junto al jugador (si hay sitio) con la vida indicada. */
@@ -3820,6 +3900,15 @@ export function applyDebug(state: GameState, action: DebugAction): { state: Game
         w.unlocked = ZONES.map((z) => z.id);
         refreshVillage(ctx);
         say(ctx, '[debug] Todas las zonas abiertas en el cartel.');
+      }
+      break;
+    }
+    case 'unlockHeroes': {
+      const w = s.world;
+      if (w) {
+        for (const a of AFFINITIES) if (a !== p.affinity && !w.heroes.includes(a)) w.heroes.push(a);
+        refreshInn(ctx);
+        say(ctx, '[debug] Todos los shinobi esperan en la posada.');
       }
       break;
     }

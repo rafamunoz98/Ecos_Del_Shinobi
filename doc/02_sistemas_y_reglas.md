@@ -291,3 +291,11 @@ Detalle de diseño en `14_hito7_mundo_aldea_circulo.md` §11. Resumen de reglas 
 
 ## 18. Modo debug
 `?debug` crea la partida con `debug: true` (`GameState.debug = { god }`, `null` en una partida normal) y activa un panel de atajos que llama a `applyDebug(state, DebugAction)`; la partida debug no se guarda ni sobrescribe la real. Ver `14_hito7_mundo_aldea_circulo.md` §12.
+
+## 19. Reclutar compañeros (Hito 7.4)
+Diseño completo en `14_hito7_mundo_aldea_circulo.md` §13. Reglas del núcleo:
+- `world.heroes` = héroes que pueden acompañarte; **vacía** al empezar (las partidas antiguas conservan los cinco). Candidatos de la posada = `world.heroes` menos el tuyo.
+- Cada héroe tiene **un encuentro fijo** (`RECRUITS` en `content/recruits.ts`) y un método: `talk` (una respuesta correcta entre tres), `duel` (acepta → su rival `rival_<héroe>` aparece alerta; vencerlo lo recluta y suelta `BALANCE.echoLoot`), `rescue` (cortar las ataduras), `gift` (3 esquirlas o 40 monedas) y `pay` (30 monedas, en la aldea tras completar el Umbral).
+- **Dónde**: `descend` pide al generador los reclutas de ese piso (`recruitsOnFloor`: nunca arena ni jefe, nunca el tuyo ni uno ya reclutado); `refreshInn` pone al visitante de la aldea (`recruitsInVillage`). Un recluta pendiente reaparece al repetir la zona.
+- El rival del duelo es `summoned` y `noLoot`: **no cuenta** para despejar el sector ni da el botín normal; sus estadísticas dependen del piso (`rivalStats`).
+- Eventos `HeroUnlocked` (aviso y, en la aldea, guardado) y `DuelStarted`. Las respuestas equivocadas de una charla gastan un turno y no desbloquean nada; no hay forma de quedarse sin reclutarlo: se puede volver a hablar, o repetir la zona.

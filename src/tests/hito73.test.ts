@@ -3,14 +3,21 @@ import { companionKind } from '../content/allies';
 import { BALANCE } from '../content/balance';
 import { companionStatsOf, mateSlotOf, newCompanion } from '../content/companions';
 import { VILLAGE_NPCS, companionOptionId, COMPANION_NONE } from '../content/story';
-import { applyCommand } from '../core/engine';
+import { AFFINITIES } from '../content/affinities';
+import { applyCommand, initVillage } from '../core/engine';
 import { createGame, SCHEMA_VERSION } from '../core/newGame';
 import type { Affinity, Command, CompanionOrders, GameState, Vec } from '../core/types';
 import { makeGame } from './helpers';
 
 // ---------- Utilidades ----------
 
-const village = (seed = 5, affinity: Affinity = 'ascua'): GameState => createGame({ seed, affinity, world: true });
+/** Una aldea con todos los shinobi ya conocidos (el reclutamiento se prueba en hito74.test.ts). */
+const village = (seed = 5, affinity: Affinity = 'ascua'): GameState => {
+  const s = createGame({ seed, affinity, world: true });
+  if (s.world) s.world.heroes = [...AFFINITIES];
+  initVillage(s);
+  return s;
+};
 const run = (s: GameState, cmd: Command): GameState => {
   const r = applyCommand(s, cmd);
   expect(r.ok, `${cmd.type}: ${r.message ?? ''}`).toBe(true);

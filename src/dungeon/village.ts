@@ -106,6 +106,9 @@ const KEEP = new Set(['@', 'V', 'W', 'P', 'm', 'F', 'b', 'K', 'I']);
 /** El mismo plano reducido a lo que ve el motor: pared, suelo, arbustos y personajes. */
 export const VILLAGE_TERRAIN_ROWS: readonly string[] = VILLAGE_ROWS.map((row) => [...row].map((ch) => (KEEP.has(ch) ? ch : BLOCKING.has(ch) ? '#' : '.')).join(''));
 
+/** Casilla de la plaza donde espera el visitante que se puede contratar en la aldea (ver content/recruits). */
+export const VISITOR_SPOT = { x: 24, y: 12 } as const;
+
 export function villageLevel(): GeneratedLevel {
   const l = levelFromRoom(VILLAGE_TERRAIN_ROWS);
   return {

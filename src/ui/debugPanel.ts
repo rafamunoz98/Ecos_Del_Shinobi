@@ -77,7 +77,7 @@ export class DebugPanel {
       const z = ZONES.find((q) => q.id === this.zoneSel.value);
       if (z) this.onAction({ kind: 'goto', zone: z.id, floor: Number(this.floorSel.value) });
     });
-    this.worldBox = group('Mundo', act('Abrir todas las zonas', { kind: 'unlockZones' }), act('Ir a la aldea', { kind: 'goto', zone: null }), this.zoneSel, this.floorSel, go);
+    this.worldBox = group('Mundo', act('Abrir todas las zonas', { kind: 'unlockZones' }), act('Reclutar a todos', { kind: 'unlockHeroes' }), act('Ir a la aldea', { kind: 'goto', zone: null }), this.zoneSel, this.floorSel, go);
 
     const sector = group(
       'Sector',

@@ -1,4 +1,5 @@
 import { isEchoKind } from '../content/echo';
+import { RECRUITS, isRecruitKind, recruitHeroOf } from '../content/recruits';
 import { isCaptiveKind } from '../content/story';
 import type { GameState } from './types';
 
@@ -13,6 +14,13 @@ export function floorHints(s: GameState): string[] {
   if (s.enemies.some((e) => isEchoKind(e.kind))) out.push('Sientes un eco de ti mismo en este sector: la cripta recuerda a quien cayó antes. Vencerlo libera lo que llevaba.');
   if (s.map.tiles.includes('secret')) out.push('Este sector se siente misterioso: algo se esconde tras estas paredes. Busca con calma (tecla H) por los rincones.');
   if (s.npcs.some((n) => isCaptiveKind(n.kind))) out.push('Hay un prisionero atado en este sector. Si lo liberas, te acompañará (solo puedes llevar a un compañero).');
+  // Un shinobi que quiere unirse (mundo por zonas): se avisa sin decir cómo se le convence.
+  for (const n of s.npcs) {
+    const hero = recruitHeroOf(n.kind);
+    if (!hero || !isRecruitKind(n.kind)) continue;
+    const how = { talk: 'Quizá quiera hablar contigo.', duel: 'Parece buscar pelea.', rescue: 'Está atado y vigilado.', gift: 'Parece necesitar algo.', pay: 'Se ofrece a quien pague.' }[RECRUITS[hero].method];
+    out.push(`Hay alguien en este sector que quizá se una a ti. ${how}`);
+  }
   return out;
 }
 

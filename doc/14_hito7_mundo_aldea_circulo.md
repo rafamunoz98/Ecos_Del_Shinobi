@@ -1,6 +1,6 @@
 # Hito 7 — Mundo por zonas, aldea con checkpoint, el Círculo y un plantel mucho mayor
 
-> Estado: **diseño + entregas 7.1, 7.2 y 7.3 implementadas** (mundo y aldea, zonas largas con pisos de jefe, modo debug y compañeros). Nace de lo que pidió el jugador el 10-11 de diciembre de 2026. Todo es original: los arquetipos se inspiran en los de *Naruto* (clones, linajes oculares, espacio-tiempo, experimentos, marionetistas, taijutsu, copia, agua de largo alcance frente a espadachín tanque), pero los nombres, diseños y técnicas son propios. El plantel es **datos** (`content/characters.ts`): cambiar un nombre o un aspecto después es barato.
+> Estado: **diseño + entregas 7.1, 7.2, 7.3 y 7.4 implementadas** (mundo y aldea, zonas largas con pisos de jefe, modo debug, compañeros y reclutamiento por el camino). Nace de lo que pidió el jugador el 10-11 de diciembre de 2026. Todo es original: los arquetipos se inspiran en los de *Naruto* (clones, linajes oculares, espacio-tiempo, experimentos, marionetistas, taijutsu, copia, agua de largo alcance frente a espadachín tanque), pero los nombres, diseños y técnicas son propios. El plantel es **datos** (`content/characters.ts`): cambiar un nombre o un aspecto después es barato.
 
 ## 1. Qué cambia respecto al juego lineal
 
@@ -24,9 +24,9 @@ El modo lineal sigue existiendo en el núcleo (lo usan las pruebas y `?linear`),
 | `umbral` | Bosque del Umbral | pisos 1–5 + arena (6) | bosque oscuro | 1ª — Sōkan, Predicador Hueco | empezar |
 | `raices` | Raíces Hundidas | pisos 7–12 + arena (13) | raíces y cuevas | 2ª — Yūgiri, el Hilo Roto | vencer a Sōkan |
 | `ceniza` | Santuario de Ceniza | por renumerar | ceniza y brasas | 3ª — *por diseñar* (7.2) | vencer a Yūgiri |
-| `canteras` | Canteras del Trueno Mudo | por renumerar | minas y tormenta | 4ª — Raikō, el Sordo | 7.4 |
-| `marea` | Santuario de la Marea Negra | por renumerar | canales y compuertas | 5ª — Gyōkō, Espada de la Marea Negra | 7.4 |
-| `observatorio` | Observatorio de Ceniza | por renumerar | ruinas astrales | 6ª — Hōshi, la Observadora | 7.4 |
+| `canteras` | Canteras del Trueno Mudo | por renumerar | minas y tormenta | 4ª — Raikō, el Sordo | 7.7 |
+| `marea` | Santuario de la Marea Negra | por renumerar | canales y compuertas | 5ª — Gyōkō, Espada de la Marea Negra | 7.7 |
+| `observatorio` | Observatorio de Ceniza | por renumerar | ruinas astrales | 6ª — Hōshi, la Observadora | 7.7 |
 
 Ideas para después (estilo PMD): destinos **no hostiles** (aldeas vecinas, un mercado nocturno), zonas bifurcadas (elegir entre dos caminos), eventos temporales y un volcán de final de juego.
 
@@ -81,7 +81,7 @@ Se guarda en el navegador un **perfil** (`ecos_del_shinobi.profile.v1`): héroes
 
 ## 8. Cambio técnico pendiente: personaje ≠ afinidad
 
-Hoy `Player.affinity` hace de **elemento** y de **identificador de personaje** a la vez (5 héroes = 5 afinidades). Con quince personajes hay que separarlos: `Player.hero: string` (id del personaje, para kit, pasiva, retrato y arte) y `Player.affinity` (el elemento, para el ciclo fuerte/débil). Se hará en 7.4 junto con los primeros personajes nuevos; el estado guardado sube de versión de esquema. Mientras tanto, el compañero guarda el id del héroe en su campo `affinity`, por lo que seguirá funcionando al separarlo.
+Hoy `Player.affinity` hace de **elemento** y de **identificador de personaje** a la vez (5 héroes = 5 afinidades). Con quince personajes hay que separarlos: `Player.hero: string` (id del personaje, para kit, pasiva, retrato y arte) y `Player.affinity` (el elemento, para el ciclo fuerte/débil). Se hará en 7.6 junto con los primeros personajes nuevos; el estado guardado sube de versión de esquema. Mientras tanto, el compañero guarda el id del héroe en su campo `affinity`, por lo que seguirá funcionando al separarlo.
 
 ## 9. Hitos
 
@@ -90,10 +90,11 @@ Hoy `Player.affinity` hace de **elemento** y de **identificador de personaje** a
 | **7.1** | Capa de mundo: aldea, cartel del mundo, zonas 1–2, viaje, regreso tras el jefe, **checkpoint con guardado y Continuar**, penalización por caer, estética por zona | **hecho** |
 | **7.2** | Zonas largas (5 + arena, 6 + arena), **piso propio para cada jefe**, Clon de Sombra colocable, menos armas cuerpo a cuerpo, arrojadizas con más alcance y rotura, **aldea con aspecto de aldea** y **modo debug** (`?debug`) | **hecho** |
 | **7.3** | **Compañeros**: posada, órdenes, equipo, pociones y carcaj, baúl de la aldea (§11) | **hecho** |
-| **7.4** | El Círculo: lore y diálogos, 3ª zona y 3ª Campana, recompensas de jefe (técnica / arma), mercader que **compra** y mesa de **encantamientos** | pendiente |
-| **7.5** | Perfil y desbloqueos, hazañas, tarjetas veladas (la lista `world.heroes` ya existe y hoy contiene los cinco héroes), `Player.hero`, 3–4 personajes nuevos (Kazan, Tsumugi, Gōdō, Sazanami) con arte propio | pendiente |
-| **7.6** | Resto del plantel, encuentros de historia con diálogo, zonas 4–6 (Canteras, Marea, Observatorio) y Ecos/pactos | pendiente |
-| **7.7** | Pantalla propia del mapa del mundo con ilustraciones, modo clásico, equilibrio general | pendiente |
+| **7.4** | **Reclutamiento**: los compañeros se ganan por el camino (hablar, duelo, rescate, entrega, pago) y la posada da rumores (§13) | **hecho** |
+| **7.5** | El Círculo: lore y diálogos, 3ª zona y 3ª Campana, recompensas de jefe (técnica / arma), mercader que **compra** y mesa de **encantamientos** | pendiente |
+| **7.6** | Perfil permanente y desbloqueos de personajes **jugables**, hazañas, tarjetas veladas, `Player.hero`, 3–4 personajes nuevos (Kazan, Tsumugi, Gōdō, Sazanami) con arte propio y su forma de reclutarlos | pendiente |
+| **7.7** | Resto del plantel, encuentros de historia con diálogo, zonas 4–6 (Canteras, Marea, Observatorio) y Ecos/pactos | pendiente |
+| **7.8** | Pantalla propia del mapa del mundo con ilustraciones, modo clásico, equilibrio general | pendiente |
 
 ## 10. Decisiones por defecto (a confirmar con el jugador)
 
@@ -104,7 +105,7 @@ Hoy `Player.affinity` hace de **elemento** y de **identificador de personaje** a
 
 ## 11. Compañeros (Hito 7.3)
 
-**Elegir.** En la **posada** de la aldea hablas con la posadera y eliges un compañero entre los héroes desbloqueados (`world.heroes`, hoy los cinco) salvo el tuyo, o «Ir sin compañero». Se queda contigo en todas las zonas, siempre a una casilla de ti (si se queda atrás más de 6 casillas, aparece a tu lado). Si cae, queda **derribado**: conserva su equipo y **se levanta con media vida al pasar al siguiente piso**; en la aldea y al rezar en el santuario se cura por completo. Si no ha caído, al bajar de piso recupera un cuarto de su vida máxima.
+**Elegir.** En la **posada** de la aldea hablas con la posadera y eliges un compañero entre los héroes desbloqueados (`world.heroes`: los que has reclutado, §13) salvo el tuyo, o «Ir sin compañero». Se queda contigo en todas las zonas, siempre a una casilla de ti (si se queda atrás más de 6 casillas, aparece a tu lado). Si cae, queda **derribado**: conserva su equipo y **se levanta con media vida al pasar al siguiente piso**; en la aldea y al rezar en el santuario se cura por completo. Si no ha caído, al bajar de piso recupera un cuarto de su vida máxima.
 
 **Estadísticas.** Su vida, kiro, poder y defensa se calculan cada turno a partir de **tu nivel** y de su equipo (`companionStatsOf`). Ignora los requisitos de Fuerza; las mejoras mágicas solo aportan poder o defensa.
 
@@ -129,3 +130,24 @@ Además, sin que se lo ordenes: **bebe** una poción de sanación si baja del 50
 
 Abre el juego con `?debug` (por ejemplo `index.html?debug&hero=ascua&seed=3`) y aparece una etiqueta «DEBUG» que abre (como la tecla **F2**) un panel de atajos: **invulnerabilidad**, curación total, +1/+5 niveles, +2 Fuerza, +500 monedas y llaves, **darse todo el equipo y los objetos**, **todas las técnicas** (una segunda afinidad completa), **abrir todas las zonas**, **saltar a cualquier zona o piso (incluida la arena del jefe)**, revelar el mapa, quitar enemigos y matar al jefe. Está pensado para probar sin jugar horas. Las **partidas en modo debug no se guardan** ni sobrescriben tu partida normal. En el núcleo, `GameState.debug` es `null` salvo que se pida (`createGame({ debug: true })`), y `applyDebug` aplica las acciones del panel; las pruebas lo cubren.
 
+## 13. Reclutar compañeros (Hito 7.4)
+
+**Idea.** Los otros shinobi no están en la posada desde el principio: se van conociendo según avanzas, **uno o dos por misión (zona)**, y cada uno se gana de una forma distinta. `world.heroes` (la lista de quienes pueden acompañarte) **empieza vacía** en una partida nueva y se guarda con la partida. El héroe que juegas nunca aparece como recluta, y las partidas antiguas conservan los cinco desbloqueados.
+
+| Héroe | Cómo | Dónde | Detalle |
+|---|---|---|---|
+| **Mizuna Aoyagi** (marea) | **Hablar** | Umbral, piso 3 | Tres respuestas a «¿por qué haces esto?»; solo la tercera («Para que la campana deje de dar miedo a quien vive aquí abajo») la convence. Las otras le arrancan una réplica y puedes volver a probar. |
+| **Tōma Shirasagi** (rayo) | **Duelo** | Umbral, piso 5 | Al aceptar, desenvaina: aparece su rival (vida `16+6·N`, poder `5+⌊N/2⌋`, defensa `1+⌊N/4⌋`, N = piso hasta 12), con sus técnicas y ya alerta. No cuenta para despejar el sector. Vencerlo lo recluta y suelta monedas y esquirlas. |
+| **Ren Sorae** (vendaval) | **Pagar** | Aldea, al completar el Umbral | Pasea por la plaza; 30 monedas por sus servicios. Si no te alcanza, vuelve cuando quieras. |
+| **Jūrō Kurobane** (ascua) | **Liberar** | Raíces, piso 4 (10 en total) | Atado en la sala más custodiada (como los prisioneros de siempre). Cortar las ataduras lo recluta. |
+| **Momoka Iwase** (piedra) | **Entregar** | Raíces, piso 6 (12 en total) | Pide 3 esquirlas de campana **o** 40 monedas; la ventana dice lo que te falta. |
+
+**Reglas comunes.** Nunca en pisos de jefe ni en el primer o segundo piso. El PNJ se coloca en la sala más tranquila (la custodiada en el rescate) usando una semilla propia (`9401 + i`), así que **el resto del sector es idéntico con o sin recluta** y nunca bloquea un paso (probado en 25 semillas). Al entrar, el registro avisa «Hay alguien en este sector que quizá se una a ti» con una pista de cómo (hablarle, desafiarlo…). Si no lo consigues, **vuelve a esperarte** al repetir la zona; deja de aparecer cuando se ha unido. Al unirse, el aviso «¡Nombre puede acompañarte! Búscalo en la posada» y, si es en la aldea, se guarda la partida.
+
+**Posada.** Ofrece «Llamar a …» solo para los reclutados, «Ir sin compañero» y, por cada uno aún sin conocer, «Preguntar por …»: la posadera cuenta **dónde se le ha visto** (zona y piso). Los rumores no gastan la opción.
+
+**Aspecto.** Los reclutas se dibujan con el arte de su héroe, de pie y con un globo sobre la cabeza (tres puntos: quiere hablar o tratar; **exclamación roja**: te desafiará); el prisionero, atado. El rival del duelo lleva un halo rojo. Aparecen en el minimapa en rosa.
+
+**Técnico.** Datos puros en `content/recruits.ts` (`RECRUITS`, `recruitsOnFloor`, `recruitsInVillage`, `rivalStats`); diálogos y PNJ `recluta_<héroe>` en `content/story.ts`; enemigos `rival_<héroe>` en `content/enemies.ts`. En el motor: ganancias `recruit` y `duel`, `unlockHero`, `startDuel`, `winDuel` y `refreshInn` (que **no** repone el género del mercader, a diferencia de `refreshVillage`). Eventos `HeroUnlocked` y `DuelStarted`. Acción de depuración `unlockHeroes` («Reclutar a todos»). `SCHEMA_VERSION` sigue en 16 (los campos nuevos son opcionales). Pruebas en `src/tests/hito74.test.ts`.
+
+**Lo que NO cambia todavía.** El jugador puede **jugar** con cualquiera de los cinco desde el principio; el perfil permanente que desbloquee héroes jugables es el Hito 7.6.

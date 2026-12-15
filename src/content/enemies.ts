@@ -2,6 +2,7 @@ import type { Affinity } from '../core/types';
 import { AFFINITIES } from './affinities';
 import { echoKind } from './echo';
 import { HEROES } from './heroes';
+import { rivalKind } from './recruits';
 
 /*
  * Enemigos. Tres familias:
@@ -251,6 +252,20 @@ for (const a of AFFINITIES) {
   ENEMIES[echoKind(a)] = E({
     id: echoKind(a), name: `Eco de ${HEROES[a].name}`, affinity: a, family: 'echo', maxHp: 30, power: 6, defense: 1, aggroRange: 11, xp: 25, behavior: 'melee', actionsPerTurn: 1, actEvery: 1, minFloor: 99, weight: 0,
     skills: ECHO_SKILLS[a],
+  });
+}
+
+// ---------- Rivales de los duelos de reclutamiento (ver content/recruits) ----------
+
+/**
+ * El shinobi que te reta a un duelo pelea con las habilidades de su afinidad. Cuenta como «convocado»: no entra en la cuenta que
+ * despeja el sector (aparece al aceptar el reto) y no suelta botín (se despide con un regalo al perder; ver `winDuel`).
+ * Su vida, poder y defensa los fija `rivalStats` según el piso.
+ */
+for (const a of AFFINITIES) {
+  ENEMIES[rivalKind(a)] = E({
+    id: rivalKind(a), name: HEROES[a].name, affinity: a, family: 'shinobi', maxHp: 30, power: 6, defense: 1, aggroRange: 14, xp: 20, behavior: 'melee', actionsPerTurn: 1, actEvery: 1, minFloor: 99, weight: 0,
+    noLoot: true, summoned: true, skills: ECHO_SKILLS[a],
   });
 }
 

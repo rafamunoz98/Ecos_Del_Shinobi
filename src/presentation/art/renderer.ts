@@ -1,4 +1,5 @@
 import { getEnemy } from '../../content/enemies';
+import { isRecruitKind } from '../../content/recruits';
 import { getTechnique, techniqueAffinity } from '../../content/techniques';
 import { getWeapon } from '../../content/weapons';
 import { beats } from '../../content/affinities';
@@ -1002,7 +1003,8 @@ export class WorldRenderer {
         y: n.pos.y,
         draw: () => {
           this.drawActor(ctx, n.pos.x + 0.5, n.pos.y + 0.5, 0, (c) => drawNpcFigure(c, n.kind, now, n.used));
-          if (!n.used && manhattan(n.pos, s.player.pos) <= 2 && this.visible.has(i)) this.speechBubble(ctx, n.pos.x + 0.5, n.pos.y - 0.12, now);
+          // Los reclutas llevan su propio globo siempre visible (ver `drawRecruit`).
+          if (!n.used && !isRecruitKind(n.kind) && manhattan(n.pos, s.player.pos) <= 2 && this.visible.has(i)) this.speechBubble(ctx, n.pos.x + 0.5, n.pos.y - 0.12, now);
         },
       });
     }

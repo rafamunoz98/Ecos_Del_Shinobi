@@ -5,6 +5,7 @@ import { mixSeed, Rng } from '../core/rng';
 import { BOSS_BY_FLOOR, BOSS_FLOORS, BOSS_ID, ENEMIES } from '../content/enemies';
 import { GROUND_LOOT, MANUAL_FUSION, MANUAL_ITEM, VAULT_EXTRAS, VAULT_GEAR, coinAmount, lootTableFor, type LootEntry } from '../content/items';
 import { echoKind, echoStats, ECHO_FLOORS, type EchoRecord } from '../content/echo';
+import { RECRUITS, recruitKind } from '../content/recruits';
 import { ALTAR_KIND, NPC_BY_FLOOR, altarOffer, captiveKind, notesForFloor } from '../content/story';
 import type { Affinity, ChallengeKind, Chest, Drop, Enemy, GameMap, Hazard, Npc, Scroll, TerrainKind, Vec } from '../core/types';
 import { arenaLevel } from './arena';
@@ -72,6 +73,8 @@ export interface LevelParams {
   companion?: Affinity;
   /** Eco de la expedición anterior que espera en este sector (solo se pasa donde toca: ver `echoFloorOf`). */
   echo?: EchoRecord;
+  /** Shinobi que esperan en este sector para unirse a ti (mundo por zonas; ver `recruitsOnFloor`). */
+  recruits?: readonly Affinity[];
   /** Repetición de una zona ya completada: sin los objetos garantizados de la primera vez (sanación, Fuerza, cámara oculta). */
   revisit?: boolean;
   /** Piso propio del jefe (mundo por zonas): una arena fija con el jefe `bossId` y nada más. Sin esto, el jefe vive en un sector normal. */
@@ -777,6 +780,14 @@ function carveNook(rng: Rng, map: GameMap, rooms: Room[], bossRoom: Room | null,
  * resto del sector ni su aleatoriedad (usa su propia semilla). Nunca corta el camino: se comprueba la conectividad.
  */
 function placeCaptive(level: GeneratedLevel, rng: Rng, affinity: Affinity): void {
+  placeNpcInRoom(level, rng, captiveKind(affinity), true);
+}
+
+/**
+ * Deja un PNJ en una sala que no sea la de entrada ni la de salida, sin cortar ningún paso. Con `guarded` elige la sala con más
+ * enemigos (un prisionero); si no, la más tranquila (alguien con quien hablar, un duelo a solas).
+ */
+function placeNpcInRoom(level: GeneratedLevel, rng: Rng, kind: string, guarded: boolean): void {
   const map = level.map;
   const taken = new Set<number>();
   for (const e of level.enemies) taken.add(idx(map, e.pos));
@@ -790,7 +801,7 @@ function placeCaptive(level: GeneratedLevel, rng: Rng, affinity: Affinity): void
   const rooms = level.rooms
     .filter((r) => !inRoom(r, level.playerStart) && !inRoom(r, level.exit) && r.w >= 3 && r.h >= 3)
     .map((r) => ({ r, guards: level.enemies.filter((e) => inRoom(r, e.pos)).length, tie: rng.next() }))
-    .sort((a, b) => b.guards - a.guards || a.tie - b.tie);
+    .sort((a, b) => (guarded ? b.guards - a.guards : a.guards - b.guards) || a.tie - b.tie);
   const total = reachableCount(map, level.playerStart);
   for (const { r } of rooms) {
     const cells: Vec[] = [];
@@ -799,7 +810,7 @@ function placeCaptive(level: GeneratedLevel, rng: Rng, affinity: Affinity): void
       const i = idx(map, c);
       if (taken.has(i) || map.tiles[i] !== 'floor') continue;
       if (reachableCount(map, level.playerStart, new Set([i])) !== total - 1) continue; // taparía un paso
-      level.npcs.push({ id: `npc-cautivo-${level.npcs.length}`, kind: captiveKind(affinity), pos: c, used: false });
+      level.npcs.push({ id: `npc-${kind.replace('_', '-')}-${level.npcs.length}`, kind, pos: c, used: false });
       return;
     }
   }
@@ -858,6 +869,10 @@ export function generateLevel(params: LevelParams): GeneratedLevel {
       for (const n of level.npcs) if (n.kind === ALTAR_KIND) n.offer = altarOffer(altarRng);
       if (params.echo && !(params.boss ?? false)) placeEcho(level, new Rng(mixSeed(params.seed, params.floor, attempt + 9201)), params.echo, params.floor);
       if (params.companion && !(params.boss ?? false)) placeCaptive(level, new Rng(mixSeed(params.seed, params.floor, attempt + 9101)), params.companion);
+      // Los shinobi que esperan para unirse a ti: cada uno con su propia semilla, después de todo lo demás.
+      if (params.recruits && !(params.boss ?? false)) {
+        params.recruits.forEach((a, i) => placeNpcInRoom(level, new Rng(mixSeed(params.seed, params.floor, attempt + 9401 + i)), recruitKind(a), RECRUITS[a].method === 'rescue'));
+      }
       return level;
     }
   }

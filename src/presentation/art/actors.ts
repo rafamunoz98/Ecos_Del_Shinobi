@@ -382,6 +382,7 @@ export function drawEnemy(ctx: Ctx, kind: string, o: EnemyPose): void {
       break;
     default:
       if (kind.startsWith('eco_') && Object.hasOwn(HEROES, kind.slice(4))) echoOfHero(ctx, kind.slice(4) as Affinity, o);
+      else if (kind.startsWith('rival_') && Object.hasOwn(HEROES, kind.slice(6))) rivalHero(ctx, kind.slice(6) as Affinity, o);
       else if (!drawShinobiEnemy(ctx, kind, o)) stalker(ctx, o);
   }
   ctx.restore();
@@ -396,6 +397,16 @@ function echoOfHero(ctx: Ctx, a: Affinity, o: EnemyPose): void {
   ctx.fill();
   ctx.globalAlpha *= flick + 0.25;
   ctx.filter = 'grayscale(0.7) brightness(0.85)';
+  drawNinja(ctx, { ...o, dir: o.face === 1 ? 'right' : 'left', hero: HEROES[a] });
+  ctx.restore();
+}
+
+/** El shinobi de un duelo: el protagonista de esa afinidad, entero y con un resplandor rojo de desafío a sus pies. */
+function rivalHero(ctx: Ctx, a: Affinity, o: EnemyPose): void {
+  ctx.save();
+  ctx.fillStyle = radial(ctx, 0, 0.12, 0.04, 0.55, 'rgba(214,69,58,0.4)', 'rgba(214,69,58,0)');
+  circle(ctx, 0, 0.12, 0.55);
+  ctx.fill();
   drawNinja(ctx, { ...o, dir: o.face === 1 ? 'right' : 'left', hero: HEROES[a] });
   ctx.restore();
 }

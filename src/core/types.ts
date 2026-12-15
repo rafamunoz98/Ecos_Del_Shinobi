@@ -471,6 +471,10 @@ export type GameEvent =
   | { type: 'CompanionJoined'; allyId: string; affinity: Affinity }
   /** Eliges (o despides) al compañero en la posada: la interfaz pregunta qué equipo darle. */
   | { type: 'CompanionChosen'; affinity: Affinity | null }
+  /** Un shinobi queda disponible como compañero en la posada (lo has convencido, liberado, vencido o pagado). */
+  | { type: 'HeroUnlocked'; hero: Affinity }
+  /** Aceptas el duelo: el shinobi se planta delante de ti como rival. */
+  | { type: 'DuelStarted'; hero: Affinity; enemyId: string }
   /** Tu compañero lanza una arrojadiza. */
   | { type: 'MateThrew'; itemId: string; from: Vec; to: Vec; hit: boolean }
   /** Tu compañero usa una técnica (`from` es donde está; `cells` las casillas que alcanza). */
@@ -573,6 +577,8 @@ export type DebugAction =
   | { kind: 'giveAll' }
   | { kind: 'allTechniques' }
   | { kind: 'unlockZones' }
+  /** Todos los shinobi quedan disponibles como compañeros en la posada. */
+  | { kind: 'unlockHeroes' }
   /** Salta a una zona y sector (`floor` es el número global del sector); `zone: null` = la aldea. */
   | { kind: 'goto'; zone: string | null; floor?: number }
   | { kind: 'clearEnemies' }
