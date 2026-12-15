@@ -6,6 +6,7 @@ import { rivalKind } from './recruits';
 import { CAMPAIGN_BOSSES, CAMPAIGN_SUMMONS } from './campaign_bosses';
 import { CAMPAIGN_ENEMIES } from './campaign_enemies';
 import { NAMED_ENEMIES } from './quest_enemies';
+import { GRAN_ECO } from './finale';
 import { ECO_BOSSES, ECO_OBJECTS } from './ecos_bosses';
 
 /*
@@ -240,7 +241,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   }),
 };
 
-Object.assign(ENEMIES, CAMPAIGN_ENEMIES, CAMPAIGN_BOSSES, CAMPAIGN_SUMMONS, ECO_BOSSES, ECO_OBJECTS, NAMED_ENEMIES);
+Object.assign(ENEMIES, CAMPAIGN_ENEMIES, CAMPAIGN_BOSSES, CAMPAIGN_SUMMONS, ECO_BOSSES, ECO_OBJECTS, NAMED_ENEMIES, { [GRAN_ECO.id]: GRAN_ECO });
 
 /** Jefe que guarda el final de cada zona (sector → enemigo). El sector del jefe tiene la salida sellada mientras viva. */
 export const BOSS_BY_FLOOR: Record<number, string> = { 3: 'sokan_predicador', 6: 'yugiri_hilo_roto' };

@@ -13,6 +13,8 @@ import { ECO_DIALOGUES, ECO_NPCS, ECO_RELICS } from './ecos';
 import { CAMPAIGN_DIALOGUES, CAMPAIGN_NOTES, CAMPAIGN_NPCS, CAMPAIGN_NPC_BY_FLOOR, CAMPAIGN_RELICS } from './campaign_story';
 import { VILLAGE_NAME, ZONES, travelOptionId } from './world';
 import { QUESTS, objectiveText, questOptionIds, rewardsText } from './quests';
+import { BELL_KIND, FINALE_DIALOGUES, FINALE_RELICS } from './finale';
+import { ENDING_ORDER, ENDINGS } from './endings';
 
 export interface DialogueDef {
   id: string;
@@ -112,8 +114,8 @@ export const DIALOGUES: Record<string, DialogueDef> = {
     id: 'fin_campana',
     speaker: 'Cartel del mundo',
     lines: [
-      'Las nueve Campanas del Círculo han callado. El rastro de la Noche de las Mil Campanas termina aquí.',
-      'Las zonas siguen abiertas: repítelas para entrenar, reunir equipo y buscar lo que aún no has encontrado.',
+      'Las nueve Campanas del Círculo han callado y la historia de la Noche de las Mil Campanas ha tenido su final.',
+      'El mundo sigue abierto: repite zonas para entrenar, cobra los encargos que te falten, busca los Ecos que aún no decidiste y vuelve a la Campana Mayor para ver los otros desenlaces.',
     ],
   },
   eco_derrota: {
@@ -271,7 +273,9 @@ export type Gain =
   /** Tablón de encargos: aceptar, cobrar o consultar el avance de un encargo. */
   | { kind: 'questAccept'; id: string }
   | { kind: 'questClaim'; id: string }
-  | { kind: 'questStatus'; id: string };
+  | { kind: 'questStatus'; id: string }
+  /** La Campana Mayor: eliges cómo acaba la historia (ver content/endings). */
+  | { kind: 'ending'; id: string };
 
 /** Coste de una opción. `kiro: 'all'` gasta todo el kiro actual (exige al menos `minKiro`). */
 export interface Cost {
@@ -668,6 +672,17 @@ for (const a of AFFINITIES) {
   };
 }
 
+NPCS[BELL_KIND] = {
+  id: BELL_KIND,
+  name: 'La Campana Mayor',
+  kindLabel: 'La decisión final',
+  introId: 'campana_intro',
+  afterId: 'campana_despues',
+  // Una opción por desenlace; el motor bloquea las que piden algo que aún no has hecho (ver endingAvailable).
+  options: ENDING_ORDER.map((id): NpcOption => ({ id, label: ENDINGS[id].option.label, description: ENDINGS[id].option.description, gains: [{ kind: 'ending', id }] })),
+};
+Object.assign(DIALOGUES, FINALE_DIALOGUES);
+
 export function getNpc(kind: string): NpcDef | undefined {
   return Object.hasOwn(NPCS, kind) ? NPCS[kind] : undefined;
 }
@@ -824,7 +839,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
 };
 
-Object.assign(RELICS, CAMPAIGN_RELICS, ECO_RELICS);
+Object.assign(RELICS, CAMPAIGN_RELICS, ECO_RELICS, FINALE_RELICS);
 
 export function getRelic(id: string): RelicDef | undefined {
   return Object.hasOwn(RELICS, id) ? RELICS[id] : undefined;

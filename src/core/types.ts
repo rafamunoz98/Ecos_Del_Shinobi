@@ -531,6 +531,8 @@ export type GameEvent =
   | { type: 'QuestAccepted'; questId: string }
   | { type: 'QuestReady'; questId: string }
   | { type: 'QuestDone'; questId: string }
+  /** Se ha alcanzado un desenlace de la historia. */
+  | { type: 'EndingReached'; ending: string }
   | { type: 'NoteFound'; noteId: string }
   | { type: 'BossDefeated'; enemyId: string }
   | { type: 'EnemyDefeated'; enemyId: string }
@@ -580,6 +582,9 @@ export interface WorldState {
   quests?: Record<string, { status: 'active' | 'ready' | 'done'; progress: number }>;
   /** Mejoras de la aldea ganadas con encargos. */
   perks?: string[];
+  /** Desenlace elegido en la Campana Mayor (ver content/endings) y todos los que se han visto en esta partida. */
+  ending?: string;
+  endings?: string[];
 }
 
 /** Banderas del modo debug (la partida queda marcada: no se guarda ni cuenta). */

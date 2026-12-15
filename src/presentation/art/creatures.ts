@@ -456,6 +456,7 @@ export const CREATURES: Record<string, CreatureSpec> = {
   primordial_tronante: { body: 'quad', c1: '#7a8ad8', c2: '#1c2260', glow: '#fff06a', sparks: true, cracks: true, horns: true, scale: 1.6 },
   primordial_marejal: { body: 'serpent', c1: '#2e5a6a', c2: '#07161c', glow: '#4fe0d0', sparks: true, scale: 1.65 },
   primordial_lumbrel: { body: 'jelly', c1: '#c0c8ff', c2: '#3a3a8a', glow: '#fff2b8', cyclops: true, scale: 1.55 },
+  gran_eco: { body: 'golem', c1: '#efe6c8', c2: '#2a2438', glow: '#fff2b0', cracks: true, horns: true, sparks: true, scale: 2.1 },
   primordial_sordal: { body: 'golem', c1: '#4a4a56', c2: '#0e0e16', glow: '#e8e2d0', cracks: true, cyclops: true, horns: true, scale: 1.7 },
 };
 

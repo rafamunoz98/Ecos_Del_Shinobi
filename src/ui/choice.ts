@@ -105,7 +105,7 @@ export class ChoiceBox {
       b.addEventListener('click', () => this.pick(i));
       list.append(b);
     });
-    panel.append(list, h('div', 'menu-foot', '1-4 o clic: elegir · Esc: cerrar sin elegir (puedes volver más tarde)'));
+    panel.append(list, h('div', 'menu-foot', `1-${Math.min(9, npcOptions(npc).length)} o clic: elegir · Esc: cerrar sin elegir (puedes volver más tarde)`));
     this.root.replaceChildren(panel);
     this.root.hidden = false;
   }

@@ -322,6 +322,7 @@ export function drawNpc(ctx: Ctx, kind: string, t: number, used: boolean): void 
   else if (kind === 'santuario_aldea') santuario(ctx, t);
   else if (kind === 'cartel_mundo') cartel(ctx);
   else if (kind === 'tablon_encargos') tablon(ctx, t);
+  else if (kind === 'campana_mayor') campanaMayor(ctx, t);
   else if (ecoOfFateKind(kind)) {
     // El Eco aquietado: la criatura, más pequeña y translúcida, flotando con calma.
     const eco = ecoOfFateKind(kind);
@@ -476,6 +477,59 @@ function santuario(ctx: Ctx, t: number): void {
   ctx.fillStyle = vGrad(ctx, -0.02, 0.2, '#f0c474', '#8a5a1e');
   ctx.fill();
   stroke(ctx, 0.045);
+  ctx.restore();
+}
+
+/** La Campana Mayor: una campana enorme de bronce con los nueve fragmentos del badajo brillando a su alrededor. */
+function campanaMayor(ctx: Ctx, t: number): void {
+  shadow(ctx, 0.36, 0.1, 0.5, 0.36);
+  ctx.save();
+  ctx.translate(0, Math.sin(t * 0.9) * 0.012 - 0.04);
+  // Halo.
+  glow(ctx, 0, -0.08, 0.62, '255,214,120', 0.45 + 0.15 * Math.sin(t * 2));
+  // Cuerpo: cúpula que se ensancha.
+  ctx.beginPath();
+  ctx.moveTo(-0.08, -0.4);
+  ctx.bezierCurveTo(-0.1, -0.5, 0.1, -0.5, 0.08, -0.4);
+  ctx.bezierCurveTo(0.2, -0.34, 0.2, -0.1, 0.3, 0.1);
+  ctx.lineTo(0.38, 0.22);
+  ctx.quadraticCurveTo(0, 0.3, -0.38, 0.22);
+  ctx.lineTo(-0.3, 0.1);
+  ctx.bezierCurveTo(-0.2, -0.1, -0.2, -0.34, -0.08, -0.4);
+  ctx.closePath();
+  ctx.fillStyle = vGrad(ctx, -0.45, 0.28, '#f2d27a', '#7a5a1c');
+  ctx.fill();
+  stroke(ctx, 0.04);
+  // Bandas de la campana.
+  ctx.strokeStyle = 'rgba(90,60,16,0.7)';
+  ctx.lineWidth = 0.018;
+  for (const y of [-0.12, 0.04, 0.17]) {
+    const w = 0.2 + (y + 0.12) * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(-w, y);
+    ctx.quadraticCurveTo(0, y + 0.04, w, y);
+    ctx.stroke();
+  }
+  // Grieta y badajo.
+  ctx.strokeStyle = 'rgba(40,24,6,0.85)';
+  ctx.lineWidth = 0.02;
+  ctx.beginPath();
+  ctx.moveTo(0.04, -0.3);
+  ctx.lineTo(0.0, -0.18);
+  ctx.lineTo(0.06, -0.06);
+  ctx.stroke();
+  ctx.fillStyle = '#fff2b0';
+  circle(ctx, 0, 0.26, 0.04);
+  ctx.fill();
+  // Fragmentos del badajo orbitando.
+  for (let i = 0; i < 9; i++) {
+    const a = t * 0.8 + (i / 9) * Math.PI * 2;
+    const x = Math.cos(a) * 0.44;
+    const y = -0.1 + Math.sin(a) * 0.12;
+    ctx.fillStyle = `rgba(255,236,160,${0.55 + 0.4 * Math.sin(t * 3 + i)})`;
+    circle(ctx, x, y, 0.022);
+    ctx.fill();
+  }
   ctx.restore();
 }
 

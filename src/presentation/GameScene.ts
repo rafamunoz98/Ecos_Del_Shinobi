@@ -4,7 +4,7 @@ import { echoFromState } from '../content/echo';
 import { clearEcho, loadEcho, saveEcho } from './echoStore';
 import { loadHero, saveHero } from './heroStore';
 import { loadSave, saveGame, summarize } from './saveStore';
-import { VILLAGE_NPCS, getNpc } from '../content/story';
+import { DIALOGUES, VILLAGE_NPCS, getNpc } from '../content/story';
 import { heroFor } from '../content/heroes';
 import { isPotion } from '../content/arcana';
 import { BALANCE } from '../content/balance';
@@ -25,6 +25,8 @@ import { CHARACTER_ORDER } from '../content/characters';
 import type { Affinity } from '../core/types';
 import { ChoiceBox } from '../ui/choice';
 import { ConfirmBox } from '../ui/confirm';
+import { EndingScreen } from '../ui/ending';
+import { ENDINGS, endingFacts, epilogueLines, type EndingId } from '../content/endings';
 import { ForgeBox } from '../ui/forge';
 import { ShopBox } from '../ui/shop';
 import { CompanionBox } from '../ui/companionBox';
@@ -138,6 +140,7 @@ export class GameScene extends Phaser.Scene {
   private readonly select = new CharacterSelect();
   private readonly pickBox = new PickBox();
   private readonly confirm = new ConfirmBox();
+  private readonly ending = new EndingScreen();
   private readonly chords = new DirectionChords((key) => this.handleKey(key));
   private travel: Travel | null = null;
   /** Búsqueda en curso: rondas que quedan (se repite sola hasta descubrir algo o que pase algo). */
@@ -305,6 +308,7 @@ export class GameScene extends Phaser.Scene {
     this.world.setHover(null);
     this.chords.clear();
     this.confirm.close();
+    this.ending.clear();
     this.hud.notice('');
     this.world.reset(this.state, now());
     this.menu.close();
@@ -350,7 +354,7 @@ export class GameScene extends Phaser.Scene {
 
   /** ¿Hay una ventana encima del mapa (menú, diálogo, tienda...)? */
   private get modalOpen(): boolean {
-    return this.menu.isOpen || this.dialogue.isOpen || this.select.isOpen || this.pickBox.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.companionBox.isOpen || this.chestBox.isOpen || this.confirm.isOpen;
+    return this.menu.isOpen || this.dialogue.isOpen || this.select.isOpen || this.pickBox.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.companionBox.isOpen || this.chestBox.isOpen || this.confirm.isOpen || this.ending.isOpen;
   }
 
   /** Reiniciar: si hay una expedición en marcha pregunta antes de abandonarla; sin nada que perder (turno 0 o ya terminada) reinicia sin más. */
@@ -371,6 +375,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Una tecla (física o de la cruceta táctil) ya en minúsculas. */
   private handleKey(key: string): void {
+    if (this.ending.onKey(key)) return;
     if (this.confirm.onKey(key)) return;
     // Música (M) y efectos (N) se pueden activar en cualquier momento, sin interrumpir un viaje ni una ventana.
     if (key === 'm') return void audio.toggleMusic();
@@ -752,6 +757,14 @@ export class GameScene extends Phaser.Scene {
       // Tras escuchar a la Peregrina se vuelve a su menú para seguir preguntando.
       const again = reopen && choiceOf ? () => this.choice.open(this.state, choiceOf.npcId) : undefined;
       this.dialogue.show(ev.id, talked ? open : again);
+    }
+    // Desenlace de la historia: el epílogo (con lo que fue de cada compañero y de tus decisiones) y la pantalla final.
+    const end = events.find((e): e is Extract<GameEvent, { type: 'EndingReached' }> => e.type === 'EndingReached');
+    if (end) {
+      const id = end.ending as EndingId;
+      DIALOGUES.ending_current = { id: 'ending_current', speaker: ENDINGS[id].title, lines: epilogueLines(id, endingFacts(this.state)) };
+      this.dialogue.show('ending_current', () => this.ending.open(id, this.state.world?.endings ?? [id]));
+      return;
     }
     // PNJ de la aldea ya presentado: no hay diálogo que mostrar, se abre directamente su menú.
     if (talked && !shown) {

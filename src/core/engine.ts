@@ -13,6 +13,8 @@ import { heroFor } from '../content/heroes';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { POTIONS, SCROLLS, getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
 import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
+import { endingAvailable, endingFacts, type EndingId } from '../content/endings';
+import { BELL_KIND, FINAL_BOSS_ID, GRAN_ECO_HP_PER_ECO, GRAN_ECO_ID } from '../content/finale';
 import { MAX_ACTIVE_QUESTS, QUESTS, availableQuests, getPerk, getQuest, hasPerk, huntFloor, killCounts, objectiveText, questBook, questOptionIds, questReady, questTarget, type QuestDef } from '../content/quests';
 import { COMPANION_NONE, VILLAGE_NPCS, companionOptionId, getNpc, getNote, npcOptions, rumorOptionId, type NpcOption } from '../content/story';
 import { isRecruitKind, isRivalKind, recruitHeroOf, recruitKind, recruitsInVillage, recruitsOnFloor, rivalHeroOf, rivalKind, rivalStats } from '../content/recruits';
@@ -453,6 +455,13 @@ export function optionBlocker(state: GameState, opt: NpcOption): string | null {
     if (!w) return 'Solo en el mundo por zonas.';
     if (questBook(w)[qa.id]) return 'Ya has aceptado este encargo.';
     if (Object.values(questBook(w)).filter((q) => q.status !== 'done').length >= MAX_ACTIVE_QUESTS) return `Ya llevas ${MAX_ACTIVE_QUESTS} encargos: cobra o cumple alguno antes.`;
+  }
+  const end = opt.gains.find((g): g is Extract<typeof g, { kind: 'ending' }> => g.kind === 'ending');
+  if (end) {
+    if (!state.world) return 'Solo en el mundo por zonas.';
+    const a = endingAvailable(end.id as EndingId, endingFacts(state));
+    if (!a.ok) return a.reason ?? 'No disponible.';
+    if (end.id === 'tanido' && state.enemies.some((e) => e.kind === GRAN_ECO_ID)) return 'El Gran Eco ya está despierto.';
   }
   const qc = opt.gains.find((g): g is Extract<typeof g, { kind: 'questClaim' }> => g.kind === 'questClaim');
   if (qc) {
@@ -1449,8 +1458,77 @@ function defeatBoss(ctx: Ctx, boss: Enemy): void {
     placeEcoFate(ctx, boss.pos, eco);
     return;
   }
+  // El Gran Eco cae: el camino del Tañido llega a su fin.
+  if (boss.kind === GRAN_ECO_ID) {
+    finishEnding(ctx, 'tanido');
+    return;
+  }
   placeMerchant(ctx, boss.pos);
+  // Ōkane cae: la Campana Mayor aguarda una decisión (y no hay afinidad nueva que elegir: la historia tiene prioridad).
+  if (boss.kind === FINAL_BOSS_ID && ctx.state.world) {
+    placeBell(ctx, boss.pos);
+    return;
+  }
   offerAffinity(ctx);
+}
+
+// ----- El desenlace (Hito 8.5) -----
+
+/** La Campana Mayor aparece cerca de donde cayó Ōkane (lejos de la salida) y espera una decisión. */
+function placeBell(ctx: Ctx, near: Vec): void {
+  const s = ctx.state;
+  if (s.npcs.some((n) => n.kind === BELL_KIND)) return;
+  const exit = s.map.tiles.indexOf('exit');
+  const exitPos = exit >= 0 ? { x: exit % s.map.width, y: Math.floor(exit / s.map.width) } : null;
+  const open = freeCellsAround(s, near, 8).filter((c) => terrainAt(s.map, c) === 'floor' && !equals(c, s.player.pos) && !s.drops.some((d) => equals(d.pos, c)) && npcAt(s, c) === undefined && !chestAt(s, c));
+  const apart = exitPos ? open.filter((c) => chebyshev(c, exitPos) > 2) : open;
+  const at = (apart.length > 0 ? apart : open)[0] ?? { ...near };
+  s.npcs.push({ id: 'npc-campana-mayor', kind: BELL_KIND, pos: at, used: false });
+  say(ctx, 'La Campana Mayor desciende hasta el suelo del campanario y espera tu decisión (acércate y habla con ella).');
+}
+
+/** Los Ecos liberados te acompañan en el combate final: uno cura, tres o más te protegen. */
+function finaleAid(ctx: Ctx): void {
+  const p = ctx.state.player;
+  const freed = Object.values(p.ecos ?? {}).filter((f) => f.fate === 'freed').length;
+  if (freed === 0) return;
+  applyStatus(p, 'regeneracion', 80);
+  if (freed >= 3) applyStatus(p, 'protegido', 80);
+  say(ctx, `Los ${freed} Ecos que liberaste responden desde lejos: ${freed >= 3 ? 'te curan y te protegen' : 'te curan'} durante el combate final.`);
+}
+
+/** Elegir el destino de la campana: los cuatro primeros cierran la historia; el Tañido despierta al Gran Eco. */
+function chooseEnding(ctx: Ctx, npc: Npc, id: EndingId): void {
+  const s = ctx.state;
+  if (id !== 'tanido') {
+    s.npcs = s.npcs.filter((n) => n.id !== npc.id);
+    finishEnding(ctx, id);
+    return;
+  }
+  const def = getEnemy(GRAN_ECO_ID);
+  if (!def) return;
+  s.npcs = s.npcs.filter((n) => n.id !== npc.id);
+  const held = Object.values(s.player.ecos ?? {}).filter((f) => f.fate !== 'freed').length;
+  const hp = Math.round(def.maxHp * (1 + GRAN_ECO_HP_PER_ECO * held));
+  const free = freeCellsAround(s, npc.pos, 4).filter((c) => terrainAt(s.map, c) === 'floor' && !equals(c, s.player.pos) && !enemyAt(s, c));
+  const at = free[0] ?? { ...npc.pos };
+  const big: Enemy = { ...createEnemy(def, 'enemy-gran-eco', at, s.floor), maxHp: hp, hp };
+  s.enemies.push(big);
+  s.floorEnemies += 1;
+  alertEnemy(ctx, big);
+  ctx.events.push({ type: 'EnemySummoned', enemyId: big.id, pos: { ...at } });
+  say(ctx, `Tañes la campana. ${held > 0 ? `Los ${held} Ecos que seguían sellados se arrancan de donde dormían` : 'Los Ecos que aún esperaban en sus cámaras'} y se funden bajo el campanario: ¡el Gran Eco despierta!`);
+  finaleAid(ctx);
+}
+
+/** Cierra la historia con ese desenlace: se anota, se avisa a la presentación y se abre la salida. */
+function finishEnding(ctx: Ctx, id: EndingId): void {
+  const w = ctx.state.world;
+  if (!w) return;
+  w.ending = id;
+  w.endings = [...new Set([...(w.endings ?? []), id])];
+  ctx.events.push({ type: 'EndingReached', ending: id });
+  say(ctx, 'La historia de la Noche de las Mil Campanas ha tenido su final. La salida del Campanario está abierta.');
 }
 
 // ----- Ecos Primordiales (Hito 8.4) -----
@@ -2377,6 +2455,7 @@ function descend(ctx: Ctx, fall = false): void {
   loadLevel(ctx, level, next, fall && !bossFloor ? landingSpot(ctx, level) : level.playerStart);
   say(ctx, fall ? `Aterrizas en el sector ${s.floor}.` : `Desciendes al sector ${s.floor}.`);
   placeQuestTargets(ctx);
+  if (bossFloor && zone?.final) finaleAid(ctx);
   if (!w && s.bossesDefeated > 0 && isBossFloor(s.floor - 1)) say(ctx, `El aire cambia: has entrado en ${zoneName(s.bossesDefeated)}.`);
   for (const h of [...floorHints(s), ...terrainHints(s)]) say(ctx, h);
 }
@@ -2471,6 +2550,11 @@ function completeZone(ctx: Ctx): void {
   if (z?.eco && !s.player.ecos?.[z.eco]) {
     say(ctx, `Te marchas sin decidir qué hacer con el Eco de ${z.bossName.split(',')[0]}: despertará de nuevo cuando vuelvas.`);
     returnToVillage(ctx);
+    return;
+  }
+  // Ōkane ha caído pero aún no has decidido qué hacer con la Campana Mayor: la historia no acaba hasta entonces.
+  if (z?.final && !w.ending && !w.cleared.includes(z.id)) {
+    say(ctx, 'La Campana Mayor aguarda tu decisión. No puedes marcharte sin responderle.');
     return;
   }
   if (z && !w.cleared.includes(z.id)) {
@@ -2863,6 +2947,9 @@ function applyOption(ctx: Ctx, npc: Npc, opt: NpcOption): void {
         break;
       case 'questStatus':
         say(ctx, questProgressText(ctx.state, g.id));
+        break;
+      case 'ending':
+        chooseEnding(ctx, npc, g.id as EndingId);
         break;
     }
   }
