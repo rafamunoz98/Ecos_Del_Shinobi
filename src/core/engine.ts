@@ -13,6 +13,7 @@ import { heroFor } from '../content/heroes';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { POTIONS, SCROLLS, getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
 import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
+import { MAX_ACTIVE_QUESTS, QUESTS, availableQuests, getPerk, getQuest, hasPerk, huntFloor, killCounts, objectiveText, questBook, questOptionIds, questReady, questTarget, type QuestDef } from '../content/quests';
 import { COMPANION_NONE, VILLAGE_NPCS, companionOptionId, getNpc, getNote, npcOptions, rumorOptionId, type NpcOption } from '../content/story';
 import { isRecruitKind, isRivalKind, recruitHeroOf, recruitKind, recruitsInVillage, recruitsOnFloor, rivalHeroOf, rivalKind, rivalStats } from '../content/recruits';
 import { ZONES, ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
@@ -446,6 +447,18 @@ export function optionBlocker(state: GameState, opt: NpcOption): string | null {
     if (eco.fate !== 'self' && eco.fate !== 'free' && !state.world?.heroes.includes(eco.fate)) return 'No está disponible.';
   }
   if (opt.gains.some((g) => g.kind === 'identify') && !hasUnidentified(p)) return 'No llevas nada sin identificar.';
+  const qa = opt.gains.find((g): g is Extract<typeof g, { kind: 'questAccept' }> => g.kind === 'questAccept');
+  if (qa) {
+    const w = state.world;
+    if (!w) return 'Solo en el mundo por zonas.';
+    if (questBook(w)[qa.id]) return 'Ya has aceptado este encargo.';
+    if (Object.values(questBook(w)).filter((q) => q.status !== 'done').length >= MAX_ACTIVE_QUESTS) return `Ya llevas ${MAX_ACTIVE_QUESTS} encargos: cobra o cumple alguno antes.`;
+  }
+  const qc = opt.gains.find((g): g is Extract<typeof g, { kind: 'questClaim' }> => g.kind === 'questClaim');
+  if (qc) {
+    const q = getQuest(qc.id);
+    if (!q || !state.world || !questReady(q, questBook(state.world)[qc.id], p)) return 'Aún no has cumplido este encargo.';
+  }
   return null;
 }
 
@@ -462,8 +475,9 @@ export interface UpgradeQuote {
 export function upgradeQuote(state: GameState, weaponId: string): UpgradeQuote {
   const level = weaponLevel(state.player, weaponId);
   const maxed = level >= BALANCE.forge.maxLevel;
-  const coins = maxed ? 0 : BALANCE.forge.coins[level];
-  const shards = maxed ? 0 : BALANCE.forge.shards[level];
+  const off = hasPerk(state.world, 'herreria_rebajada') ? 0.75 : 1;
+  const coins = maxed ? 0 : Math.max(1, Math.round(BALANCE.forge.coins[level] * off));
+  const shards = maxed ? 0 : Math.max(1, Math.round(BALANCE.forge.shards[level] * off));
   return { level, maxed, coins, shards, canCoins: !maxed && state.player.coins >= coins, canShards: !maxed && state.player.shards >= shards };
 }
 
@@ -1200,12 +1214,151 @@ function registerKill(ctx: Ctx, e: Enemy): void {
   gainXp(ctx, xpFor(e, s.floor));
   if (def?.summoned) return;
   s.floorKilled += 1;
+  questProgress(ctx, (q) => killCounts(q, e.kind) || (q.objective.kind === 'hunt' && q.objective.enemy === e.kind));
   if (!s.floorCleared && s.floorEnemies > 0 && s.floorKilled >= s.floorEnemies) {
     s.floorCleared = true;
     ctx.events.push({ type: 'FloorCleared', floor: s.floor });
     say(ctx, '¡Sector despejado!');
     gainXp(ctx, BALANCE.xp.clearBase + BALANCE.xp.clearPerFloor * s.floor);
+    questProgress(ctx, (q) => q.objective.kind === 'clear');
   }
+}
+
+// ---------- Encargos del tablón (Hito 8.2) ----------
+
+/** Pone al día lo que ofrece el tablón: aceptar los encargos nuevos, y consultar o cobrar los que ya llevas. */
+function refreshBoard(ctx: Ctx): void {
+  const s = ctx.state;
+  const w = s.world;
+  const board = s.npcs.find((n) => n.kind === VILLAGE_NPCS.tablon);
+  if (!w || !board) return;
+  const book = questBook(w);
+  const ready: string[] = [];
+  const doing: string[] = [];
+  for (const q of QUESTS) {
+    const st = book[q.id];
+    if (st && st.status !== 'done') (questReady(q, st, s.player) ? ready : doing).push(questReady(q, st, s.player) ? questOptionIds.claim(q.id) : questOptionIds.status(q.id));
+  }
+  board.offer = [...ready, ...doing, ...availableQuests(w).map((q) => questOptionIds.accept(q.id))];
+}
+
+function acceptQuest(ctx: Ctx, id: string): void {
+  const w = ctx.state.world;
+  const q = getQuest(id);
+  if (!w || !q) return;
+  (w.quests ??= {})[id] = { status: 'active', progress: 0 };
+  ctx.events.push({ type: 'QuestAccepted', questId: id });
+  say(ctx, `Encargo aceptado: ${q.title}. ${objectiveText(q)}.`);
+  refreshBoard(ctx);
+}
+
+/** Texto de cómo va un encargo (lo que se ve al consultarlo en el tablón). */
+function questProgressText(s: GameState, id: string): string {
+  const q = getQuest(id);
+  const st = s.world ? questBook(s.world)[id] : undefined;
+  if (!q || !st) return 'Ese encargo no está en curso.';
+  if (q.objective.kind === 'gather') return `${q.title}: llevas ${Math.min(s.player.inventory[q.objective.item] ?? 0, q.objective.count)}/${q.objective.count}. ${objectiveText(q)}.`;
+  return `${q.title}: ${Math.min(st.progress, questTarget(q))}/${questTarget(q)}. ${objectiveText(q)}.`;
+}
+
+/** Suma avance a los encargos activos de la zona actual que cumplan el predicado; al llegar a la meta quedan listos para cobrar. */
+function questProgress(ctx: Ctx, matches: (q: QuestDef) => boolean): void {
+  const w = ctx.state.world;
+  if (!w?.zone) return;
+  for (const q of QUESTS) {
+    const st = w.quests?.[q.id];
+    if (!st || st.status !== 'active' || q.zone !== w.zone || q.objective.kind === 'gather' || !matches(q)) continue;
+    st.progress += 1;
+    if (st.progress >= questTarget(q)) {
+      st.status = 'ready';
+      ctx.events.push({ type: 'QuestReady', questId: q.id });
+      say(ctx, `¡Encargo cumplido: ${q.title}! Vuelve al tablón de Hotaru a cobrarlo.`);
+    } else {
+      say(ctx, `Encargo «${q.title}»: ${st.progress}/${questTarget(q)}.`);
+    }
+  }
+}
+
+/** El shinobi de una cacería activa espera en su sector (también si repites la zona). */
+function placeQuestTargets(ctx: Ctx): void {
+  const s = ctx.state;
+  const w = s.world;
+  if (!w?.zone) return;
+  for (const q of QUESTS) {
+    if (q.zone !== w.zone || q.objective.kind !== 'hunt' || w.quests?.[q.id]?.status !== 'active' || huntFloor(q) !== s.floor) continue;
+    const def = getEnemy(q.objective.enemy);
+    if (!def || s.enemies.some((e) => e.kind === def.id)) continue;
+    const free = (c: Vec): boolean => terrainAt(s.map, c) === 'floor' && !enemyAt(s, c) && !chestAt(s, c) && !npcAt(s, c) && !equals(s.player.pos, c);
+    const far: Vec[] = [];
+    const near: Vec[] = [];
+    for (let y = 0; y < s.map.height; y++) {
+      for (let x = 0; x < s.map.width; x++) {
+        const c = { x, y };
+        if (free(c)) (manhattan(c, s.player.pos) >= 10 ? far : near).push(c);
+      }
+    }
+    const pool = far.length > 0 ? far : near;
+    if (pool.length === 0) continue;
+    const at = pool[Math.floor(rand(ctx) * pool.length)];
+    s.enemies.push(createEnemy(def, `enemy-quest-${q.id}`, at, s.floor));
+    s.floorEnemies += 1;
+    say(ctx, `${def.name} espera en este sector: es el objetivo del encargo «${q.title}».`);
+  }
+}
+
+/** Cobra un encargo cumplido: entrega la recompensa (las monedas, las piezas, las técnicas y las mejoras de la aldea). */
+function claimQuest(ctx: Ctx, id: string): void {
+  const s = ctx.state;
+  const p = s.player;
+  const w = s.world;
+  const q = getQuest(id);
+  if (!w || !q) return;
+  w.quests = { ...questBook(w), [id]: { status: 'done', progress: questTarget(q) } };
+  ctx.events.push({ type: 'QuestDone', questId: id });
+  say(ctx, `Encargo cobrado: ${q.title}.`);
+  for (const r of q.rewards) {
+    switch (r.kind) {
+      case 'coins':
+        collect(ctx, 'moneda', r.amount, 'Cobras', true);
+        break;
+      case 'shards':
+        collect(ctx, 'esquirla', r.amount, 'Cobras', true);
+        break;
+      case 'xp':
+        gainXp(ctx, r.amount);
+        break;
+      case 'gear':
+        collect(ctx, r.id, 1, 'Recibes', true);
+        break;
+      case 'item':
+        if (isArcana(r.id) && !p.known.includes(r.id)) p.known.push(r.id);
+        collect(ctx, r.id, r.count, 'Recibes', true);
+        break;
+      case 'technique': {
+        const tid = r.id === 'next' ? nextLearnable(p) : r.id;
+        if (tid && learnTechnique(ctx, tid)) break;
+        collect(ctx, 'esquirla', 4, 'No te queda nada que aprender: cobras', true);
+        break;
+      }
+      case 'stat':
+        if (r.stat === 'maxHp') {
+          p.maxHp += r.amount;
+          p.hp += r.amount;
+        } else if (r.stat === 'maxKiro') {
+          p.maxKiro += r.amount;
+          p.kiro += r.amount;
+        } else p[r.stat] += r.amount;
+        say(ctx, `+${r.amount} de ${{ maxHp: 'vida máxima', maxKiro: 'kiro máximo', power: 'poder', defense: 'defensa' }[r.stat]}.`);
+        break;
+      case 'perk': {
+        const perks = (w.perks ??= []);
+        if (!perks.includes(r.id)) perks.push(r.id);
+        say(ctx, `Mejora de la aldea: ${getPerk(r.id)?.name}. ${getPerk(r.id)?.description}`);
+        break;
+      }
+    }
+  }
+  refreshBoard(ctx);
 }
 
 /** Quita los ataques anunciados de un enemigo (cae o queda aturdido) y avisa a la presentación. */
@@ -1222,8 +1375,9 @@ function makeStock(ctx: Ctx, depth = ctx.state.floor): Offer[] {
   const s = ctx.state;
   const p = s.player;
   const stock: Offer[] = [];
+  const off = hasPerk(s.world, 'mercader_amigo') ? 0.8 : 1;
   const add = (itemId: string, price: number, count = 1): void => {
-    stock.push({ id: `of-${stock.length}`, itemId, count, price, sold: false });
+    stock.push({ id: `of-${stock.length}`, itemId, count, price: Math.max(1, Math.round(price * off)), sold: false });
   };
   add('pocion:sanacion', getArcana('pocion:sanacion')?.price ?? 14);
   add('pocion:kiro_mayor', getArcana('pocion:kiro_mayor')?.price ?? 12);
@@ -2222,6 +2376,7 @@ function descend(ctx: Ctx, fall = false): void {
   const level = generateLevel({ seed: levelSeed(s), floor: next, boss: bossFloor, companion, echo, recruits, revisit, arena: w ? bossFloor : false, bossId: zone?.bossId, bossFloors: w ? ZONE_BOSS_FLOORS : undefined });
   loadLevel(ctx, level, next, fall && !bossFloor ? landingSpot(ctx, level) : level.playerStart);
   say(ctx, fall ? `Aterrizas en el sector ${s.floor}.` : `Desciendes al sector ${s.floor}.`);
+  placeQuestTargets(ctx);
   if (!w && s.bossesDefeated > 0 && isBossFloor(s.floor - 1)) say(ctx, `El aire cambia: has entrado en ${zoneName(s.bossesDefeated)}.`);
   for (const h of [...floorHints(s), ...terrainHints(s)]) say(ctx, h);
 }
@@ -2230,7 +2385,7 @@ function descend(ctx: Ctx, fall = false): void {
 
 /** Estado inicial del mundo: abierta solo la primera zona. */
 export function initialWorld(): WorldState {
-  return { zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0, heroes: [], chest: emptyChest() };
+  return { zone: null, unlocked: ['umbral'], cleared: [], incursions: {}, defeats: 0, heroes: [], chest: emptyChest(), quests: {}, perks: [] };
 }
 
 /** La posada ofrece a quien ya conoces (y rumores del resto) y, si toca, aparece en la plaza el shinobi que se contrata. Solo en la aldea. */
@@ -2263,6 +2418,7 @@ function refreshVillage(ctx: Ctx): void {
   // Una cámara de Eco ya resuelta desaparece del cartel.
   if (cartel) cartel.offer = w.unlocked.filter((id) => !(getZone(id)?.optional && w.cleared.includes(id))).map(travelOptionId);
   refreshInn(ctx);
+  refreshBoard(ctx);
   const merchant = s.npcs.find((n) => n.kind === MERCHANT_KIND);
   if (merchant) merchant.stock = makeStock(ctx, Math.max(1, ...w.unlocked.map((id) => (getZone(id)?.optional ? 1 : (getZone(id)?.first ?? 1)))));
 }
@@ -2284,6 +2440,10 @@ function returnToVillage(ctx: Ctx): void {
   refreshVillage(ctx);
   ctx.events.push({ type: 'CheckpointSaved' });
   say(ctx, `Llegas a la ${VILLAGE_NAME}. La partida queda guardada.`);
+  if (hasPerk(w, 'ofrenda_del_pueblo') && (s.player.inventory['pocion:sanacion'] ?? 0) < 3) {
+    collect(ctx, 'pocion:sanacion', 1, 'El pueblo te deja', true);
+    if (!s.player.known.includes('pocion:sanacion')) s.player.known.push('pocion:sanacion');
+  }
 }
 
 /** Viaja desde el cartel a una zona: empiezas en su primer sector. */
@@ -2694,6 +2854,15 @@ function applyOption(ctx: Ctx, npc: Npc, opt: NpcOption): void {
         break;
       case 'ecoFate':
         sealEco(ctx, npc, g.fate);
+        break;
+      case 'questAccept':
+        acceptQuest(ctx, g.id);
+        break;
+      case 'questClaim':
+        claimQuest(ctx, g.id);
+        break;
+      case 'questStatus':
+        say(ctx, questProgressText(ctx.state, g.id));
         break;
     }
   }

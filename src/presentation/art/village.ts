@@ -39,6 +39,7 @@ export function villageClass(ch: string): string {
     case 'F':
     case 'K':
     case 'I':
+    case 'Q':
     case 'S':
       return 'path';
     case 'w':
@@ -598,6 +599,7 @@ export function villageTile(ch: string, variant: number, mask: number): VillageT
     case 'F':
     case 'K':
     case 'I':
+    case 'Q':
       return cached(`path|${v}|${mask}`, 1, (c) => earth(c, v, mask));
     case ',':
       return cached(`flor|${v}`, 1, (c) => {

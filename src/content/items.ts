@@ -3,6 +3,7 @@ import { RANDOM_POTION, RANDOM_SCROLL } from './arcana';
 import { RANDOM_TRINKET } from './trinkets';
 import { baseGearId } from './enchants';
 import { CAMPAIGN_ARMORS, CAMPAIGN_WEAPONS, tierFloorRange } from './gear_campaign';
+import { QUEST_ARMORS } from './gear_quests';
 
 /*
  * Ya no hay tónicos ni ungüentos: la vida y el kiro se recuperan con pociones (sin identificar al principio; ver arcana.ts),
@@ -36,7 +37,7 @@ export const EQUIPMENT: Record<string, EquipmentDef> = {
   coraza_de_pizarra: { id: 'coraza_de_pizarra', name: 'Coraza de pizarra', slot: 'armor', bonus: 4, armorClass: 'pesada', req: 5, description: 'Armadura pesada: +4 de defensa, la que más aguanta. Exige Fuerza 5.' },
 };
 
-Object.assign(EQUIPMENT, CAMPAIGN_ARMORS);
+Object.assign(EQUIPMENT, CAMPAIGN_ARMORS, QUEST_ARMORS);
 
 /** Acepta ids con modificador («cota_de_laminas~roca»): devuelve la definición de la vestimenta base. */
 export function getEquipment(id: string | null | undefined): EquipmentDef | undefined {

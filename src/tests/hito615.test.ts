@@ -28,7 +28,7 @@ const withTrinkets = (...ids: string[]) =>
 
 describe('joyas: contenido y aspecto', () => {
   it('hay 8 anillos y 6 colgantes de siempre, 5 de ellos malditos, todos con descripción (más los de la campaña)', () => {
-    const base = Object.values(TRINKETS).filter((t) => !t.tier);
+    const base = Object.values(TRINKETS).filter((t) => !t.tier && !t.questOnly);
     expect(base).toHaveLength(14);
     expect(base.filter((t) => t.slot === 'ring')).toHaveLength(8);
     expect(base.filter((t) => t.curse)).toHaveLength(5);

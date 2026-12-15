@@ -12,6 +12,7 @@ import { RECRUITS, recruitKind, recruitWhere } from './recruits';
 import { ECO_DIALOGUES, ECO_NPCS, ECO_RELICS } from './ecos';
 import { CAMPAIGN_DIALOGUES, CAMPAIGN_NOTES, CAMPAIGN_NPCS, CAMPAIGN_NPC_BY_FLOOR, CAMPAIGN_RELICS } from './campaign_story';
 import { VILLAGE_NAME, ZONES, travelOptionId } from './world';
+import { QUESTS, objectiveText, questOptionIds, rewardsText } from './quests';
 
 export interface DialogueDef {
   id: string;
@@ -266,7 +267,11 @@ export type Gain =
   /** Aceptas el duelo con ese héroe: aparece como rival y, si lo vences, queda disponible como compañero. */
   | { kind: 'duel'; hero: Affinity }
   /** Eco Primordial aquietado: lo sellas en ti, en un compañero (su héroe) o lo liberas. */
-  | { kind: 'ecoFate'; fate: 'self' | 'free' | Affinity };
+  | { kind: 'ecoFate'; fate: 'self' | 'free' | Affinity }
+  /** Tablón de encargos: aceptar, cobrar o consultar el avance de un encargo. */
+  | { kind: 'questAccept'; id: string }
+  | { kind: 'questClaim'; id: string }
+  | { kind: 'questStatus'; id: string };
 
 /** Coste de una opción. `kiro: 'all'` gasta todo el kiro actual (exige al menos `minKiro`). */
 export interface Cost {
@@ -495,6 +500,8 @@ export const VILLAGE_NPCS = {
   /** El baúl donde se guarda cosas entre expediciones (se abre con su propia ventana). */
   baul: 'baul_aldea',
   posada: 'posada_aldea',
+  /** El tablón de encargos (misiones secundarias). */
+  tablon: 'tablon_encargos',
 } as const;
 
 NPCS[VILLAGE_NPCS.santuario] = {
@@ -570,6 +577,43 @@ NPCS[VILLAGE_NPCS.posada] = {
       gains: [{ kind: 'dialogue', id: `rumor_${a}` }],
     })),
   ],
+};
+
+// ---------- Tablón de encargos (Hito 8.2): misiones secundarias opcionales ----------
+
+DIALOGUES.tablon_intro = {
+  id: 'tablon_intro',
+  speaker: 'Tablón de encargos',
+  portrait: { kind: 'npc', id: 'tablon_encargos' },
+  lines: [
+    'Un tablón de madera lleno de papeles clavados con cuchillos de cocina. Cada uno lleva una firma y un precio.',
+    'Nadie te obliga a nada: acepta los que quieras (hasta cuatro a la vez), cúmplelos en el mundo y vuelve a cobrarlos aquí. Algunos premian con equipo único, técnicas y mejoras para toda la aldea.',
+  ],
+};
+
+NPCS[VILLAGE_NPCS.tablon] = {
+  id: VILLAGE_NPCS.tablon,
+  name: 'Tablón de encargos',
+  kindLabel: 'Encargos',
+  introId: 'tablon_intro',
+  afterId: 'tablon_intro',
+  reusable: true,
+  // Tres opciones por encargo; `npc.offer` (lo gestiona el motor) deja solo las que tocan ahora.
+  options: QUESTS.flatMap((q): NpcOption[] => {
+    DIALOGUES[`${q.id}_inicio`] = { id: `${q.id}_inicio`, speaker: q.giver, portrait: { kind: 'npc', id: 'tablon_encargos' }, lines: q.start };
+    DIALOGUES[`${q.id}_fin`] = { id: `${q.id}_fin`, speaker: q.giver, portrait: { kind: 'npc', id: 'tablon_encargos' }, lines: q.done };
+    return [
+      { id: questOptionIds.accept(q.id), label: `Aceptar: ${q.title}`, description: `${q.giver}. ${objectiveText(q)}. Recompensa: ${rewardsText(q)}.`, gains: [{ kind: 'questAccept', id: q.id }, { kind: 'dialogue', id: `${q.id}_inicio` }] },
+      { id: questOptionIds.status(q.id), label: `En curso: ${q.title}`, description: objectiveText(q), gains: [{ kind: 'questStatus', id: q.id }] },
+      {
+        id: questOptionIds.claim(q.id),
+        label: `Cobrar: ${q.title}`,
+        description: `Recompensa: ${rewardsText(q)}.`,
+        cost: q.objective.kind === 'gather' ? { item: { id: q.objective.item, count: q.objective.count } } : undefined,
+        gains: [{ kind: 'questClaim', id: q.id }, { kind: 'dialogue', id: `${q.id}_fin` }],
+      },
+    ];
+  }),
 };
 
 // ---------- Reclutas: los otros shinobi, repartidos por el mundo (ver content/recruits) ----------

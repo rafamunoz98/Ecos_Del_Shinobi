@@ -1,5 +1,6 @@
 import { baseGearId } from './enchants';
 import { CAMPAIGN_WEAPONS } from './gear_campaign';
+import { QUEST_WEAPONS } from './gear_quests';
 
 /*
  * Armas. Dos familias:
@@ -47,7 +48,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   hoja_de_ceniza: { id: 'hoja_de_ceniza', name: 'Hoja de ceniza', kind: 'blade', bonus: 3, reach: 1, req: 5, description: 'Acero ennegrecido por el fuego del santuario. +3 de poder.' },
 };
 
-Object.assign(WEAPONS, CAMPAIGN_WEAPONS);
+Object.assign(WEAPONS, CAMPAIGN_WEAPONS, QUEST_WEAPONS);
 
 /** Acepta ids con modificador («hoja_afilada~llama»): devuelve la definición del arma base. */
 export function getWeapon(id: string | null | undefined): WeaponDef | undefined {

@@ -321,6 +321,7 @@ export function drawNpc(ctx: Ctx, kind: string, t: number, used: boolean): void 
   else if (kind === 'posada_aldea') posadera(ctx, t);
   else if (kind === 'santuario_aldea') santuario(ctx, t);
   else if (kind === 'cartel_mundo') cartel(ctx);
+  else if (kind === 'tablon_encargos') tablon(ctx, t);
   else if (ecoOfFateKind(kind)) {
     // El Eco aquietado: la criatura, más pequeña y translúcida, flotando con calma.
     const eco = ecoOfFateKind(kind);
@@ -476,6 +477,66 @@ function santuario(ctx: Ctx, t: number): void {
   ctx.fill();
   stroke(ctx, 0.045);
   ctx.restore();
+}
+
+/** Tablón de encargos: un panel de madera bajo un tejadillo, con papeles clavados que se mueven un poco con el aire. */
+function tablon(ctx: Ctx, t: number): void {
+  shadow(ctx, 0.34, 0.09, 0.44, 0.34);
+  // Dos postes.
+  ctx.strokeStyle = '#4a3422';
+  ctx.lineWidth = 0.05;
+  for (const x of [-0.28, 0.28]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0.34);
+    ctx.lineTo(x, -0.28);
+    ctx.stroke();
+    stroke(ctx, 0.01);
+  }
+  // El panel.
+  roundRectPath(ctx, -0.34, -0.24, 0.68, 0.46, 0.03);
+  ctx.fillStyle = vGrad(ctx, -0.24, 0.22, '#b88a4e', '#7a5530');
+  ctx.fill();
+  stroke(ctx, 0.04);
+  // Tejadillo.
+  ctx.beginPath();
+  ctx.moveTo(-0.42, -0.24);
+  ctx.lineTo(0, -0.4);
+  ctx.lineTo(0.42, -0.24);
+  ctx.closePath();
+  ctx.fillStyle = vGrad(ctx, -0.4, -0.24, '#8a3a2a', '#5a2418');
+  ctx.fill();
+  stroke(ctx, 0.04);
+  // Papeles clavados.
+  const papers: [number, number, number, number, string][] = [
+    [-0.28, -0.17, 0.17, 0.2, '#f1e6c2'],
+    [-0.06, -0.19, 0.14, 0.16, '#e6d3a0'],
+    [0.1, -0.15, 0.18, 0.22, '#f4ead0'],
+    [-0.24, 0.05, 0.16, 0.14, '#e9dcb4'],
+    [0.0, 0.02, 0.2, 0.17, '#f1e6c2'],
+  ];
+  papers.forEach(([x, y, w, h, c], i) => {
+    const sway = Math.sin(t * 1.4 + i * 1.7) * 0.012;
+    ctx.save();
+    ctx.translate(x + w / 2, y);
+    ctx.rotate(sway + (i % 2 === 0 ? -0.03 : 0.04));
+    roundRectPath(ctx, -w / 2, 0, w, h, 0.01);
+    ctx.fillStyle = c;
+    ctx.fill();
+    stroke(ctx, 0.02);
+    ctx.strokeStyle = 'rgba(70,50,30,0.55)';
+    ctx.lineWidth = 0.012;
+    for (let l = 0; l < 3; l++) {
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 + 0.025, 0.04 + l * (h / 4.2));
+      ctx.lineTo(w / 2 - 0.025 - (l === 2 ? 0.04 : 0), 0.04 + l * (h / 4.2));
+      ctx.stroke();
+    }
+    // La chincheta.
+    ctx.fillStyle = '#c0392b';
+    circle(ctx, 0, 0.012, 0.012);
+    ctx.fill();
+    ctx.restore();
+  });
 }
 
 /** Cartel del mundo: un poste con tablones que apuntan a cada camino y un mapa clavado. */

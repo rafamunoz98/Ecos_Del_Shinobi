@@ -1,5 +1,6 @@
 import { mixSeed, Rng } from '../core/rng';
 import { CAMPAIGN_TRINKETS, TIER_FIRST_FLOOR } from './gear_campaign';
+import { QUEST_TRINKETS } from './gear_quests';
 
 /*
  * Joyas: anillos y colgantes. Cada uno ocupa un hueco propio (un anillo y un colgante a la vez) y da efectos pasivos mientras
@@ -38,6 +39,8 @@ export interface TrinketDef {
   description: string;
   /** Tramo de zona (1-9) en el que empieza a aparecer; las de siempre no lo llevan (salen desde el principio). */
   tier?: number;
+  /** Solo se consigue con un encargo del tablón: nunca sale en cofres. */
+  questOnly?: boolean;
   good: TrinketEffects;
   /** Parte mala de una joya maldita: desaparece al purificarla. */
   curse?: TrinketEffects;
@@ -45,6 +48,7 @@ export interface TrinketDef {
 
 const list: TrinketDef[] = [
   ...CAMPAIGN_TRINKETS,
+  ...QUEST_TRINKETS,
   // ----- Anillos -----
   { id: 'anillo_vigor', name: 'Anillo del Vigor', slot: 'ring', description: '+5 de vida máxima.', good: { maxHp: 5 } },
   { id: 'anillo_filo', name: 'Anillo del Filo', slot: 'ring', description: '+1 de poder.', good: { power: 1 } },
@@ -170,7 +174,7 @@ export function rollTrinket(u: number, owned: readonly string[], cursedChance = 
   const have = new Set(owned.map(baseTrinketId));
   // Las joyas de la campaña salen desde su tramo y dejan de salir cuando hay dos tramos mejores (si no queda nada, vale todo).
   const fits = (t: TrinketDef): boolean => !t.tier || (floor >= TIER_FIRST_FLOOR[t.tier - 1] && (t.tier + 2 > TIER_FIRST_FLOOR.length || floor < TIER_FIRST_FLOOR[t.tier + 1]));
-  const fresh = list.filter((t) => !have.has(t.id));
+  const fresh = list.filter((t) => !t.questOnly && !have.has(t.id));
   const nearby = fresh.filter(fits);
   const pool = nearby.length > 0 ? nearby : fresh;
   if (pool.length === 0) return null;

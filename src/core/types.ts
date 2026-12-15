@@ -527,6 +527,10 @@ export type GameEvent =
   | { type: 'Dialogue'; id: string }
   | { type: 'NpcTalked'; npcId: string }
   | { type: 'NpcChoice'; npcId: string; optionId: string }
+  /** Encargos del tablón: aceptado, cumplido (a falta de cobrarlo) y cobrado. */
+  | { type: 'QuestAccepted'; questId: string }
+  | { type: 'QuestReady'; questId: string }
+  | { type: 'QuestDone'; questId: string }
   | { type: 'NoteFound'; noteId: string }
   | { type: 'BossDefeated'; enemyId: string }
   | { type: 'EnemyDefeated'; enemyId: string }
@@ -572,6 +576,10 @@ export interface WorldState {
   heroes: Affinity[];
   /** El baúl de la aldea. */
   chest: VillageChest;
+  /** Encargos del tablón: aceptados y cobrados (ver content/quests). */
+  quests?: Record<string, { status: 'active' | 'ready' | 'done'; progress: number }>;
+  /** Mejoras de la aldea ganadas con encargos. */
+  perks?: string[];
 }
 
 /** Banderas del modo debug (la partida queda marcada: no se guarda ni cuenta). */

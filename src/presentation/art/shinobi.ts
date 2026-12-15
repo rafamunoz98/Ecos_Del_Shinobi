@@ -572,6 +572,16 @@ export const SHINOBI_STYLES: Record<string, ShinobiStyle> = {
   hoshi_la_observadora: { robe: ['#3a3a7a', '#14143a'], trim: '#ffe9a8', head: 'eboshi', gear: '#2a2a5a', mask: '#e8e0ff', weapon: 'orb', glow: '#fff2b8', aura: true, scale: 1.3, scarf: '#6a5ac0' },
   kukyo_tanido_ausente: { robe: ['#d8d4c8', '#6a675c'], trim: '#2a2a2a', head: 'bald', mask: '#1a1a22', weapon: 'none', glow: '#e8e2d0', aura: true, scale: 1.32, scarf: '#8a8778', alpha: 0.95 },
   kogarashi_viento_desnudo: { robe: ['#cfe0ee', '#6f8aa4'], trim: '#ffffff', head: 'long', hair: '#f2f8ff', mask: '#4a6a88', weapon: 'sword', glow: '#bfe6ff', aura: true, scale: 1.32, scarf: '#e6f4ff' },
+  // ---------- Shinobi con nombre (encargos de caza, Hito 8.2) ----------
+  hajime_hoja_errante: { robe: ['#c9b48a', '#5a4a30'], trim: '#e0b84a', head: 'hat', gear: '#3a2e22', weapon: 'sword', glow: '#ffe9b0', scarf: '#8a2a1a', scale: 1.12 },
+  nezu_cazador_de_raices: { robe: ['#5a7a48', '#25361c'], trim: '#c8e0a0', head: 'hood', gear: '#3a5230', mask: '#1c2a16', weapon: 'blowgun', glow: '#b8ff7a', scarf: '#7a5a30', scale: 1.14 },
+  shiori_voz_de_ceniza: { robe: ['#d86a3a', '#4a1a0c'], trim: '#ffe08a', head: 'long', hair: '#2a1a14', mask: '#f0e2c8', weapon: 'fan', glow: '#ff9a4d', aura: true, scale: 1.18, scarf: '#c44a1a' },
+  daigo_el_yunque: { robe: ['#5a5e72', '#262836'], trim: '#e0b84a', head: 'bald', gear: '#3a3d4e', weapon: 'hammer', glow: '#ffe46a', aura: true, scale: 1.28 },
+  ruri_la_ahogada: { robe: ['#2a5a66', '#0c1e24'], trim: '#7ff0e0', head: 'long', hair: '#14222a', mask: '#0e1a20', weapon: 'sword', glow: '#5fe0d0', aura: true, scale: 1.22, scarf: '#14424e', alpha: 0.96 },
+  sen_tejedor_de_astros: { robe: ['#4a3f8a', '#1c1640'], trim: '#ffe9a8', head: 'eboshi', gear: '#2a2358', mask: '#e8e0ff', weapon: 'thread', glow: '#fff2b8', aura: true, scale: 1.24, scarf: '#6a5ac0' },
+  mugen_sin_sombra: { robe: ['#c8ccd8', '#5a5e6c'], trim: '#ffffff', head: 'hood', gear: '#9aa0b0', mask: '#2a2e3a', weapon: 'kunai', glow: '#e8ecf8', aura: true, scale: 1.26, alpha: 0.9 },
+  yuki_madre_ventisca: { robe: ['#e0ecf6', '#7a94ac'], trim: '#bfe6ff', head: 'long', hair: '#f4faff', mask: '#5a7a9a', weapon: 'staff', glow: '#cfeaff', aura: true, scale: 1.28, scarf: '#ffffff' },
+  gen_ultimo_custodio: { robe: ['#8a7a4a', '#3a3018'], trim: '#ffd36a', head: 'bald', gear: '#5a4a28', mask: '#efe6d0', weapon: 'hammer', glow: '#ffd36a', aura: true, scale: 1.34, scarf: '#a2382a' },
   okane_badajo_mayor: { robe: ['#8a6a2c', '#2a1d0a'], trim: '#ffd36a', head: 'eboshi', gear: '#3a2a14', mask: '#f0e2b8', weapon: 'greatbell', glow: '#ffd36a', aura: true, scale: 1.45, scarf: '#6a3a1a' },
 };
 

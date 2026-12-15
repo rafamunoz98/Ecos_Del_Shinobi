@@ -15,6 +15,7 @@ import { armorReq, canWear, canWield, effectiveDefense, effectivePower, strength
 import type { GameState } from '../core/types';
 import { HEROES, heroFor } from '../content/heroes';
 import { ECOS, ECO_CAPACITY, describePackage, ecosCarriedBy } from '../content/ecos';
+import { PERKS, QUESTS, objectiveText, questBook, questReady, questTarget, rewardsText } from '../content/quests';
 import { drawNinja } from '../presentation/art/actors';
 import { iconDataUrl } from '../presentation/art/icons';
 import { drawMinimap } from './minimap';
@@ -285,13 +286,29 @@ export class Menu {
       }
     }
 
+    // Encargos del tablón de Hotaru: en curso, cobrados y mejoras de la aldea.
+    if (s.world) {
+      const book = questBook(s.world);
+      const live = QUESTS.filter((q) => book[q.id] && book[q.id].status !== 'done');
+      const done = QUESTS.filter((q) => book[q.id]?.status === 'done').length;
+      right.append(h('h4', undefined, `Encargos (${live.length} en curso · ${done}/${QUESTS.length} cobrados)`));
+      if (live.length === 0) right.append(h('div', 'muted', 'Sin encargos en curso. En Hotaru hay un tablón: acepta los que quieras (hasta cuatro) y cóbralos al volver. Premian con equipo único, técnicas y mejoras de la aldea.'));
+      for (const q of live) {
+        const st = book[q.id];
+        const ready = questReady(q, st, p);
+        const prog = q.objective.kind === 'gather' ? `${Math.min(p.inventory[q.objective.item] ?? 0, q.objective.count)}/${q.objective.count}` : `${Math.min(st.progress, questTarget(q))}/${questTarget(q)}`;
+        right.append(this.row('moneda', `${q.title}${ready ? ' · ¡listo para cobrar!' : ` · ${prog}`}`, `${objectiveText(q)}. Recompensa: ${rewardsText(q)}.`));
+      }
+      for (const id of s.world.perks ?? []) right.append(this.row('esquirla', `Mejora de la aldea: ${PERKS[id]?.name ?? id}`, PERKS[id]?.description ?? ''));
+    }
+
     const restart = h('button', 'close restart', '↻ Reiniciar expedición');
     restart.type = 'button';
     restart.addEventListener('click', () => this.onRestart());
     right.append(h('h4', undefined, 'Partida'), restart);
 
     right.append(h('h4', undefined, 'Sigilo'));
-    right.append(h('div', 'muted', 'Los arbustos y las puertas cerradas tapan la visión. Dentro de un arbusto solo te ven desde una casilla, pero tú también ves menos. Atacar a un enemigo que no te ha visto hace el doble de daño. Sube un nivel por sector, y solo si derrotas a todos sus enemigos.'));
+    right.append(h('div', 'muted', 'Los arbustos y las puertas cerradas tapan la visión. Dentro de un arbusto solo te ven desde una casilla, pero tú también ves menos. Atacar a un enemigo que no te ha visto hace el doble de daño. Subes de nivel con la experiencia que dan los enemigos (y un extra por despejar un sector).'));
     const wrap = h('div', 'two');
     wrap.append(left, right);
     return [wrap];

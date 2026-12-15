@@ -104,7 +104,8 @@ export function parseRoom(rows: readonly string[]): ParsedRoom {
         case 'm': // mercader fijo de la aldea
         case 'K': // baúl de la aldea
         case 'I': // posada de los compañeros
-          npcStarts.push({ pos: { x, y }, kind: { V: 'santuario_aldea', W: 'cartel_mundo', P: 'peregrina_aldea', m: 'mercader', K: 'baul_aldea', I: 'posada_aldea' }[ch] as string });
+        case 'Q': // tablón de encargos
+          npcStarts.push({ pos: { x, y }, kind: { V: 'santuario_aldea', W: 'cartel_mundo', P: 'peregrina_aldea', m: 'mercader', K: 'baul_aldea', I: 'posada_aldea', Q: 'tablon_encargos' }[ch] as string });
           tiles.push('floor');
           break;
         case 'F': // mesa de forja
