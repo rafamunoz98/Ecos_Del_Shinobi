@@ -250,7 +250,7 @@ Multijugador, PvP, ranking online, tienda con dinero real, cuentas, mundo abiert
 - Economía: monedas escasas a propósito; vigilar que la tienda (tras Sōkan y Yūgiri) ofrezca decisiones reales y no sea inalcanzable.
 - Grimorio: con 3 ranuras y un kit fijo por personaje, lo que se aprenda con maestros, manuales o la 2.ª afinidad irá al grimorio; valorar si hacen falta más ranuras desbloqueables en el Hito 7.
 - Un tirador que retrocede puede alargar la persecución si el jugador no tiene kiro; valorar si debe dejar de huir al quedarse sin espacio o tras N retrocesos.
-- Controles táctiles: hay cruceta, barra de acciones pulsables y toque sobre el mapa (mover, atacar, viajar); faltan zoom con pellizco, pulsación larga para inspeccionar y pruebas en dispositivos reales (Hito 8).
+- Controles táctiles: hay cruceta, barra de acciones pulsables y toque sobre el mapa (mover, atacar, viajar); faltan zoom con pellizco, pulsación larga para inspeccionar y pruebas en dispositivos reales (Hito 9).
 - Arte: ya es propio y procedural (ver `05_direccion_artistica_audio.md`). Faltan más fotogramas de animación, altar y sprites de jefe.
 - Audio: desde el Hito 6.10 todo el sonido es **sintetizado por código** (sin archivos). Nadie lo ha escuchado todavía con altavoces: hace falta una pasada de oído (volúmenes, timbres, fatiga de la música) y decidir si se mantiene el sonido generado, se compone música real o se contrata.
 - Sigilo: revisar con jugadores si el alcance de percepción (8) y las 8 rondas de alerta son justos; los arbustos podrían tener un coste adicional.
