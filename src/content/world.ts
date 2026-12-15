@@ -4,6 +4,8 @@
  * Los datos son puros: ni el motor ni la interfaz tienen zonas escritas a mano.
  */
 
+import { ECOS } from './ecos';
+
 export interface ZoneDef {
   id: string;
   name: string;
@@ -20,6 +22,10 @@ export interface ZoneDef {
   recommended: number;
   /** Zona final de la historia: al completarla empieza el desenlace. */
   final?: boolean;
+  /** Cámara opcional (no cuenta para la historia ni para el recuento de zonas): la de un Eco Primordial. */
+  optional?: boolean;
+  /** Eco Primordial que duerme en esta cámara (ver content/ecos). */
+  eco?: string;
   /** Zona que hay que completar antes (null = abierta desde el principio). */
   requires: string | null;
   /** Enemigo jefe de la arena y su nombre para mostrar. */
@@ -133,16 +139,40 @@ const ZONE_SPECS: readonly ZoneSpec[] = [
   },
 ];
 
+/**
+ * Las cámaras de los Ecos Primordiales (Hito 8.4): una por Eco, opcionales, con un solo piso (la arena del Eco). Se abren al completar
+ * la zona de la que cuelgan y se numeran después de la campaña (70 en adelante).
+ */
+const ECO_SPECS: readonly ZoneSpec[] = ECOS.map((e): ZoneSpec => {
+  const parent = ZONE_SPECS.find((z) => z.id === e.after) as ZoneSpec;
+  return {
+    id: e.zoneId,
+    name: `Cámara de ${e.name}`,
+    blurb: `${e.name}, ${e.epithet}, duerme aquí desde antes de las campanas. Vencerlo es opcional: después decides qué hacer con su Eco.`,
+    levels: 0,
+    theme: parent.theme,
+    recommended: parent.recommended + 4,
+    requires: e.after,
+    bossId: e.bossId,
+    bossName: `${e.name}, ${e.epithet}`,
+    optional: true,
+    eco: e.id,
+  };
+});
+
 /** Las zonas con sus sectores numerados seguidos: la primera ocupa 1..6, la siguiente 7..13... */
 export const ZONES: readonly ZoneDef[] = (() => {
   let cursor = 1;
-  return ZONE_SPECS.map((z) => {
+  return [...ZONE_SPECS, ...ECO_SPECS].map((z) => {
     const first = cursor;
     const last = first + z.levels;
     cursor = last + 1;
     return { ...z, first, last };
   });
 })();
+
+/** Las zonas de la campaña (sin las cámaras opcionales de los Ecos). */
+export const MAIN_ZONES: readonly ZoneDef[] = ZONES.filter((z) => !z.optional);
 
 /** Números de sector que son arena de jefe (una por zona). */
 export const ZONE_BOSS_FLOORS: readonly number[] = ZONES.map((z) => z.last);

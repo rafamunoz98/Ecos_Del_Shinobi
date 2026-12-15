@@ -9,6 +9,7 @@ import { AFFINITIES, AFFINITY_NAMES } from './affinities';
 import { CHARACTERS } from './characters';
 import { HEROES } from './heroes';
 import { RECRUITS, recruitKind, recruitWhere } from './recruits';
+import { ECO_DIALOGUES, ECO_NPCS, ECO_RELICS } from './ecos';
 import { CAMPAIGN_DIALOGUES, CAMPAIGN_NOTES, CAMPAIGN_NPCS, CAMPAIGN_NPC_BY_FLOOR, CAMPAIGN_RELICS } from './campaign_story';
 import { VILLAGE_NAME, ZONES, travelOptionId } from './world';
 
@@ -263,7 +264,9 @@ export type Gain =
   /** Convences, liberas o pagas a ese héroe: queda disponible como compañero en la posada. */
   | { kind: 'recruit'; hero: Affinity }
   /** Aceptas el duelo con ese héroe: aparece como rival y, si lo vences, queda disponible como compañero. */
-  | { kind: 'duel'; hero: Affinity };
+  | { kind: 'duel'; hero: Affinity }
+  /** Eco Primordial aquietado: lo sellas en ti, en un compañero (su héroe) o lo liberas. */
+  | { kind: 'ecoFate'; fate: 'self' | 'free' | Affinity };
 
 /** Coste de una opción. `kiro: 'all'` gasta todo el kiro actual (exige al menos `minKiro`). */
 export interface Cost {
@@ -475,8 +478,8 @@ for (const a of AFFINITIES) {
   };
 }
 
-Object.assign(DIALOGUES, CAMPAIGN_DIALOGUES);
-Object.assign(NPCS, CAMPAIGN_NPCS);
+Object.assign(DIALOGUES, CAMPAIGN_DIALOGUES, ECO_DIALOGUES);
+Object.assign(NPCS, CAMPAIGN_NPCS, ECO_NPCS);
 
 // ---------- La aldea (Hito 7) ----------
 
@@ -522,7 +525,9 @@ NPCS[VILLAGE_NPCS.cartel] = {
   options: ZONES.map((z) => ({
     id: travelOptionId(z.id),
     label: `Ir a ${z.name}`,
-    description: `${z.blurb} ${z.levels} pisos y, al final, el piso de su jefe: ${z.bossName}. Nivel recomendado: ${z.recommended}.`,
+    description: z.optional
+      ? `${z.blurb} Opcional: un único combate contra ${z.bossName}. Nivel recomendado: ${z.recommended}.`
+      : `${z.blurb} ${z.levels} pisos y, al final, el piso de su jefe: ${z.bossName}. Nivel recomendado: ${z.recommended}.`,
     gains: [{ kind: 'travel', zone: z.id } as Gain],
   })),
 };
@@ -775,7 +780,7 @@ export const RELICS: Record<string, RelicDef> = {
   },
 };
 
-Object.assign(RELICS, CAMPAIGN_RELICS);
+Object.assign(RELICS, CAMPAIGN_RELICS, ECO_RELICS);
 
 export function getRelic(id: string): RelicDef | undefined {
   return Object.hasOwn(RELICS, id) ? RELICS[id] : undefined;

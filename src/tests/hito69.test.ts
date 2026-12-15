@@ -19,7 +19,8 @@ describe('habilidades de los shinobi', () => {
     const shinobi = Object.values(ENEMIES).filter((e) => e.family === 'shinobi' && e.behavior !== 'boss');
     expect(shinobi.length).toBeGreaterThanOrEqual(8);
     expect(shinobi.filter((e) => (e.skills ?? []).length > 0).length).toBeGreaterThanOrEqual(8);
-    const bosses = Object.values(ENEMIES).filter((e) => e.behavior === 'boss');
+    // Los Ecos Primordiales (Hito 8.4) son jefes opcionales de otra familia: aquí cuentan los jefes shinobi de la historia.
+    const bosses = Object.values(ENEMIES).filter((e) => e.behavior === 'boss' && !e.id.startsWith('primordial_'));
     expect(bosses.length).toBeGreaterThanOrEqual(2);
     expect(bosses.map((b) => b.id)).toEqual(expect.arrayContaining(['sokan_predicador', 'yugiri_hilo_roto']));
     expect(bosses.every((b) => b.family === 'shinobi')).toBe(true);

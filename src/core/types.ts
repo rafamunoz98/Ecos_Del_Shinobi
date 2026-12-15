@@ -48,13 +48,17 @@ export type StatusId =
   | 'potenciado'
   | 'sigilo'
   | 'ceguera'
-  | 'levitando';
+  | 'levitando'
+  | 'despertar';
 export type EquipSlot = 'weapon' | 'armor' | 'ring' | 'pendant';
 
 export interface StatusEffect {
   id: StatusId;
   turns: number;
 }
+
+/** Destino de un Eco Primordial vencido (Hito 8.4): sellado en el protagonista, en un compañero o liberado. */
+export type EcoFate = { fate: 'self' } | { fate: 'mate'; hero: Affinity } | { fate: 'freed' };
 
 export interface Player {
   pos: Vec;
@@ -81,6 +85,8 @@ export interface Player {
   techniques: string[];
   /** Técnicas conocidas que no están equipadas (cambiar una por otra gasta un turno). */
   grimoire: string[];
+  /** Ecos Primordiales vencidos y qué se hizo con cada uno (id de `content/ecos`). Ausente = ninguno. */
+  ecos?: Record<string, EcoFate>;
   /** Armas cuerpo a cuerpo que posee (la equipada es equipment.weapon). Un id puede llevar modificador: «hoja_afilada~llama». */
   weapons: string[];
   /** Vestimentas que posee (la puesta es equipment.armor). */

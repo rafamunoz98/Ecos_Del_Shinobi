@@ -2,6 +2,8 @@ import type { ActorPose } from './actors';
 import { type Ctx, INK, circle, ellipse, radial, roundRectPath, vGrad } from './draw';
 import { MASTER_STYLES } from '../../content/campaign_story';
 import { type HeldWeapon, drawShinobiFigure } from './shinobi';
+import { drawCreature } from './creatures';
+import { ecoOfFateKind } from '../../content/ecos';
 
 /**
  * Enemigos del Hito 6 (Monje Hueco, Eco Menor) y personajes fijos (Maestra Sayoko,
@@ -319,7 +321,15 @@ export function drawNpc(ctx: Ctx, kind: string, t: number, used: boolean): void 
   else if (kind === 'posada_aldea') posadera(ctx, t);
   else if (kind === 'santuario_aldea') santuario(ctx, t);
   else if (kind === 'cartel_mundo') cartel(ctx);
-  else if (kind === 'peregrina_aldea') {
+  else if (ecoOfFateKind(kind)) {
+    // El Eco aquietado: la criatura, más pequeña y translúcida, flotando con calma.
+    const eco = ecoOfFateKind(kind);
+    ctx.save();
+    ctx.globalAlpha *= 0.88;
+    ctx.translate(0, Math.sin(t * 1.8) * 0.02 - 0.03);
+    if (eco) drawCreature(ctx, eco.bossId, { t, walk: 0, phase: 0 }, 0.58);
+    ctx.restore();
+  } else if (kind === 'peregrina_aldea') {
     ctx.save();
     ctx.translate(0, Math.sin(t * 1.6) * 0.008);
     drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { robe: ['#6f8f78', '#3c5546'], trim: '#e8d6a0', head: 'hat', gear: '#d8c690', weapon: 'staff', glow: '#ffe69a', scarf: '#b4452d' });

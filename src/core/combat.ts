@@ -18,14 +18,14 @@ export function weaponLevel(p: Player, weaponId: string | null | undefined): num
 /** Poder base + bonificación del arma equipada + mejoras de forja. */
 export function effectivePower(p: Player): number {
   const w = getWeapon(p.equipment.weapon);
-  const boosted = p.statuses.some((s) => s.id === 'potenciado') ? BALANCE.potentiatedPower : 0;
+  const boosted = (p.statuses.some((s) => s.id === 'potenciado') ? BALANCE.potentiatedPower : 0) + (p.statuses.some((s) => s.id === 'despertar') ? BALANCE.awakenPower : 0);
   const mod = getMod(p.equipment.weapon)?.power ?? 0;
   return Math.max(1, p.power + (w?.bonus ?? 0) + weaponLevel(p, p.equipment.weapon) * BALANCE.forge.bonusPerLevel + boosted + mod + (wornEffects(p.equipment).power ?? 0));
 }
 
 /** Defensa base + vestimenta + estado "protegido". */
 export function effectiveDefense(p: Player): number {
-  const protectedBonus = p.statuses.some((s) => s.id === 'protegido') ? BALANCE.protectedDefense : 0;
+  const protectedBonus = (p.statuses.some((s) => s.id === 'protegido') ? BALANCE.protectedDefense : 0) + (p.statuses.some((s) => s.id === 'despertar') ? BALANCE.awakenDefense : 0);
   const mod = getMod(p.equipment.armor)?.defense ?? 0;
   return Math.max(0, p.defense + (getEquipment(p.equipment.armor)?.bonus ?? 0) + protectedBonus + mod + (wornEffects(p.equipment).defense ?? 0));
 }

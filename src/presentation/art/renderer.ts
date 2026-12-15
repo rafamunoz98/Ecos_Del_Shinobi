@@ -98,6 +98,7 @@ const STATUS_COLORS: Record<string, string> = {
   protegido: '#7fd0ff',
   regeneracion: '#6fe39a',
   potenciado: '#ff9a4a',
+  despertar: '#ffd56b',
   sigilo: '#9fb3c8',
   levitando: '#bfe9ff',
   ralentizado: '#8fa8c8',

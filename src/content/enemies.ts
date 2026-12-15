@@ -5,6 +5,7 @@ import { HEROES } from './heroes';
 import { rivalKind } from './recruits';
 import { CAMPAIGN_BOSSES, CAMPAIGN_SUMMONS } from './campaign_bosses';
 import { CAMPAIGN_ENEMIES } from './campaign_enemies';
+import { ECO_BOSSES, ECO_OBJECTS } from './ecos_bosses';
 
 /*
  * Enemigos. Tres familias:
@@ -238,7 +239,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   }),
 };
 
-Object.assign(ENEMIES, CAMPAIGN_ENEMIES, CAMPAIGN_BOSSES, CAMPAIGN_SUMMONS);
+Object.assign(ENEMIES, CAMPAIGN_ENEMIES, CAMPAIGN_BOSSES, CAMPAIGN_SUMMONS, ECO_BOSSES, ECO_OBJECTS);
 
 /** Jefe que guarda el final de cada zona (sector → enemigo). El sector del jefe tiene la salida sellada mientras viva. */
 export const BOSS_BY_FLOOR: Record<number, string> = { 3: 'sokan_predicador', 6: 'yugiri_hilo_roto' };

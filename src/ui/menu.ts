@@ -12,7 +12,8 @@ import { FISTS, FISTS_ID, THROWABLES, getWeapon } from '../content/weapons';
 import { CHARACTERS, teachableFor } from '../content/characters';
 import { armorReq, canWear, canWield, effectiveDefense, effectivePower, strengthOf, weaponLevel, weaponReq } from '../core/combat';
 import type { GameState } from '../core/types';
-import { heroFor } from '../content/heroes';
+import { HEROES, heroFor } from '../content/heroes';
+import { ECOS, ECO_CAPACITY, describePackage, ecosCarriedBy } from '../content/ecos';
 import { drawNinja } from '../presentation/art/actors';
 import { iconDataUrl } from '../presentation/art/icons';
 import { drawMinimap } from './minimap';
@@ -268,6 +269,19 @@ export class Menu {
     for (const id of p.relics) {
       const rel = getRelic(id);
       if (rel) right.append(this.row(rel.id, rel.name, rel.description));
+    }
+
+    // Ecos Primordiales vencidos: dónde está sellado cada uno y qué da.
+    if (s.world) {
+      const carried = ecosCarriedBy(p.ecos, 'self').length;
+      right.append(h('h4', undefined, `Ecos Primordiales (${carried}/${ECO_CAPACITY} sellados en ti)`));
+      const seen = ECOS.filter((e) => p.ecos?.[e.id]);
+      if (seen.length === 0) right.append(h('div', 'muted', 'Siete Ecos duermen en cámaras opcionales: cada una se abre al completar una zona. Vencerlos te deja sellarlos en ti, en un compañero o liberarlos.'));
+      for (const e of seen) {
+        const f = p.ecos?.[e.id];
+        const where = f?.fate === 'self' ? `sellado en ti (${describePackage(e.gift)}; técnica «Despertar: ${e.name}»)` : f?.fate === 'mate' ? `sellado en ${HEROES[f.hero].name} (${describePackage(e.mate)} cuando te acompaña)` : `liberado (${describePackage(e.freed)})`;
+        right.append(this.row(e.relic, `${e.name}, ${e.epithet}`, where));
+      }
     }
 
     const restart = h('button', 'close restart', '↻ Reiniciar expedición');

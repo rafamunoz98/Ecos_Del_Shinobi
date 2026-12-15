@@ -1,4 +1,5 @@
-import type { EnemyDef, SkillDef } from './enemies';
+import type { EnemyDef } from './enemies';
+import { beam, burst, cross, dash, summon, zone } from './skillkit';
 
 /*
  * Las Campanas del Círculo de la Campana Hueca que faltaban (Hito 8.1): una por zona, cada una con su propia manera de
@@ -13,12 +14,6 @@ import type { EnemyDef, SkillDef } from './enemies';
  *   IX   Ōkane, el Badajo Mayor        piedra    todo lo anterior junto: es quien tañe a las demás.
  */
 
-const burst = (id: string, name: string, radius: number, power: number, delay: number, cooldown: number, extra: Partial<SkillDef> = {}): SkillDef => ({ id, name, shape: { kind: 'burst', radius }, power, delay, cooldown, ...extra });
-const zone = (id: string, name: string, radius: number, range: number, power: number, delay: number, cooldown: number, extra: Partial<SkillDef> = {}): SkillDef => ({ id, name, shape: { kind: 'zone', radius, range }, power, delay, cooldown, ...extra });
-const cross = (id: string, name: string, length: number, range: number, power: number, delay: number, cooldown: number, extra: Partial<SkillDef> = {}): SkillDef => ({ id, name, shape: { kind: 'cross', length, range }, power, delay, cooldown, ...extra });
-const beam = (id: string, name: string, length: number, power: number, delay: number, cooldown: number, extra: Partial<SkillDef> = {}): SkillDef => ({ id, name, shape: { kind: 'beam', length }, power, delay, cooldown, ...extra });
-const dash = (id: string, name: string, range: number, cooldown: number, flavor: string): SkillDef => ({ id, name, shape: { kind: 'dash', range }, power: 0, delay: 0, cooldown, minDist: 3, flavor });
-const summon = (id: string, name: string, enemy: string, count: number, cooldown: number, minPhase = 2): SkillDef => ({ id, name, shape: { kind: 'summon', enemy, count }, power: 0, delay: 0, cooldown, minDist: 2, minPhase });
 
 const B = (d: EnemyDef): EnemyDef => d;
 
@@ -103,7 +98,7 @@ export const CAMPAIGN_BOSSES: Record<string, EnemyDef> = {
       beam('mirada_del_cenit', 'Mirada del Cenit', 8, 34, 1, 3, { inflict: { status: 'ceguera', turns: 4 } }),
       cross('conjuncion_jefe', 'Conjunción', 6, 8, 36, 2, 4),
       dash('salto_estelar', 'Salto Estelar', 7, 4, 'cae como una estrella fugaz a tu lado'),
-      summon('centellas_de_hoshi', 'Centellas Astrales', 'centella_astral', 2, 10),
+      summon('centellas_de_hoshi', 'Centellas Astrales', 'centella_astral', 2, 10, 2),
       zone('cielo_caido', 'Cielo Caído', 3, 8, 44, 3, 7, { minPhase: 3, fire: true }),
     ],
     boss: {
@@ -181,7 +176,7 @@ export const CAMPAIGN_BOSSES: Record<string, EnemyDef> = {
       zone('resonancia_mayor', 'Resonancia Mayor', 3, 8, 50, 2, 4, { inflict: { status: 'aturdido', turns: 1 } }),
       beam('rayo_del_badajo', 'Rayo del Badajo', 9, 52, 1, 3),
       dash('paso_del_badajo', 'Paso del Badajo', 8, 4, 'cruza la sala con un tañido y aparece a tu lado'),
-      summon('eco_del_badajo_llamada', 'Ecos del Badajo', 'eco_del_badajo', 2, 12),
+      summon('eco_del_badajo_llamada', 'Ecos del Badajo', 'eco_del_badajo', 2, 12, 2),
       zone('toque_a_muerto', 'Toque a Muerto', 4, 9, 70, 3, 7, { minPhase: 3, drainKiro: 25 }),
     ],
     boss: {

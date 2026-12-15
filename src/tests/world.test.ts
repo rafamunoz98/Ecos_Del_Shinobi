@@ -151,8 +151,8 @@ describe('Hito 7.1: zonas y viaje', () => {
     expect(s.world?.zone).toBeNull();
     expect(s.floor).toBe(0);
     expect(s.world?.cleared).toEqual(['umbral']);
-    expect(s.world?.unlocked).toEqual(['umbral', 'raices']);
-    expect(npcOptions(npcOf(s, VILLAGE_NPCS.cartel)).map((o) => o.id)).toEqual([travelOptionId('umbral'), travelOptionId('raices')]);
+    expect(s.world?.unlocked).toEqual(['umbral', 'raices', 'eco_mohoron']);
+    expect(npcOptions(npcOf(s, VILLAGE_NPCS.cartel)).map((o) => o.id)).toEqual([travelOptionId('umbral'), travelOptionId('raices'), travelOptionId('eco_mohoron')]);
     const again = travel(s, 'raices');
     expect(again.floor).toBe(RAICES.first);
     expect(again.maxFloor).toBe(RAICES.last);
@@ -190,7 +190,8 @@ describe('Hito 7.1: zonas y viaje', () => {
   it('las zonas son consecutivas, ninguna más corta que la anterior, y acaban en el piso del jefe', () => {
     for (const z of ZONES) expect(z.last - z.first).toBe(z.levels);
     expect(ZONES[1].first).toBe(ZONES[0].last + 1);
-    for (let i = 1; i < ZONES.length; i++) expect(ZONES[i].levels).toBeGreaterThanOrEqual(ZONES[i - 1].levels);
+    const main = ZONES.filter((z) => !z.optional);
+    for (let i = 1; i < main.length; i++) expect(main[i].levels).toBeGreaterThanOrEqual(main[i - 1].levels);
   });
 });
 

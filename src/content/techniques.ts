@@ -1,4 +1,5 @@
 import type { Affinity, StatusId } from '../core/types';
+import { ECO_TECHNIQUES } from './ecos';
 
 /**
  * Forma de la técnica (cómo se apunta y qué casillas afecta):
@@ -78,6 +79,9 @@ function define(defs: TechniqueDef[]): void {
 }
 
 const L = 99; // nivel de las técnicas que solo se aprenden
+
+// Las técnicas «Despertar» de los Ecos sellados (Hito 8.4): no salen por nivel ni en manuales, solo al sellar un Eco en ti.
+for (const t of Object.values(ECO_TECHNIQUES)) TECHNIQUES[t.id] = t;
 
 define([
   // ---------- Ascua ----------

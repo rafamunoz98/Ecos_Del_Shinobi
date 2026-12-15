@@ -596,6 +596,70 @@ function ancientSeal(ctx: Ctx): void {
   ctx.fill();
 }
 
+/** Reliquias de la campaña larga (Hito 8): fragmento facetado con su color y un destello. */
+const RELIC_COLORS: Record<string, [string, string]> = {
+  brasa_de_la_pira: ['#ffb347', '#a8321a'],
+  timpano_de_raiko: ['#ffe46a', '#4a508a'],
+  fragmento_del_colmillo: ['#7ad8ff', '#1f4a66'],
+  lente_de_hoshi: ['#e4d6ff', '#6a4ab0'],
+  badajo_de_kukyo: ['#e8e2d0', '#6a675a'],
+  escarcha_de_kogarashi: ['#e6f6ff', '#6f9ac0'],
+  badajo_mayor: ['#ffd36a', '#8a5a1c'],
+};
+
+function relicShard(ctx: Ctx, c1: string, c2: string): void {
+  ctx.fillStyle = radial(ctx, 0, 0, 0.05, 0.5, c1, 'rgba(0,0,0,0)');
+  circle(ctx, 0, 0, 0.5);
+  ctx.globalAlpha *= 0.45;
+  ctx.fill();
+  ctx.globalAlpha /= 0.45;
+  ctx.beginPath();
+  ctx.moveTo(0, -0.38);
+  ctx.lineTo(0.26, -0.06);
+  ctx.lineTo(0.14, 0.36);
+  ctx.lineTo(-0.14, 0.36);
+  ctx.lineTo(-0.26, -0.06);
+  ctx.closePath();
+  ctx.fillStyle = vGrad(ctx, -0.38, 0.36, c1, c2);
+  ctx.fill();
+  outline(ctx, 0.05);
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 0.025;
+  ctx.beginPath();
+  ctx.moveTo(-0.26, -0.06);
+  ctx.lineTo(0.26, -0.06);
+  ctx.moveTo(0, -0.38);
+  ctx.lineTo(-0.06, 0.36);
+  ctx.stroke();
+}
+
+/** Esencia de un Eco Primordial: un orbe luminoso con un anillo y un destello. */
+function ecoEssence(ctx: Ctx, c1: string, c2: string): void {
+  ctx.fillStyle = radial(ctx, 0, 0, 0.05, 0.5, c1, 'rgba(0,0,0,0)');
+  circle(ctx, 0, 0, 0.5);
+  ctx.globalAlpha *= 0.5;
+  ctx.fill();
+  ctx.globalAlpha /= 0.5;
+  circle(ctx, 0, 0, 0.27);
+  ctx.fillStyle = radial(ctx, -0.07, -0.08, 0.02, 0.3, '#ffffff', c2);
+  ctx.fill();
+  outline(ctx, 0.05);
+  ctx.strokeStyle = c1;
+  ctx.lineWidth = 0.03;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 0.4, 0.14, -0.5, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+const ECO_COLORS: Record<string, [string, string]> = {
+  mohoron: ['#a8e070', '#2a3c1c'],
+  alua: ['#bfffe8', '#4a7a6a'],
+  cenicorno: ['#ffb347', '#a8321a'],
+  tronante: ['#fff06a', '#3a42a0'],
+  marejal: ['#4fe0d0', '#0f3a44'],
+  lumbrel: ['#fff2b8', '#5a4ab0'],
+  sordal: ['#e8e2d0', '#1c1c28'],
+};
 
 // ---------- Pociones, pergaminos, manuales, estados y reliquias nuevas ----------
 
@@ -1011,6 +1075,14 @@ function resolveIcon(id: string): ((ctx: Ctx) => void) | undefined {
   if (Object.hasOwn(ICONS, id)) return ICONS[id];
   const base = id.split('~')[0];
   if (base !== id && Object.hasOwn(ICONS, base)) return ICONS[base];
+  if (Object.hasOwn(RELIC_COLORS, id)) {
+    const [a, b] = RELIC_COLORS[id];
+    return (c) => relicShard(c, a, b);
+  }
+  if (id.startsWith('esencia_') && Object.hasOwn(ECO_COLORS, id.slice(8))) {
+    const [a, b] = ECO_COLORS[id.slice(8)];
+    return (c) => ecoEssence(c, a, b);
+  }
   if (id.startsWith('manual')) return manualBook;
   if (id.startsWith('fusion:')) {
     const [a, b] = id.slice(7).split('+');
@@ -1078,6 +1150,7 @@ const ICONS: Record<string, (ctx: Ctx) => void> = {
   vulnerable: crackedShield,
   regeneracion: mend,
   potenciado: empower,
+  despertar: empower,
   sigilo: cloak,
   ceguera: darkEye,
   levitando: feather,

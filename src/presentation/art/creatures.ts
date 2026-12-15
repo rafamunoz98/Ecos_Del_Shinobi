@@ -449,12 +449,20 @@ export const CREATURES: Record<string, CreatureSpec> = {
   eco_del_badajo: { body: 'wisp', c1: '#e8d89a', c2: '#6a4a1c', glow: '#ffd36a', cyclops: true, scale: 1.05 },
   centella_astral: { body: 'wisp', c1: '#fff2b8', c2: '#8a6ad0', glow: '#fff2b8', sparks: true, cyclops: true, scale: 0.75 },
   eco_de_vacio: { body: 'wisp', c1: '#3a3a4a', c2: '#0a0a12', glow: '#c79cff', cyclops: true, scale: 0.85 },
+  // Los siete Ecos Primordiales (Hito 8.4): jefes grandes, cada uno con su dominio.
+  primordial_mohoron: { body: 'quad', c1: '#7aa05a', c2: '#2a3c1c', glow: '#d6ff8a', spikes: true, scale: 1.55 },
+  primordial_alua: { body: 'bird', c1: '#cfe8d8', c2: '#4a7a6a', glow: '#bfffe8', scale: 1.6 },
+  primordial_cenicorno: { body: 'quad', c1: '#e0693a', c2: '#4a1408', glow: '#ffd36a', flame: true, horns: true, spikes: true, scale: 1.6 },
+  primordial_tronante: { body: 'quad', c1: '#7a8ad8', c2: '#1c2260', glow: '#fff06a', sparks: true, cracks: true, horns: true, scale: 1.6 },
+  primordial_marejal: { body: 'serpent', c1: '#2e5a6a', c2: '#07161c', glow: '#4fe0d0', sparks: true, scale: 1.65 },
+  primordial_lumbrel: { body: 'jelly', c1: '#c0c8ff', c2: '#3a3a8a', glow: '#fff2b8', cyclops: true, scale: 1.55 },
+  primordial_sordal: { body: 'golem', c1: '#4a4a56', c2: '#0e0e16', glow: '#e8e2d0', cracks: true, cyclops: true, horns: true, scale: 1.7 },
 };
 
-export function drawCreature(ctx: Ctx, kind: string, pose: CreaturePose): boolean {
+export function drawCreature(ctx: Ctx, kind: string, pose: CreaturePose, scaleMul = 1): boolean {
   const sp = CREATURES[kind];
   if (!sp) return false;
-  const k = sp.scale ?? 1;
+  const k = (sp.scale ?? 1) * scaleMul;
   ctx.save();
   if (sp.alpha !== undefined) ctx.globalAlpha *= sp.alpha;
   ctx.translate(0, 0.34 * (1 - k));
@@ -485,7 +493,7 @@ export function drawCreature(ctx: Ctx, kind: string, pose: CreaturePose): boolea
 
 // ---------- Objetos de escudo de los jefes ----------
 
-type ObjectKind = 'brasero' | 'pararrayos' | 'lente' | 'campana' | 'carambano' | 'badajo';
+type ObjectKind = 'brasero' | 'pararrayos' | 'lente' | 'campana' | 'carambano' | 'badajo' | 'tocon';
 
 const OBJECTS: Record<string, { kind: ObjectKind; c1: string; c2: string; glow: string }> = {
   brasero_sellado: { kind: 'brasero', c1: '#6a5a50', c2: '#2a1c18', glow: '#ff8a3d' },
@@ -494,6 +502,7 @@ const OBJECTS: Record<string, { kind: ObjectKind; c1: string; c2: string; glow: 
   campana_muda: { kind: 'campana', c1: '#c9c4b0', c2: '#6a675a', glow: '#e8e2d0' },
   carambano_eterno: { kind: 'carambano', c1: '#e6f6ff', c2: '#6f9ac0', glow: '#8fd0ff' },
   badajo_roto: { kind: 'badajo', c1: '#f0d27a', c2: '#7a5a1c', glow: '#ffd36a' },
+  tocon_de_musgo: { kind: 'tocon', c1: '#8a6a44', c2: '#3a2814', glow: '#a8e070' },
 };
 
 export function drawBossObject(ctx: Ctx, kind: string, { t, walk, phase }: CreaturePose): boolean {
@@ -624,6 +633,31 @@ export function drawBossObject(ctx: Ctx, kind: string, { t, walk, phase }: Creat
       ctx.moveTo(-0.07, -0.24);
       ctx.lineTo(-0.03, 0.06);
       ctx.stroke();
+      break;
+    }
+    case 'tocon': {
+      roundRectPath(ctx, -0.17, -0.02, 0.34, 0.36, 0.06);
+      ctx.fillStyle = vGrad(ctx, -0.02, 0.34, o.c1, o.c2);
+      ctx.fill();
+      ol(ctx, 0.045);
+      ellipse(ctx, 0, -0.02, 0.17, 0.07);
+      ctx.fillStyle = '#c9a070';
+      ctx.fill();
+      ol(ctx, 0.035);
+      ctx.strokeStyle = 'rgba(70,44,20,0.7)';
+      ctx.lineWidth = 0.012;
+      for (const r of [0.05, 0.1]) {
+        ellipse(ctx, 0, -0.02, r, r * 0.4);
+        ctx.stroke();
+      }
+      // Musgo luminoso.
+      ctx.fillStyle = hexA(o.glow, 0.85);
+      ellipse(ctx, -0.1, 0.0, 0.07, 0.035);
+      ctx.fill();
+      ellipse(ctx, 0.11, 0.1, 0.05, 0.04);
+      ctx.fill();
+      ellipse(ctx, -0.04, 0.22, 0.06, 0.03);
+      ctx.fill();
       break;
     }
     case 'badajo': {

@@ -3,6 +3,7 @@ import { AFFINITIES } from './affinities';
 import { BALANCE } from './balance';
 import { CHARACTERS } from './characters';
 import { getMod } from './enchants';
+import { mateBonusFor } from './ecos';
 import { getEquipment } from './items';
 import { getPotion, isPotion } from './arcana';
 import { getTechnique } from './techniques';
@@ -62,16 +63,17 @@ export interface CompanionStats {
  * Estadísticas del compañero a tu nivel con lo que lleva puesto. Los requisitos de Fuerza no cuentan para él: se pone
  * lo que le des. `owner` aporta los niveles de forja de las armas (siguen unidos al objeto, lo lleve quien lo lleve).
  */
-export function companionStatsOf(level: number, rec: CompanionRecord, owner: Pick<Player, 'weaponLevels'> | null): CompanionStats {
+export function companionStatsOf(level: number, rec: CompanionRecord, owner: Pick<Player, 'weaponLevels' | 'ecos'> | null): CompanionStats {
   const c = BALANCE.companion;
+  const eco = mateBonusFor(owner?.ecos, rec.affinity);
   const worn = wornEffects(rec.equipment);
   const weapon = getWeapon(rec.equipment.weapon);
   const forge = owner && rec.equipment.weapon ? (owner.weaponLevels[rec.equipment.weapon] ?? 0) * BALANCE.forge.bonusPerLevel : 0;
   return {
-    maxHp: Math.max(1, c.baseHp + c.hpPerLevel * level + (worn.maxHp ?? 0)),
-    maxKiro: Math.max(0, c.baseKiro + c.kiroPerLevel * level + (worn.maxKiro ?? 0)),
-    power: Math.max(1, c.basePower + Math.floor((level - 1) / 2) + (worn.power ?? 0)),
-    defense: Math.max(0, (getEquipment(rec.equipment.armor)?.bonus ?? 0) + (getMod(rec.equipment.armor)?.defense ?? 0) + (worn.defense ?? 0)),
+    maxHp: Math.max(1, c.baseHp + c.hpPerLevel * level + (worn.maxHp ?? 0) + eco.maxHp),
+    maxKiro: Math.max(0, c.baseKiro + c.kiroPerLevel * level + (worn.maxKiro ?? 0) + eco.maxKiro),
+    power: Math.max(1, c.basePower + Math.floor((level - 1) / 2) + (worn.power ?? 0) + eco.power),
+    defense: Math.max(0, (getEquipment(rec.equipment.armor)?.bonus ?? 0) + (getMod(rec.equipment.armor)?.defense ?? 0) + (worn.defense ?? 0) + eco.defense),
     weaponPower: weapon ? weapon.bonus + forge + (getMod(rec.equipment.weapon)?.power ?? 0) : 0,
   };
 }

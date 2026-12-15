@@ -3,7 +3,7 @@ import { BALANCE } from '../content/balance';
 import { ENEMIES, getEnemy } from '../content/enemies';
 import { CAMPAIGN_NOTES } from '../content/campaign_story';
 import { DIALOGUES, NPCS, NPC_BY_FLOOR, getRelic } from '../content/story';
-import { ZONES, ZONE_BOSS_FLOORS } from '../content/world';
+import { MAIN_ZONES as ZONES, ZONE_BOSS_FLOORS } from '../content/world';
 import { xpToNext } from '../core/combat';
 import { applyCommand, applyDebug } from '../core/engine';
 import { createGame } from '../core/newGame';

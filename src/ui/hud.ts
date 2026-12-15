@@ -1,6 +1,6 @@
 import { BALANCE } from '../content/balance';
 import { xpToNext } from '../core/combat';
-import { VILLAGE_NAME, ZONES, getZone } from '../content/world';
+import { MAIN_ZONES, VILLAGE_NAME, getZone } from '../content/world';
 import { AFFINITY_NAMES } from '../content/affinities';
 import { STATUS_NAMES } from '../content/describe';
 import { ENEMIES } from '../content/enemies';
@@ -221,7 +221,7 @@ export class Hud {
       c.append(img, text);
       return c;
     };
-    extra.append(chip('campana', state.world ? `Zonas completadas: ${state.world.cleared.length} / ${ZONES.length}` : `Jefes derrotados: ${state.bossesDefeated} / 2`));
+    extra.append(chip('campana', state.world ? `Zonas completadas: ${state.world.cleared.filter((id) => !getZone(id)?.optional).length} / ${MAIN_ZONES.length}` : `Jefes derrotados: ${state.bossesDefeated} / 2`));
     for (const id of p.relics) extra.append(chip(id, getRelic(id)?.name ?? id));
   }
 

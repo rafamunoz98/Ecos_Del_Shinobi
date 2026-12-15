@@ -16,6 +16,7 @@ import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type G
 import { COMPANION_NONE, VILLAGE_NPCS, companionOptionId, getNpc, getNote, npcOptions, rumorOptionId, type NpcOption } from '../content/story';
 import { isRecruitKind, isRivalKind, recruitHeroOf, recruitKind, recruitsInVillage, recruitsOnFloor, rivalHeroOf, rivalKind, rivalStats } from '../content/recruits';
 import { ZONES, ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
+import { ECO_CAPACITY, ecoFateKind, ecoFreeOption, ecoMateOption, ecoOfBoss, ecoOfFateKind, ecosCarriedBy, describePackage, type EcoDef, type EcoPackage } from '../content/ecos';
 import { VISITOR_SPOT, villageLevel } from '../dungeon/village';
 import { STATUS_NAMES } from '../content/describe';
 import { FISTS, FISTS_ID, THROWABLES, WEAPONS, getThrowable, getWeapon, weaponLabel, weaponOrFists, type WeaponDef } from '../content/weapons';
@@ -428,6 +429,11 @@ export function optionBlocker(state: GameState, opt: NpcOption): string | null {
     if (state.world.heroes.includes(join.hero)) return 'Ya se ha unido a ti.';
     if (join.kind === 'duel' && state.enemies.some((e) => isRivalKind(e.kind))) return 'Ya hay un duelo en marcha.';
   }
+  const eco = opt.gains.find((g): g is Extract<typeof g, { kind: 'ecoFate' }> => g.kind === 'ecoFate');
+  if (eco) {
+    if (eco.fate === 'self' && ecosCarriedBy(p.ecos, 'self').length >= ECO_CAPACITY) return `Ya llevas ${ECO_CAPACITY} Ecos sellados en ti.`;
+    if (eco.fate !== 'self' && eco.fate !== 'free' && !state.world?.heroes.includes(eco.fate)) return 'No está disponible.';
+  }
   if (opt.gains.some((g) => g.kind === 'identify') && !hasUnidentified(p)) return 'No llevas nada sin identificar.';
   return null;
 }
@@ -825,8 +831,9 @@ function applyStatus(target: { statuses: { id: StatusId; turns: number }[] }, id
 }
 
 function tickStatuses(ctx: Ctx, target: Player | Enemy, targetId: string): void {
+  let exhausted = false;
   for (const st of target.statuses) {
-    if (st.id === 'regeneracion' && targetId === 'player' && target.hp < target.maxHp) {
+    if ((st.id === 'regeneracion' || st.id === 'despertar') && targetId === 'player' && target.hp < target.maxHp) {
       target.hp += 1;
       ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'hp' });
     }
@@ -837,8 +844,13 @@ function tickStatuses(ctx: Ctx, target: Player | Enemy, targetId: string): void 
       ctx.events.push({ type: 'DamageApplied', targetId, amount: BALANCE.burnDamage, source: st.id });
     }
     st.turns -= 1;
+    if (st.id === 'despertar' && st.turns <= 0 && targetId === 'player') exhausted = true;
   }
   target.statuses = target.statuses.filter((st) => st.turns > 0);
+  if (exhausted) {
+    applyStatus(target, 'ralentizado', BALANCE.awakenExhaust);
+    ctx.events.push({ type: 'StatusApplied', targetId, status: 'ralentizado', turns: BALANCE.awakenExhaust });
+  }
 }
 
 /** Efectos de una poción o pergamino. Usarlo lo identifica para el resto de la expedición. */
@@ -1257,8 +1269,76 @@ function defeatBoss(ctx: Ctx, boss: Enemy): void {
   ctx.events.push({ type: 'BossDefeated', enemyId: boss.id });
   say(ctx, bdef?.defeatText ?? 'El jefe cae y la salida se abre.');
   if (bdef) dialogueOnce(ctx, bdef.dialogues.defeat);
+  // Un Eco Primordial no deja mercader ni afinidad: queda aquietado y espera tu decisión.
+  const eco = ecoOfBoss(boss.kind);
+  if (eco) {
+    placeEcoFate(ctx, boss.pos, eco);
+    return;
+  }
   placeMerchant(ctx, boss.pos);
   offerAffinity(ctx);
+}
+
+// ----- Ecos Primordiales (Hito 8.4) -----
+
+/** Opciones de la decisión de un Eco ahora mismo: sellarlo en ti si te queda hueco, en cada compañero que ya tengas, o liberarlo. */
+function ecoOffer(s: GameState): string[] {
+  const out: string[] = [];
+  if (ecosCarriedBy(s.player.ecos, 'self').length < ECO_CAPACITY) out.push('sello_yo');
+  for (const h of s.world?.heroes ?? []) if (h !== s.player.affinity) out.push(ecoMateOption(h));
+  out.push(ecoFreeOption);
+  return out;
+}
+
+/** El Eco vencido queda aquietado cerca de donde cayó. */
+function placeEcoFate(ctx: Ctx, near: Vec, eco: EcoDef): void {
+  const s = ctx.state;
+  const open = freeCellsAround(s, near, 8).filter((c) => terrainAt(s.map, c) === 'floor' && !equals(c, s.player.pos) && !s.drops.some((d) => equals(d.pos, c)) && npcAt(s, c) === undefined);
+  const exit = s.map.tiles.indexOf('exit');
+  const exitPos = exit >= 0 ? { x: exit % s.map.width, y: Math.floor(exit / s.map.width) } : null;
+  const apart = exitPos ? open.filter((c) => chebyshev(c, exitPos) > 2) : open;
+  const at = (apart.length > 0 ? apart : open)[0] ?? { ...near };
+  const npc: Npc = { id: `npc-eco-${eco.id}`, kind: ecoFateKind(eco.id), pos: at, used: false, offer: ecoOffer(s) };
+  s.npcs.push(npc);
+  say(ctx, `${eco.name} queda aquietado. Su Eco espera tu decisión (acércate y habla con él).`);
+}
+
+/** Aplica un paquete de estadísticas al protagonista (vida y kiro máximos suben también el actual). */
+function givePackage(p: Player, pk: EcoPackage): void {
+  p.maxHp += pk.maxHp ?? 0;
+  p.hp += pk.maxHp ?? 0;
+  p.maxKiro += pk.maxKiro ?? 0;
+  p.kiro += pk.maxKiro ?? 0;
+  p.power += pk.power ?? 0;
+  p.defense += pk.defense ?? 0;
+}
+
+/** Decides qué hacer con el Eco: sellarlo en ti, en un compañero o liberarlo. */
+function sealEco(ctx: Ctx, npc: Npc, fate: 'self' | 'free' | Affinity): void {
+  const s = ctx.state;
+  const p = s.player;
+  const eco = ecoOfFateKind(npc.kind);
+  if (!eco) return;
+  p.ecos ??= {};
+  if (fate === 'self') {
+    p.ecos[eco.id] = { fate: 'self' };
+    givePackage(p, eco.gift);
+    ctx.events.push({ type: 'Dialogue', id: `eco_${eco.id}_yo` });
+    say(ctx, `${eco.name} se sella en ti: ${describePackage(eco.gift)}.`);
+    learnTechnique(ctx, eco.technique);
+  } else if (fate === 'free') {
+    p.ecos[eco.id] = { fate: 'freed' };
+    givePackage(p, eco.freed);
+    ctx.events.push({ type: 'Dialogue', id: `eco_${eco.id}_libre` });
+    say(ctx, `${eco.name} se marcha libre y te deja un regalo: ${describePackage(eco.freed)}.`);
+  } else {
+    p.ecos[eco.id] = { fate: 'mate', hero: fate };
+    ctx.events.push({ type: 'Dialogue', id: `eco_${eco.id}_compa` });
+    say(ctx, `${eco.name} se sella en ${heroFor(fate).name}: cuando te acompañe tendrá ${describePackage(eco.mate)}.`);
+    refreshMate(s);
+  }
+  // Se marcha el brillo del Eco: el PNJ aquietado desaparece de la cámara.
+  s.npcs = s.npcs.filter((n) => n.id !== npc.id);
 }
 
 /** Recompensa del primer jefe: elegir entre dos afinidades al azar (de las que aún no dominas). */
@@ -2148,10 +2228,11 @@ function refreshVillage(ctx: Ctx): void {
   const w = s.world;
   if (!w) return;
   const cartel = s.npcs.find((n) => n.kind === VILLAGE_NPCS.cartel);
-  if (cartel) cartel.offer = w.unlocked.map(travelOptionId);
+  // Una cámara de Eco ya resuelta desaparece del cartel.
+  if (cartel) cartel.offer = w.unlocked.filter((id) => !(getZone(id)?.optional && w.cleared.includes(id))).map(travelOptionId);
   refreshInn(ctx);
   const merchant = s.npcs.find((n) => n.kind === MERCHANT_KIND);
-  if (merchant) merchant.stock = makeStock(ctx, Math.max(1, ...w.unlocked.map((id) => getZone(id)?.first ?? 1)));
+  if (merchant) merchant.stock = makeStock(ctx, Math.max(1, ...w.unlocked.map((id) => (getZone(id)?.optional ? 1 : (getZone(id)?.first ?? 1)))));
 }
 
 /** Prepara la aldea de una partida nueva con mundo (cartel y mercader). */
@@ -2194,6 +2275,12 @@ function completeZone(ctx: Ctx): void {
   const s = ctx.state;
   const w = s.world as WorldState;
   const z = w.zone ? getZone(w.zone) : undefined;
+  // Una cámara de Eco no se da por completada hasta decidir su destino: si te marchas, el Eco despertará de nuevo cuando vuelvas.
+  if (z?.eco && !s.player.ecos?.[z.eco]) {
+    say(ctx, `Te marchas sin decidir qué hacer con el Eco de ${z.bossName.split(',')[0]}: despertará de nuevo cuando vuelvas.`);
+    returnToVillage(ctx);
+    return;
+  }
   if (z && !w.cleared.includes(z.id)) {
     w.cleared.push(z.id);
     const opened = zonesUnlockedBy(z.id).filter((n) => !w.unlocked.includes(n.id));
@@ -2201,7 +2288,7 @@ function completeZone(ctx: Ctx): void {
     ctx.events.push({ type: 'ZoneCleared', zone: z.id, unlocked: opened.map((n) => n.id) });
     say(ctx, `Has completado ${z.name}.`);
     if (opened.length > 0) say(ctx, `Se abre en el cartel del mundo: ${opened.map((n) => n.name).join(', ')}.`);
-    else dialogueOnce(ctx, z.final ? 'fin_campana' : 'fin_primera_parte');
+    else if (!z.optional) dialogueOnce(ctx, z.final ? 'fin_campana' : 'fin_primera_parte');
   }
   returnToVillage(ctx);
 }
@@ -2544,6 +2631,9 @@ function applyOption(ctx: Ctx, npc: Npc, opt: NpcOption): void {
         break;
       case 'travel':
         enterZone(ctx, g.zone);
+        break;
+      case 'ecoFate':
+        sealEco(ctx, npc, g.fate);
         break;
     }
   }

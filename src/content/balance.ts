@@ -45,6 +45,10 @@ export const BALANCE = {
   hpRegenEvery: 10,
   /** Poder extra mientras dura el estado "potenciado". */
   potentiatedPower: 2,
+  /** Estado "despertar" (técnica de un Eco sellado): poder y defensa extra, y las rondas de agotamiento (ralentizado) al acabar. */
+  awakenPower: 3,
+  awakenDefense: 3,
+  awakenExhaust: 3,
   /** Defensa que pierde un enemigo "vulnerable". */
   vulnerableDefense: 2,
   /** Defensa extra mientras dura el estado "protegido". */

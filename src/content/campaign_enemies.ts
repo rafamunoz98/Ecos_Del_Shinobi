@@ -1,4 +1,5 @@
-import type { EnemyDef, SkillDef } from './enemies';
+import type { EnemyDef } from './enemies';
+import { beam, burst, cross, dash, shot, summon, zone } from './skillkit';
 
 /*
  * Enemigos de la campaña larga (Hito 8.1): una remesa por zona, del Santuario de Ceniza al Campanario Hueco.
@@ -10,13 +11,6 @@ import type { EnemyDef, SkillDef } from './enemies';
 
 const E = (d: EnemyDef): EnemyDef => ({ scaleFrom: d.minFloor, ...d });
 
-const shot = (id: string, name: string, range: number, power: number, cooldown: number, extra: Partial<SkillDef> = {}): SkillDef => ({ id, name, shape: { kind: 'shot', range }, power, delay: 0, cooldown, minDist: 2, ...extra });
-const burst = (id: string, name: string, radius: number, power: number, delay: number, cooldown: number, extra: Partial<SkillDef> = {}): SkillDef => ({ id, name, shape: { kind: 'burst', radius }, power, delay, cooldown, ...extra });
-const zone = (id: string, name: string, radius: number, range: number, power: number, delay: number, cooldown: number, extra: Partial<SkillDef> = {}): SkillDef => ({ id, name, shape: { kind: 'zone', radius, range }, power, delay, cooldown, ...extra });
-const cross = (id: string, name: string, length: number, range: number, power: number, delay: number, cooldown: number, extra: Partial<SkillDef> = {}): SkillDef => ({ id, name, shape: { kind: 'cross', length, range }, power, delay, cooldown, ...extra });
-const beam = (id: string, name: string, length: number, power: number, delay: number, cooldown: number, extra: Partial<SkillDef> = {}): SkillDef => ({ id, name, shape: { kind: 'beam', length }, power, delay, cooldown, ...extra });
-const dash = (id: string, name: string, range: number, cooldown: number, flavor: string): SkillDef => ({ id, name, shape: { kind: 'dash', range }, power: 0, delay: 0, cooldown, minDist: 3, flavor });
-const summon = (id: string, name: string, enemy: string, count: number, cooldown: number): SkillDef => ({ id, name, shape: { kind: 'summon', enemy, count }, power: 0, delay: 0, cooldown, minDist: 2 });
 
 export const CAMPAIGN_ENEMIES: Record<string, EnemyDef> = {
   // ---------- Santuario de Ceniza (sectores 14-19) ----------
