@@ -15,6 +15,7 @@ import { armorReq, canWear, canWield, effectiveDefense, effectivePower, strength
 import type { GameState } from '../core/types';
 import { HEROES, heroFor } from '../content/heroes';
 import { ECOS, ECO_CAPACITY, describePackage, ecosCarriedBy } from '../content/ecos';
+import { slotBar, slotNote } from './slots';
 import { PERKS, QUESTS, objectiveText, questBook, questReady, questTarget, rewardsText } from '../content/quests';
 import { drawNinja } from '../presentation/art/actors';
 import { iconDataUrl } from '../presentation/art/icons';
@@ -442,7 +443,7 @@ export class Menu {
 
   private objetos(s: GameState): HTMLElement[] {
     const p = s.player;
-    const out: HTMLElement[] = [];
+    const out: HTMLElement[] = [slotBar(p), h('div', 'muted', 'Cada tipo de objeto ocupa huecos (una pila por hueco). Las bandoleras y bolsas de la aldea añaden huecos para un tipo concreto; lo que no cabe se queda en el suelo.')];
     const ids = Object.keys(p.inventory).filter((id) => (p.inventory[id] ?? 0) > 0);
     const groups: { title: string; test: (id: string) => boolean; verb: (id: string) => string }[] = [
       {
@@ -468,7 +469,7 @@ export class Menu {
         const c = h('div', 'card');
         const top = h('div', 'ctop');
         const t = h('div', 'rt');
-        t.append(h('b', undefined, itemName(id, s)), h('span', undefined, `×${n}${known ? '' : ' · sin identificar'}`));
+        t.append(h('b', undefined, itemName(id, s)), h('span', undefined, `×${n}${known ? '' : ' · sin identificar'} · ${slotNote(id, n)}`));
         top.append(icon(iconIdFor(id, s), 52), t);
         let desc = '';
         if (isArcana(id)) desc = known ? (getArcana(id)?.description ?? '') : 'Nadie sabe qué hace. Pruébala con cuidado: algunas son malas. Tu afinidad ya reconoce un tipo de cada clase.';
@@ -505,7 +506,7 @@ export class Menu {
         const c = h('div', 'card');
         const top = h('div', 'ctop');
         const t = h('div', 'rt');
-        t.append(h('b', undefined, def.name), h('span', undefined, `×${p.inventory[id] ?? 0}`));
+        t.append(h('b', undefined, def.name), h('span', undefined, `×${p.inventory[id] ?? 0} · ${slotNote(id, p.inventory[id] ?? 0)}`));
         top.append(icon(id, 52), t);
         c.append(top, h('p', undefined, def.description));
         mg.append(c);
@@ -519,7 +520,7 @@ export class Menu {
       const c = h('div', `card${n === 0 ? ' locked' : ''}`);
       const top = h('div', 'ctop');
       const t = h('div', 'rt');
-      t.append(h('b', undefined, def.name), h('span', undefined, `×${n}`));
+      t.append(h('b', undefined, def.name), h('span', undefined, n > 0 ? `×${n} · ${slotNote(def.id, n)}` : `×${n}`));
       top.append(icon(def.id, 52), t);
       c.append(top, h('p', undefined, def.description));
       const tags = h('div', 'tags');

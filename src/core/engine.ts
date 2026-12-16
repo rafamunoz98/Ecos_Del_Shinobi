@@ -11,6 +11,8 @@ import { companionKind, getAllyDef } from '../content/allies';
 import { companionCandidates, companionStatsOf, companionTechniques, emptyChest, isGear, mateLoad, mateSlotOf, newCompanion, ordersSummary, type CompanionStats } from '../content/companions';
 import { heroFor } from '../content/heroes';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
+import { BAGS, SLOT_KIND_NAMES, getBag, type BagId } from '../content/bags';
+import { nextBagLevel, roomFor, sellValueOf, unitSellPrice } from './inventory';
 import { POTIONS, SCROLLS, getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
 import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
 import { endingAvailable, endingFacts, type EndingId } from '../content/endings';
@@ -41,6 +43,7 @@ import type {
   CommandResult,
   CompanionRecord,
   DebugAction,
+  Drop,
   EquipSlot,
   Enemy,
   GameEvent,
@@ -112,6 +115,9 @@ export const REASON_TEXT: Record<InvalidReason, string> = {
   cannot_give: 'Tu compañero no puede llevar eso: solo equipo, pociones de sanación o de kiro y armas arrojadizas.',
   not_identified: 'Aún no sabes qué esconde: identifícalo antes de dárselo a nadie.',
   not_at_chest: 'Acércate al baúl de la aldea.',
+  inventory_full: 'No te cabe en la mochila: vende o usa algo, o compra una bolsa más grande en la aldea.',
+  not_sellable: 'El mercader no compra eso.',
+  bag_maxed: 'Esa bolsa ya está al máximo.',
   extraction_unavailable: 'Aún no puedes extraerte de la expedición.',
 };
 
@@ -582,7 +588,21 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       const offer = npc.stock?.find((o) => o.id === cmd.offerId);
       if (!offer) return 'unknown_item';
       if (offer.sold) return 'sold_out';
-      return p.coins >= offer.price ? null : 'cannot_afford';
+      if (p.coins < offer.price) return 'cannot_afford';
+      return goesToPack(offer.itemId) && roomFor(p, offer.itemId, offer.count) < offer.count ? 'inventory_full' : null;
+    }
+    case 'Sell': {
+      const npc = state.npcs.find((n) => n.id === cmd.npcId && n.kind === MERCHANT_KIND);
+      if (!npc || chebyshev(p.pos, npc.pos) > 1) return 'not_adjacent';
+      return sellBlocker(state, cmd.itemId);
+    }
+    case 'BuyBag': {
+      const npc = state.npcs.find((n) => n.id === cmd.npcId && n.kind === MERCHANT_KIND);
+      if (!npc || chebyshev(p.pos, npc.pos) > 1) return 'not_adjacent';
+      if (!getBag(cmd.bagId)) return 'unknown_item';
+      const next = nextBagLevel(p, cmd.bagId as BagId);
+      if (!next) return 'bag_maxed';
+      return p.coins >= next.price ? null : 'cannot_afford';
     }
     case 'Craft': {
       if (!forgeNear(state, cmd.npcId)) return 'not_at_forge';
@@ -635,7 +655,8 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       return giveBlocker(state, cmd.itemId);
     case 'CompanionTake':
       if (!state.companion) return 'no_companion';
-      return heldBy(state, 'mate', cmd.itemId) > 0 ? null : 'no_item';
+      if (heldBy(state, 'mate', cmd.itemId) <= 0) return 'no_item';
+      return goesToPack(cmd.itemId) && roomFor(p, cmd.itemId, 1) < 1 ? 'inventory_full' : null;
     case 'ChestPut': {
       if (!chestNear(state, cmd.npcId)) return 'not_at_chest';
       if (heldBy(state, 'player', cmd.itemId) <= 0) return 'no_item';
@@ -644,10 +665,28 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
     }
     case 'ChestTake':
       if (!chestNear(state, cmd.npcId)) return 'not_at_chest';
-      return heldBy(state, 'chest', cmd.itemId) > 0 ? null : 'no_item';
+      if (heldBy(state, 'chest', cmd.itemId) <= 0) return 'no_item';
+      return goesToPack(cmd.itemId) && roomFor(p, cmd.itemId, 1) < 1 ? 'inventory_full' : null;
     case 'Extract':
       return 'extraction_unavailable'; // Decisión del diseño: no disponible al inicio.
   }
+}
+
+// ----- Mochila por huecos y venta (Hito 9.1) -----
+
+/** ¿Va a la mochila (ocupa huecos)? El equipo, las monedas, las esquirlas y las llaves no. */
+const goesToPack = (id: string): boolean => !isGear(id) && id !== 'moneda' && id !== 'esquirla' && !isKey(id) && id !== RANDOM_TRINKET && id !== MANUAL_ITEM && id !== MANUAL_FUSION;
+
+/** Por qué no se puede vender un objeto (null = se puede). */
+function sellBlocker(s: GameState, id: string): InvalidReason | null {
+  const p = s.player;
+  if (isGear(id)) {
+    const owned = p.weapons.includes(id) || p.armors.includes(id) || p.trinkets.includes(id);
+    if (!owned) return 'no_item';
+    return Object.values(p.equipment).includes(id) ? 'already_equipped' : null;
+  }
+  if ((p.inventory[id] ?? 0) <= 0) return 'no_item';
+  return unitSellPrice(id) > 0 ? null : 'not_sellable';
 }
 
 // ---------- Resolución ----------
@@ -2172,12 +2211,23 @@ function collect(ctx: Ctx, rawId: string, count: number, verb: string, fixed = f
     }
     return;
   }
-  p.inventory[itemId] = (p.inventory[itemId] ?? 0) + count;
-  say(ctx, `${verb} ${count > 1 ? `${count}× ` : ''}${itemName(itemId, ctx.state)}.`);
+  const fit = roomFor(p, itemId, count);
+  if (fit > 0) {
+    p.inventory[itemId] = (p.inventory[itemId] ?? 0) + fit;
+    say(ctx, `${verb} ${fit > 1 ? `${fit}× ` : ''}${itemName(itemId, ctx.state)}.`);
+  }
+  if (fit < count) {
+    // No cabe: lo que sobra se queda en el suelo, a tus pies.
+    const rest = count - fit;
+    const here = ctx.state.drops.find((d) => d.itemId === itemId && equals(d.pos, p.pos) && !d.owner);
+    if (here) here.count += rest;
+    else ctx.state.drops.push({ pos: { ...p.pos }, itemId, count: rest, ...(fixed ? { known: true as const } : {}), left: true });
+    say(ctx, `Tu mochila está llena: ${rest > 1 ? `${rest}× ` : ''}${itemName(itemId, ctx.state)} se queda en el suelo (libera sitio, o compra una bolsa en la aldea, y vuelve a pisar la casilla).`);
+  }
 }
 
 /** Recoge lo que haya en el suelo bajo el jugador. */
-function pickUp(ctx: Ctx): void {
+function pickUp(ctx: Ctx, arrived = true): void {
   const s = ctx.state;
   for (const sc of s.scrolls.filter((c) => equals(c.pos, s.player.pos))) {
     if (!s.player.notes.includes(sc.noteId)) s.player.notes.push(sc.noteId);
@@ -2185,9 +2235,11 @@ function pickUp(ctx: Ctx): void {
     say(ctx, `Encuentras un pergamino: «${getNote(sc.noteId)?.title ?? sc.noteId}» (Tab → Notas).`);
   }
   s.scrolls = s.scrolls.filter((c) => !equals(c.pos, s.player.pos));
-  const here = s.drops.filter((d) => equals(d.pos, s.player.pos));
+  // Lo que no te cupo solo se vuelve a intentar al llegar de nuevo a la casilla (así no se repite el aviso cada ronda).
+  const take = (d: Drop): boolean => equals(d.pos, s.player.pos) && (arrived || !d.left);
+  const here = s.drops.filter(take);
   if (here.length === 0) return;
-  s.drops = s.drops.filter((d) => !equals(d.pos, s.player.pos));
+  s.drops = s.drops.filter((d) => !take(d));
   for (const d of here) {
     // Lo que lanzó tu compañero vuelve a su carcaj (si ya no lo lleva, a ti).
     if (d.owner === 'companion' && s.companion) {
@@ -2760,6 +2812,27 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       if (isArcana(offer.itemId) && !p.known.includes(offer.itemId)) p.known.push(offer.itemId);
       return;
     }
+    case 'Sell': {
+      const gear = isGear(cmd.itemId);
+      const n = gear ? 1 : Math.max(1, Math.min(cmd.count ?? 1, p.inventory[cmd.itemId] ?? 0));
+      const gold = sellValueOf(cmd.itemId) * n;
+      const name = itemName(cmd.itemId, s);
+      if (gear) takeFrom(s, 'player', cmd.itemId, 1);
+      else dec(p.inventory, cmd.itemId, n);
+      p.coins += gold;
+      ctx.events.push({ type: 'ItemSold', itemId: cmd.itemId, count: n, price: gold });
+      say(ctx, `Vendes ${n > 1 ? `${n} × ` : ''}${name} por ${gold} ${gold === 1 ? 'moneda' : 'monedas'}.`);
+      return;
+    }
+    case 'BuyBag': {
+      const next = nextBagLevel(p, cmd.bagId as BagId) as NonNullable<ReturnType<typeof nextBagLevel>>;
+      const def = BAGS[cmd.bagId as BagId];
+      p.coins -= next.price;
+      p.bags = { ...(p.bags ?? {}), [def.id]: next.level };
+      ctx.events.push({ type: 'BagBought', bagId: def.id, level: next.level, price: next.price });
+      say(ctx, `Compras: ${def.name} ${'I'.repeat(next.level)} (+${next.slots} ${next.slots === 1 ? 'hueco' : 'huecos'}${def.kind === 'general' ? '' : ` de ${SLOT_KIND_NAMES[def.kind].toLowerCase()}`}).`);
+      return;
+    }
     case 'Craft': {
       const r = getRecipe(cmd.recipeId) as RecipeDef;
       p.coins -= r.coins;
@@ -3288,7 +3361,8 @@ function resolveCompanionCommand(ctx: Ctx, cmd: Extract<Command, { type: 'Compan
     }
     case 'CompanionTake': {
       const rec = s.companion as CompanionRecord;
-      const n = isGear(cmd.itemId) ? 1 : Math.max(1, Math.min(cmd.count ?? 1, heldBy(s, 'mate', cmd.itemId)));
+      const asked = isGear(cmd.itemId) ? 1 : Math.max(1, Math.min(cmd.count ?? 1, heldBy(s, 'mate', cmd.itemId)));
+      const n = goesToPack(cmd.itemId) ? Math.max(1, roomFor(s.player, cmd.itemId, asked)) : asked;
       takeFrom(s, 'mate', cmd.itemId, n);
       putInto(s, 'player', cmd.itemId, n);
       refreshMate(s);
@@ -3303,7 +3377,8 @@ function resolveCompanionCommand(ctx: Ctx, cmd: Extract<Command, { type: 'Compan
       return;
     }
     case 'ChestTake': {
-      const n = isGear(cmd.itemId) ? 1 : Math.max(1, Math.min(cmd.count ?? 1, heldBy(s, 'chest', cmd.itemId)));
+      const asked = isGear(cmd.itemId) ? 1 : Math.max(1, Math.min(cmd.count ?? 1, heldBy(s, 'chest', cmd.itemId)));
+      const n = goesToPack(cmd.itemId) ? Math.max(1, roomFor(s.player, cmd.itemId, asked)) : asked;
       takeFrom(s, 'chest', cmd.itemId, n);
       putInto(s, 'player', cmd.itemId, n);
       say(ctx, `Sacas ${n > 1 ? `${n} × ` : ''}${itemName(cmd.itemId, s)} del baúl.`);
@@ -4192,8 +4267,9 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
     return { ok: true, state: s, events: ctx.events };
   }
 
+  const startPos = s.player.pos;
   resolvePlayerAction(ctx, cmd); // pasos 4-5
-  if (s.status === 'playing') pickUp(ctx);
+  if (s.status === 'playing') pickUp(ctx, !equals(startPos, s.player.pos));
   reapDead(ctx);
   if (s.status === 'playing') {
     runAllies(ctx); // tus aliados actúan tras ti y antes que los enemigos

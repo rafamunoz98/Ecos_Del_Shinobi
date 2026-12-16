@@ -1838,3 +1838,67 @@ button.note-item .ico {
   border-color: #ffd98a;
   box-shadow: 0 0 14px rgba(255, 217, 138, 0.25);
 }
+
+/* Mochila por huecos (Hito 9.1) */
+.slotbar-wrap {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.slot-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.slot-title.full {
+  color: #ffb36a;
+}
+.slotbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.slot {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid #4a4478;
+  background: rgba(255, 255, 255, 0.04);
+  box-sizing: border-box;
+}
+.slot.bag {
+  border-color: var(--c);
+  border-style: dashed;
+}
+.slot.full {
+  background: var(--c);
+  border-color: var(--c);
+  border-style: solid;
+}
+.slot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.slot-chip {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--c);
+  color: var(--text);
+}
+.shop-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px 0;
+}
+.forge-row .pay .qty {
+  display: flex;
+  gap: 4px;
+}
+.bag-lvl {
+  color: var(--muted);
+  font-size: 12px;
+}

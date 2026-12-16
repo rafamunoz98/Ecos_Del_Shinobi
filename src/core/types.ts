@@ -103,8 +103,10 @@ export interface Player {
   notes: string[];
   /** Reliquias ganadas en la expedición (p. ej. el sello antiguo de Sōkan). */
   relics: string[];
-  /** Consumibles y arrojadizas: id → cantidad. */
+  /** Consumibles, arrojadizas y materiales: id → cantidad. Ocupan huecos (ver core/inventory). */
   inventory: Record<string, number>;
+  /** Mejoras de bolsas compradas (id de content/bags → nivel). Ausente = ninguna. */
+  bags?: Record<string, number>;
   /** Monedas y esquirlas de campana (pagan las mejoras de la forja). */
   coins: number;
   shards: number;
@@ -288,6 +290,8 @@ export interface Drop {
   known?: boolean;
   /** Arrojadiza lanzada por tu compañero: si la recoges tú, vuelve a su carcaj. */
   owner?: 'companion';
+  /** No te cabía en la mochila: se queda aquí y solo se vuelve a intentar al pisar la casilla de nuevo. */
+  left?: true;
 }
 
 export type RunStatus = 'playing' | 'won' | 'lost';
@@ -390,6 +394,10 @@ export type Command =
   | { type: 'Upgrade'; npcId: string; weaponId: string; pay: 'coins' | 'shards' }
   /** Compra un artículo a un mercader adyacente. */
   | { type: 'Buy'; npcId: string; offerId: string }
+  /** Vende a un mercader adyacente `count` unidades de un objeto de la mochila, o una pieza de equipo que no lleves puesta. */
+  | { type: 'Sell'; npcId: string; itemId: string; count?: number }
+  /** Compra la siguiente mejora de una bolsa en el mercader de la aldea. */
+  | { type: 'BuyBag'; npcId: string; bagId: string }
   /** Órdenes al compañero (no gastan turno): cuándo ataca y con qué. */
   | { type: 'CompanionOrder'; engage?: CompanionEngage; style?: CompanionStyle }
   /** Le das un objeto (de tu equipaje o, en la aldea, del baúl): equipo que se pone, pociones a su mochila, arrojadizas a su carcaj. */
@@ -451,6 +459,9 @@ export type InvalidReason =
   | 'cannot_give'
   | 'not_identified'
   | 'not_at_chest'
+  | 'inventory_full'
+  | 'not_sellable'
+  | 'bag_maxed'
   | 'extraction_unavailable';
 
 // ---------- Eventos (la presentación los escucha) ----------
@@ -524,6 +535,8 @@ export type GameEvent =
   | { type: 'EnemySkill'; enemyId: string; skillId: string; from: Vec; to: Vec }
   | { type: 'MerchantAppeared'; npcId: string; pos: Vec }
   | { type: 'ItemBought'; itemId: string; price: number }
+  | { type: 'ItemSold'; itemId: string; count: number; price: number }
+  | { type: 'BagBought'; bagId: string; level: number; price: number }
   | { type: 'Dialogue'; id: string }
   | { type: 'NpcTalked'; npcId: string }
   | { type: 'NpcChoice'; npcId: string; optionId: string }
