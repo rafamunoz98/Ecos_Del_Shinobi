@@ -460,6 +460,9 @@ export const CREATURES: Record<string, CreatureSpec> = {
   primordial_sordal: { body: 'golem', c1: '#4a4a56', c2: '#0e0e16', glow: '#e8e2d0', cracks: true, cyclops: true, horns: true, scale: 1.7 },
 };
 
+/** Tamaño relativo de una criatura (1 si no lleva escala propia). */
+export const creatureScale = (kind: string): number | undefined => CREATURES[kind]?.scale;
+
 export function drawCreature(ctx: Ctx, kind: string, pose: CreaturePose, scaleMul = 1): boolean {
   const sp = CREATURES[kind];
   if (!sp) return false;

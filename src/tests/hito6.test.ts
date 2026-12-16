@@ -307,7 +307,7 @@ describe('generación con jefe, eventos y lore', () => {
       const bosses = lv.enemies.filter((e) => e.kind === 'sokan_predicador');
       expect(bosses).toHaveLength(1);
       expect(inRoom(bosses[0].pos)).toBe(true);
-      expect(inRoom(lv.exit)).toBe(true);
+      expect(inRoom(lv.exit) || inRoom({ x: lv.exit.x, y: lv.exit.y + 1 })).toBe(true); // la salida es un nicho en la pared norte de la sala
       expect(lv.enemies.filter((e) => e.kind !== 'sokan_predicador' && inRoom(e.pos))).toHaveLength(0);
       expect(bosses[0].hp).toBe(ENEMIES.sokan_predicador.maxHp);
     }

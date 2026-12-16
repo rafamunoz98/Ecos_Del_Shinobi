@@ -5,7 +5,7 @@ import { ECOS, ECO_CAPACITY, ECO_DIALOGUES, ECO_TECHNIQUES, ecoFateKind, getEco 
 import { ENEMIES } from '../content/enemies';
 import { DIALOGUES, VILLAGE_NPCS, getNpc, getRelic, npcOptions } from '../content/story';
 import { MAIN_ZONES, ZONES, getZone } from '../content/world';
-import { effectivePower, effectiveDefense } from '../core/combat';
+import { effectivePower, effectiveDefense, pctBonus } from '../core/combat';
 import { applyCommand, applyDebug } from '../core/engine';
 import { createGame } from '../core/newGame';
 import type { Affinity, DebugAction, GameState, Npc } from '../core/types';
@@ -235,8 +235,8 @@ describe('Hito 8.4: Ecos Primordiales', () => {
     expect(r.ok, r.reason).toBe(true);
     let t = r.state;
     expect(t.player.statuses.some((st) => st.id === 'despertar')).toBe(true);
-    expect(effectivePower(t.player)).toBe(p0 + BALANCE.awakenPower);
-    expect(effectiveDefense(t.player)).toBe(d0 + BALANCE.awakenDefense);
+    expect(effectivePower(t.player)).toBe(p0 + pctBonus(p0, BALANCE.awakenPower));
+    expect(effectiveDefense(t.player)).toBe(d0 + pctBonus(d0, BALANCE.awakenDefense));
     for (let i = 0; i < 12 && t.player.statuses.some((st) => st.id === 'despertar'); i++) t = applyCommand(t, { type: 'Wait' }).state;
     expect(t.player.statuses.some((st) => st.id === 'despertar')).toBe(false);
     expect(t.player.statuses.some((st) => st.id === 'ralentizado')).toBe(true);

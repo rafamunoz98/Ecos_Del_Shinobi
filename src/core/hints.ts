@@ -12,7 +12,7 @@ export function floorHints(s: GameState): string[] {
   const lacquerKey = s.drops.some((d) => d.itemId === 'llave_laca') && !s.player.keys.includes('llave_laca');
   if (s.chests.some((c) => c.locked && !c.opened) && lacquerKey) out.push('Hay un cofre lacado: su llave de laca (brilla en el suelo) está en la sala más alejada de la entrada.');
   if (s.enemies.some((e) => isEchoKind(e.kind))) out.push('Sientes un eco de ti mismo en este sector: la cripta recuerda a quien cayó antes. Vencerlo libera lo que llevaba.');
-  if (s.map.tiles.includes('secret')) out.push('Este sector se siente misterioso: algo se esconde tras estas paredes. Busca con calma (tecla H) por los rincones.');
+  if (s.map.tiles.includes('secret')) out.push('Sientes un aura misteriosa en este piso: hay una cámara oculta tras alguna pared. Solo se encuentra buscando (tecla H) con calma por los rincones.');
   if (s.npcs.some((n) => isCaptiveKind(n.kind))) out.push('Hay un prisionero atado en este sector. Si lo liberas, te acompañará (solo puedes llevar a un compañero).');
   // Un shinobi que quiere unirse (mundo por zonas): se avisa sin decir cómo se le convence.
   for (const n of s.npcs) {

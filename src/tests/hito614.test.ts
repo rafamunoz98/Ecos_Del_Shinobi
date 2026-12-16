@@ -4,7 +4,7 @@ import { applyCommand } from '../core/engine';
 import { findPath, isStandable } from '../core/grid';
 import { PERMANENT_HAZARD, addHazard, connectedWater, hazardAt } from '../core/terrain';
 import type { Command, GameState, TerrainKind, Vec } from '../core/types';
-import { CHALLENGE_ITEM, distancesFrom, generateLevel, secretFloorOfPhase } from '../dungeon/generator';
+import { CHALLENGE_ITEM, distancesFrom, generateLevel, hasSecretFloor, secretFloorOfPhase } from '../dungeon/generator';
 import { floorHints, terrainHints } from '../core/hints';
 import { createGame } from '../core/newGame';
 import { makeGame, move, wait } from './helpers';
@@ -353,13 +353,13 @@ describe('minidesafíos y cámaras ocultas generadas', () => {
     expect(tried).toBeGreaterThan(5);
   });
 
-  it('hay UNA cámara oculta por fase (nunca en el sector del jefe), esconde tesoro y se abre al descubrirla', () => {
+  it('hay una cámara oculta asegurada por fase y otras en un 40 % de los demás sectores (nunca en el del jefe), esconde tesoro y se abre al descubrirla', () => {
     let secrets = 0;
     let expected = 0;
     for (let seed = 1; seed <= SEEDS; seed++) {
       for (const floor of [1, 2, 4, 5]) {
         const lv = generateLevel({ seed, floor });
-        const wants = secretFloorOfPhase(seed, floor) === floor;
+        const wants = hasSecretFloor(seed, floor);
         if (!wants) {
           expect(lv.secret, `semilla ${seed} sector ${floor}`).toBeNull();
           continue;
@@ -376,21 +376,25 @@ describe('minidesafíos y cámaras ocultas generadas', () => {
       }
       for (const floor of [3, 6]) expect(generateLevel({ seed, floor, boss: true }).secret).toBeNull();
     }
-    // Casi siempre se logra tallar la cámara en el sector sorteado.
-    expect(expected).toBe(SEEDS * 2);
+    // Casi siempre se logra tallar la cámara en el sector sorteado; la asegurada de cada fase siempre cuenta.
+    expect(expected).toBeGreaterThanOrEqual(SEEDS * 2);
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      expect(hasSecretFloor(seed, secretFloorOfPhase(seed, 1))).toBe(true);
+      expect(hasSecretFloor(seed, 3, [3, 6])).toBe(false);
+    }
     expect(secrets / expected).toBeGreaterThan(0.95);
   });
 
-  it('al entrar en el sector de la cámara oculta el registro avisa de que «se siente misterioso»', () => {
+  it('al entrar en el sector de la cámara oculta el registro avisa de un «aura misteriosa»', () => {
     let seen = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const g = createGame({ seed, affinity: 'rayo' });
       const hints = floorHints(g);
       const has = g.map.tiles.includes('secret');
-      expect(hints.some((h) => h.includes('misterioso')), `semilla ${seed}`).toBe(has);
+      expect(hints.some((h) => h.includes('aura misteriosa')), `semilla ${seed}`).toBe(has);
       if (has) {
         seen++;
-        expect(g.log.some((l) => l.includes('misterioso'))).toBe(true);
+        expect(g.log.some((l) => l.includes('aura misteriosa'))).toBe(true);
       }
     }
     expect(seen).toBeGreaterThan(5);

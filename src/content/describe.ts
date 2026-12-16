@@ -21,16 +21,16 @@ export const STATUS_NAMES: Record<StatusId, string> = {
 };
 
 export const STATUS_HELP: Record<StatusId, string> = {
-  quemadura: '1 de daño por ronda, ignora la defensa.',
+  quemadura: 'Un 4 % de la vida máxima por ronda (mínimo 1), ignora la defensa.',
   aturdido: 'Pierde su próxima acción.',
-  protegido: '+2 de defensa mientras dura.',
-  veneno: '1 de daño por ronda, ignora la defensa.',
+  protegido: '+30 % de defensa (mínimo +2) mientras dura.',
+  veneno: 'Un 4 % de la vida máxima por ronda (mínimo 1), ignora la defensa.',
   ralentizado: 'Solo actúa una de cada dos rondas.',
   atado: 'No puede moverse (aún ataca a quien tenga al lado).',
-  vulnerable: '-2 de defensa mientras dura.',
+  vulnerable: '-30 % de defensa (mínimo -2) mientras dura.',
   regeneracion: 'Recupera 1 de vida por ronda.',
-  potenciado: '+2 de poder mientras dura.',
-  despertar: 'Un Eco sellado en ti se asoma: +3 de poder, +3 de defensa y 1 de vida por ronda. Al acabar, el agotamiento te ralentiza 3 rondas.',
+  potenciado: '+30 % de poder (mínimo +2) mientras dura.',
+  despertar: 'Un Eco sellado en ti se asoma: +35 % de poder y de defensa (mínimo +3) y 1 de vida por ronda. Al acabar, el agotamiento te ralentiza 3 rondas.',
   sigilo: 'Los enemigos no te notan salvo que estén pegados a ti.',
   ceguera: 'Tu visión se reduce a 2 casillas (un enemigo ciego solo nota a quien tiene pegado).',
   levitando: 'Flotas: cruzas precipicios sin caer y no pisas fuego ni charcos.',

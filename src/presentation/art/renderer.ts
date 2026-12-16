@@ -14,6 +14,7 @@ import { manhattan } from '../../core/grid';
 import type { Affinity, GameEvent, GameState, Vec } from '../../core/types';
 import { heroFor } from '../../content/heroes';
 import { type Dir, drawAlly, drawEnemy, drawNinja } from './actors';
+import { creatureScale } from './creatures';
 import { SHINOBI_STYLES } from './shinobi';
 import { drawNpcFigure } from './companions';
 import { type Ctx, circle, makeCanvas, radial, roundRectPath } from './draw';
@@ -42,7 +43,9 @@ import { clamp, easeOut, hash2, rgba } from './noise';
 import { type Theme, themeFor, themeForState } from './themes';
 import { VILLAGE_ROWS } from '../../dungeon/village';
 import { villageMask, villageTile, waterShimmer } from './village';
-import { E, N, NE, NW, S, SE, SW, W, barrierTile, bushTile, chasmTile, chestTile, crackOverlay, doorTile, floorTile, lockedDoorTile, stairsTile, thornsTile, wallTile } from './tileart';
+import { E, N, NE, NW, S, SE, SW, W, barrierTile, bushTile, chasmTile, chestTile, crackOverlay, doorTile, floorTile, lockedDoorTile, stairsTile, thornsTile } from './tileart';
+import { drawAura } from './auras';
+import { GATE_GLOW, gateStyleOf, isWallExit, themedGate, themedWall } from './zonewalls';
 
 /** Qué casillas resaltar mientras se apunta una técnica o un lanzamiento. */
 export interface Overlay {
@@ -114,6 +117,15 @@ const AFFINITY_COLOR: Record<Affinity, string> = {
   piedra: '#c0a868',
   rayo: '#ffe14a',
 };
+/** Cuánta aura lleva un enemigo: monstruos y jefes, mucha; shinobi y ecos, más discreta. El tamaño sigue al del cuerpo. */
+function auraOf(e: { id: string; kind: string }): { seed: number; scale: number; power: number } {
+  const def = getEnemy(e.kind);
+  let seed = 0;
+  for (let i = 0; i < e.id.length; i++) seed = (seed * 31 + e.id.charCodeAt(i)) % 9973;
+  const scale = SHINOBI_STYLES[e.kind]?.scale ?? creatureScale(e.kind) ?? 1;
+  const power = def?.behavior === 'boss' ? 1 : def?.family === 'monster' ? 1 : def?.family === 'shinobi' ? 0.62 : 0.5;
+  return { seed, scale, power };
+}
 export const affinityColor = (a: Affinity | null | undefined): string => (a ? AFFINITY_COLOR[a] : '#ffffff');
 
 export class WorldRenderer {
@@ -895,9 +907,9 @@ export class WorldRenderer {
           continue;
         }
         let img: HTMLCanvasElement;
-        if (kind === 'wall' || kind === 'cracked' || kind === 'secret') img = wallTile(th, this.variant[i] % 3, this.wallMask[i]);
+        if (kind === 'wall' || kind === 'cracked' || kind === 'secret') img = themedWall(th, this.variant[i] % 3, this.wallMask[i]);
         else if (kind === 'chasm') img = chasmTile(th, this.chasmMask[i]);
-        else if (kind === 'exit') img = stairsTile(th);
+        else if (kind === 'exit') img = isWallExit(map, x, y) ? themedGate(th) : stairsTile(th);
         else if (kind === 'door') img = doorTile(th, this.doorNS[i] ? 'ns' : 'ew', this.doors.has(i));
         else if (kind === 'locked') img = lockedDoorTile(th, this.doorNS[i] ? 'ns' : 'ew');
         else img = floorTile(th, kind === 'bush' ? 0 : this.variant[i], this.floorMask[i]);
@@ -926,9 +938,10 @@ export class WorldRenderer {
         const i = y * map.width + x;
         if (map.tiles[i] !== 'exit' || !s.explored[i]) continue;
         const pulse = 0.65 + 0.35 * Math.sin(now * 2.4);
+        const [gr, gg, gb] = GATE_GLOW[isWallExit(map, x, y) ? gateStyleOf(th) : 'escalera'];
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = radial(ctx, x + 0.5, y + 0.5, 0.05, 1.5, `rgba(150,100,255,${0.5 * pulse})`, 'rgba(120,70,255,0)');
+        ctx.fillStyle = radial(ctx, x + 0.5, y + 0.5, 0.05, 1.5, `rgba(${gr},${gg},${gb},${0.5 * pulse})`, `rgba(${gr},${gg},${gb},0)`);
         ctx.fillRect(x - 1.2, y - 1.2, 3.4, 3.4);
         ctx.restore();
       }
@@ -1062,9 +1075,24 @@ export class WorldRenderer {
       ents.push({
         y: ep.y,
         draw: () => {
+          const aura = e.affinity && !getEnemy(e.kind)?.summoned ? auraOf(e) : null;
+          const ax = ep.x + lg.x + 0.5;
+          const ay = ep.y + lg.y + 0.5;
+          if (aura && e.affinity) {
+            ctx.save();
+            ctx.translate(ax, ay);
+            drawAura(ctx, e.affinity, 'back', now, aura.seed, aura.scale, aura.power);
+            ctx.restore();
+          }
           this.drawActor(ctx, ep.x + lg.x + 0.5, ep.y + lg.y + 0.5, flashOf(d), (c) => {
             drawEnemy(c, e.kind, { t: stunned ? now * 0.3 : now, walk: ep.moving ? 1 : 0, phase: now * 14, face, charging, bossPhase: e.phase });
           });
+          if (aura && e.affinity) {
+            ctx.save();
+            ctx.translate(ax, ay);
+            drawAura(ctx, e.affinity, 'front', now, aura.seed, aura.scale, aura.power);
+            ctx.restore();
+          }
           if (tablets.length > 0) this.drawShield(ctx, ep.x + lg.x + 0.5, ep.y + lg.y + 0.5, tablets, now);
         },
       });

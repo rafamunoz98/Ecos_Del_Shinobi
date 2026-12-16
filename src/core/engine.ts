@@ -27,7 +27,7 @@ import { FIRST_HIT_KINDS, FISTS, FISTS_ID, THROWABLES, WEAPONS, isMeleeKind, get
 import { FORGE_KIND, echoFloorOf, generateLevel, type GeneratedLevel } from '../dungeon/generator';
 import { isEchoKind } from '../content/echo';
 import { createBoss, createEnemy } from '../dungeon/spawn';
-import { calcDamage, canWear, canWield, effectiveDefense, effectivePower, weaponLevel, xpToNext } from './combat';
+import { calcDamage, canWear, canWield, effectiveDefense, effectivePower, pctBonus, weaponLevel, xpToNext } from './combat';
 import { DIRS, DIRS8, adjacent, chebyshev, equals, findPath, hasLineOfSight, idx, inBounds, isStandable, isWalkable, lineCells, manhattan, mutualSight, stepOk, terrainAt } from './grid';
 import { ALL_TRINKET_IDS, RANDOM_TRINKET, getTrinket, isCursedTrinket, isTrinket, purifiedTrinket, rollTrinket, trinketDescription, trinketSlotOf, trinketTrueName, wornEffects, type TrinketEffects } from '../content/trinkets';
 import { FLAMMABLE, PERMANENT_HAZARD, addHazard, connectedWater, crackedNear, hashRoll, hazardAt, removeHazard } from './terrain';
@@ -126,7 +126,7 @@ const isBoss = (e: Enemy): boolean => getEnemy(e.kind)?.behavior === 'boss';
 export const bossAlive = (s: GameState): boolean => s.enemies.some(isBoss);
 const enemyName = (e: Enemy): string => getEnemy(e.kind)?.name ?? e.kind;
 /** Defensa de un enemigo contando el estado «vulnerable». */
-const defenseOf = (e: Enemy): number => Math.max(0, e.defense - (e.statuses.some((st) => st.id === 'vulnerable') ? BALANCE.vulnerableDefense : 0));
+const defenseOf = (e: Enemy): number => Math.max(0, e.defense - (e.statuses.some((st) => st.id === 'vulnerable') ? pctBonus(e.defense, BALANCE.vulnerable) : 0));
 /** Estados a los que un jefe es inmune. */
 const BOSS_IMMUNE: readonly string[] = ['aturdido', 'atado', 'ralentizado', 'ceguera'];
 /** Los manuales de técnica viven en la mochila como «manual:<id de técnica>». */
@@ -873,6 +873,11 @@ function applyStatus(target: { statuses: { id: StatusId; turns: number }[] }, id
   else target.statuses.push({ id, turns });
 }
 
+/** Daño por ronda de quemadura y veneno: un porcentaje de la vida máxima (mínimo `burnDamage`), más suave contra jefes. */
+function dotDamage(target: { maxHp: number }, boss: boolean): number {
+  return Math.max(BALANCE.burnDamage, Math.round(target.maxHp * (boss ? BALANCE.dot.bossPct : BALANCE.dot.pct)));
+}
+
 function tickStatuses(ctx: Ctx, target: Player | Enemy, targetId: string): void {
   let exhausted = false;
   for (const st of target.statuses) {
@@ -881,10 +886,11 @@ function tickStatuses(ctx: Ctx, target: Player | Enemy, targetId: string): void 
       ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'hp' });
     }
     if ((st.id === 'quemadura' || st.id === 'veneno') && !(targetId !== 'player' && shieldUp(ctx.state, target as Enemy)) && !(targetId === 'player' && ctx.state.debug?.god)) {
-      target.hp = Math.max(0, target.hp - BALANCE.burnDamage);
-      if (targetId === 'player') ctx.state.stats.damageTaken += BALANCE.burnDamage;
-      else ctx.state.stats.damageDealt += BALANCE.burnDamage;
-      ctx.events.push({ type: 'DamageApplied', targetId, amount: BALANCE.burnDamage, source: st.id });
+      const dot = dotDamage(target, targetId !== 'player' && isBoss(target as Enemy));
+      target.hp = Math.max(0, target.hp - dot);
+      if (targetId === 'player') ctx.state.stats.damageTaken += dot;
+      else ctx.state.stats.damageDealt += dot;
+      ctx.events.push({ type: 'DamageApplied', targetId, amount: dot, source: st.id });
     }
     st.turns -= 1;
     if (st.id === 'despertar' && st.turns <= 0 && targetId === 'player') exhausted = true;
@@ -2380,7 +2386,7 @@ function revealSecret(ctx: Ctx, c: Vec): void {
   say(ctx, '¡Una puerta oculta! Había una cámara secreta tras la pared.');
 }
 
-/** Al caminar junto a una pared secreta puedes dar con ella (20 %); y a ≤3 casillas, el instinto te avisa una vez. */
+/** A ≤3 casillas de una pared secreta, el instinto te avisa una vez (la puerta solo se descubre con Buscar). */
 function passiveDiscovery(ctx: Ctx): void {
   const s = ctx.state;
   const p = s.player;
@@ -2389,9 +2395,8 @@ function passiveDiscovery(ctx: Ctx): void {
       const c = { x, y };
       if (!inBounds(s.map, c) || terrainAt(s.map, c) !== 'secret') continue;
       const i = idx(s.map, c);
-      if (chebyshev(p.pos, c) <= 1 && hashRoll(s.seed, s.turn, i, s.floor + 100) < BALANCE.search.passiveChance) {
-        revealSecret(ctx, c);
-      } else if (!s.hintedSecrets.includes(i)) {
+      // La puerta nunca se descubre sola: solo con Buscar. Caminar cerca solo despierta el presentimiento (una vez).
+      if (!s.hintedSecrets.includes(i)) {
         s.hintedSecrets.push(i);
         say(ctx, 'Algo no encaja en estas paredes... (usa Buscar)');
       }
@@ -3004,7 +3009,7 @@ function refreshMate(s: GameState): void {
   const gain = st.maxHp - ally.maxHp;
   ally.maxHp = st.maxHp;
   ally.power = st.power;
-  ally.defense = st.defense + ((ally.guard ?? 0) > 0 ? BALANCE.protectedDefense : 0);
+  ally.defense = st.defense + ((ally.guard ?? 0) > 0 ? pctBonus(st.defense, BALANCE.protectedDef) : 0);
   ally.hp = gain > 0 ? ally.hp + gain : Math.min(ally.hp, ally.maxHp);
 }
 
@@ -3584,7 +3589,7 @@ function mateCast(ctx: Ctx, ally: Ally, rec: CompanionRecord, def: TechniqueDef,
     ctx.events.push({ type: 'StatusApplied', targetId: 'player', status: def.selfStatus.status, turns: def.selfStatus.turns });
     if (def.selfStatus.status === 'protegido') {
       ally.guard = def.selfStatus.turns;
-      ally.defense = (ally.defense ?? 0) + BALANCE.protectedDefense;
+      ally.defense = (ally.defense ?? 0) + pctBonus(ally.defense ?? 0, BALANCE.protectedDef);
     }
   }
   if (def.heal) {

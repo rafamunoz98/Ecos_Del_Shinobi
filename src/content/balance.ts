@@ -39,20 +39,26 @@ export const BALANCE = {
   /** El kiro vuelve solo: 1 cada N rondas (la vida, más despacio). */
   kiroRegenEvery: 3,
   visionRadius: 7,
-  /** Daño por turno de quemadura (ignora defensa). */
+  /** Daño mínimo por ronda de quemadura/veneno (ignora defensa). */
   burnDamage: 1,
+  /** Quemadura y veneno hacen un porcentaje de la vida máxima por ronda (mínimo `burnDamage`); contra jefes, menos. */
+  dot: { pct: 0.04, bossPct: 0.012 },
   /** Regeneración natural: 1 de vida cada N rondas (sin ella, la expedición es una sangría sin remedio). */
   hpRegenEvery: 10,
-  /** Poder extra mientras dura el estado "potenciado". */
-  potentiatedPower: 2,
-  /** Estado "despertar" (técnica de un Eco sellado): poder y defensa extra, y las rondas de agotamiento (ralentizado) al acabar. */
-  awakenPower: 3,
-  awakenDefense: 3,
+  /**
+   * Los potenciadores son un PORCENTAJE de la cifra a la que se aplican (con un mínimo para los primeros niveles): un +2 fijo no
+   * significa nada con 80 de poder. `pct` es la fracción (0,3 = +30 %) y `min` el mínimo absoluto.
+   */
+  /** Estado "potenciado": poder extra. */
+  potentiated: { pct: 0.3, min: 2 },
+  /** Estado "despertar" (técnica de un Eco sellado): poder y defensa extra; y las rondas de agotamiento (ralentizado) al acabar. */
+  awakenPower: { pct: 0.35, min: 3 },
+  awakenDefense: { pct: 0.35, min: 3 },
   awakenExhaust: 3,
   /** Defensa que pierde un enemigo "vulnerable". */
-  vulnerableDefense: 2,
+  vulnerable: { pct: 0.3, min: 2 },
   /** Defensa extra mientras dura el estado "protegido". */
-  protectedDefense: 2,
+  protectedDef: { pct: 0.3, min: 2 },
   /** Daño extra al estrellar a un enemigo empujado contra un obstáculo (ignora defensa). */
   slamDamage: 2,
   logLimit: 60,

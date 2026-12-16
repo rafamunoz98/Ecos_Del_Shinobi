@@ -27,7 +27,15 @@ export interface Theme {
   ambientColor: string;
   /** Variante de decoración del suelo. */
   deco: 'hierba' | 'cristal' | 'grieta';
+  /** Cómo son las paredes de la zona (piedra por defecto) y cómo se ve su salida (escalera por defecto). */
+  wall?: WallStyle;
+  gate?: GateStyle;
 }
+
+/** Material de las paredes: ladrillo de piedra, árboles apretados, tierra con raíces o bloques de hielo. */
+export type WallStyle = 'piedra' | 'arboles' | 'raices' | 'hielo';
+/** Aspecto de la salida del sector, tallada en un nicho de la pared (`escalera` es el aspecto clásico). */
+export type GateStyle = 'escalera' | 'bosque' | 'madriguera' | 'arco' | 'mina' | 'sumidero' | 'portal' | 'huesos' | 'cueva' | 'bronce';
 
 export const THEMES: readonly Theme[] = [
   {
@@ -161,7 +169,17 @@ const CAMPANARIO = T({
 });
 
 /** Estética por zona (índice `ZoneDef.theme`); en el modo lineal, por jefes derrotados (0 = Umbral, 1 = Raíces, 2 = Ceniza). */
-export const ZONE_THEMES: readonly Theme[] = [THEMES[0], ROOTS, THEMES[2], CANTERAS, MAREA, OBSERVATORIO, YERMO, CUMBRE, CAMPANARIO];
+export const ZONE_THEMES: readonly Theme[] = [
+  { ...THEMES[0], wall: 'arboles', gate: 'bosque' },
+  { ...ROOTS, wall: 'raices', gate: 'madriguera' },
+  { ...THEMES[2], gate: 'arco' },
+  { ...CANTERAS, gate: 'mina' },
+  { ...MAREA, gate: 'sumidero' },
+  { ...OBSERVATORIO, gate: 'portal' },
+  { ...YERMO, gate: 'huesos' },
+  { ...CUMBRE, wall: 'hielo', gate: 'cueva' },
+  { ...CAMPANARIO, gate: 'bronce' },
+];
 export const themeFor = (bossesDefeated: number): Theme => ZONE_THEMES[Math.min(Math.max(0, bossesDefeated), 2)];
 
 /** Aldea de Hotaru: tierra apisonada cálida, hierba y luciérnagas doradas (el único sitio seguro del mundo). */

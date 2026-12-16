@@ -6,7 +6,7 @@ import type { Theme } from './themes';
 export const T = 96;
 
 const cache = new Map<string, HTMLCanvasElement>();
-function cached(key: string, build: (ctx: Ctx) => void, w = T, h = T): HTMLCanvasElement {
+export function cached(key: string, build: (ctx: Ctx) => void, w = T, h = T): HTMLCanvasElement {
   const hit = cache.get(key);
   if (hit) return hit;
   const [c, ctx] = makeCanvas(w, h);

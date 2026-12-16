@@ -115,6 +115,19 @@ export function secretFloorOfPhase(seed: number, floor: number, bossFloors: read
   return phaseFloor(seed, floor, 5151, bossFloors);
 }
 
+/** Probabilidad (por cien) de que un sector corriente más allá del primero guarde, además, una cámara oculta. */
+export const EXTRA_SECRET_PERCENT = 40;
+
+/**
+ * ¿Este sector guarda una cámara oculta? Siempre la del sector sorteado de la fase, y además, desde el segundo sector, uno de cada
+ * dos o tres (según la semilla). Las cámaras solo se descubren buscando (H); al entrar se avisa de un «aura misteriosa».
+ */
+export function hasSecretFloor(seed: number, floor: number, bossFloors: readonly number[] = BOSS_FLOORS): boolean {
+  if (bossFloors.includes(floor)) return false;
+  if (secretFloorOfPhase(seed, floor, bossFloors) === floor) return true;
+  return floor >= 2 && mixSeed(seed, floor, 6161) % 100 < EXTRA_SECRET_PERCENT;
+}
+
 function phaseFloor(seed: number, floor: number, salt: number, bossFloors: readonly number[]): number {
   const bossFloor = bossFloors.find((b) => b >= floor);
   const start = Math.max(0, ...bossFloors.filter((b) => b < floor)) + 1;
@@ -123,6 +136,27 @@ function phaseFloor(seed: number, floor: number, salt: number, bossFloors: reado
   for (let f = start; f < end; f++) candidates.push(f);
   if (candidates.length === 0) candidates.push(start);
   return candidates[mixSeed(seed, start, salt) % candidates.length];
+}
+
+/** Probabilidad de que la salida de un sector corriente sea un nicho en la pared (si no, una escalera en medio de la sala). */
+export const EXIT_IN_WALL_CHANCE = 0.65;
+
+/**
+ * Un hueco en la pared norte de la sala para la salida: debe ser pared rodeada de pared (nada de pasillos pegados) y con suelo de la
+ * sala justo debajo. Se prefiere el más cercano al centro. Devuelve `null` si no hay ninguno.
+ */
+export function exitNiche(map: GameMap, r: Room): Vec | null {
+  const y = r.y - 1;
+  if (y < 2) return null;
+  const cx = r.x + Math.floor(r.w / 2);
+  const wall = (x: number, yy: number): boolean => x >= 0 && yy >= 0 && x < map.width && yy < map.height && map.tiles[yy * map.width + x] === 'wall';
+  let best: Vec | null = null;
+  for (let x = r.x; x <= r.x + r.w - 1; x++) {
+    if (!wall(x, y) || !wall(x - 1, y) || !wall(x + 1, y) || !wall(x, y - 1)) continue;
+    if (map.tiles[(y + 1) * map.width + x] !== 'floor') continue;
+    if (!best || Math.abs(x - cx) < Math.abs(best.x - cx)) best = { x, y };
+  }
+  return best;
 }
 
 const center = (r: Room): Vec => ({ x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) });
@@ -258,7 +292,10 @@ function buildLevel(rng: Rng, width: number, height: number, floor: number, with
     }
   });
   if (exitRoom < 0) return null;
-  const exit = center(rooms[exitRoom]);
+  // La salida suele tallarse en la pared norte de su sala (un nicho: arco, puerta de árboles, cueva...), y otras veces es una escalera
+  // en medio de la sala (`EXIT_IN_WALL_CHANCE`). La arena de un jefe siempre tiene el nicho. Si no cabe un nicho limpio, queda en el centro.
+  const wantNiche = rng.chance(EXIT_IN_WALL_CHANCE) || withBoss;
+  const exit = (wantNiche ? exitNiche(map, rooms[exitRoom]) : null) ?? center(rooms[exitRoom]);
   tiles[idx(map, exit)] = 'exit';
 
   const used = new Set<number>([idx(map, playerStart), idx(map, exit)]);
@@ -804,7 +841,7 @@ function placeNpcInRoom(level: GeneratedLevel, rng: Rng, kind: string, guarded: 
   taken.add(idx(map, level.playerStart));
   const inRoom = (r: { x: number; y: number; w: number; h: number }, p: Vec): boolean => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
   const rooms = level.rooms
-    .filter((r) => !inRoom(r, level.playerStart) && !inRoom(r, level.exit) && r.w >= 3 && r.h >= 3)
+    .filter((r) => !inRoom(r, level.playerStart) && !inRoom(r, level.exit) && !inRoom(r, { x: level.exit.x, y: level.exit.y + 1 }) && r.w >= 3 && r.h >= 3)
     .map((r) => ({ r, guards: level.enemies.filter((e) => inRoom(r, e.pos)).length, tie: rng.next() }))
     .sort((a, b) => (guarded ? b.guards - a.guards : a.guards - b.guards) || a.tie - b.tie);
   const total = reachableCount(map, level.playerStart);
@@ -840,7 +877,7 @@ function placeEcho(level: GeneratedLevel, rng: Rng, rec: EchoRecord, floor: numb
   taken.add(idx(map, level.exit));
   taken.add(idx(map, level.playerStart));
   const rooms = level.rooms
-    .filter((r) => !inRoom(r, level.playerStart) && !inRoom(r, level.exit) && r.w >= 3 && r.h >= 3)
+    .filter((r) => !inRoom(r, level.playerStart) && !inRoom(r, level.exit) && !inRoom(r, { x: level.exit.x, y: level.exit.y + 1 }) && r.w >= 3 && r.h >= 3)
     .map((r) => ({ r, tie: rng.next() }))
     .sort((a, b) => b.r.w * b.r.h - a.r.w * a.r.h || a.tie - b.tie);
   for (const { r } of rooms) {
@@ -866,7 +903,7 @@ export function generateLevel(params: LevelParams): GeneratedLevel {
     const plain = !(params.boss ?? false) && !params.revisit;
     const heal = healFloorOfPhase(params.seed, params.floor, bf) === params.floor && plain;
     const strength = strengthFloorOfPhase(params.seed, params.floor, bf) === params.floor && plain;
-    const secret = secretFloorOfPhase(params.seed, params.floor, bf) === params.floor && plain;
+    const secret = hasSecretFloor(params.seed, params.floor, bf) && plain;
     const level = buildLevel(new Rng(mixSeed(params.seed, params.floor, attempt)), width, height, params.floor, params.boss ?? false, heal, new Rng(mixSeed(params.seed, params.floor, attempt + 9001)), strength, secret, params.bossId);
     if (level) {
       // Qué ofrece cada altar (3 de las 9 opciones): se sortea con su propio generador, sin tocar el resto del sector.

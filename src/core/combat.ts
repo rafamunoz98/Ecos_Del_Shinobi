@@ -15,19 +15,26 @@ export function weaponLevel(p: Player, weaponId: string | null | undefined): num
   return weaponId ? (p.weaponLevels[weaponId] ?? 0) : 0;
 }
 
-/** Poder base + bonificación del arma equipada + mejoras de forja. */
-export function effectivePower(p: Player): number {
-  const w = getWeapon(p.equipment.weapon);
-  const boosted = (p.statuses.some((s) => s.id === 'potenciado') ? BALANCE.potentiatedPower : 0) + (p.statuses.some((s) => s.id === 'despertar') ? BALANCE.awakenPower : 0);
-  const mod = getMod(p.equipment.weapon)?.power ?? 0;
-  return Math.max(1, p.power + (w?.bonus ?? 0) + weaponLevel(p, p.equipment.weapon) * BALANCE.forge.bonusPerLevel + boosted + mod + (wornEffects(p.equipment).power ?? 0));
+/** Un potenciador porcentual: `pct` de `base`, con un mínimo (los primeros niveles no se quedan sin efecto). */
+export function pctBonus(base: number, rule: { pct: number; min: number }): number {
+  return Math.max(rule.min, Math.round(Math.max(0, base) * rule.pct));
 }
 
-/** Defensa base + vestimenta + estado "protegido". */
+/** Poder base + bonificación del arma equipada + mejoras de forja; sobre eso, los estados potenciadores (en porcentaje). */
+export function effectivePower(p: Player): number {
+  const w = getWeapon(p.equipment.weapon);
+  const mod = getMod(p.equipment.weapon)?.power ?? 0;
+  const base = p.power + (w?.bonus ?? 0) + weaponLevel(p, p.equipment.weapon) * BALANCE.forge.bonusPerLevel + mod + (wornEffects(p.equipment).power ?? 0);
+  const boosted = (p.statuses.some((s) => s.id === 'potenciado') ? pctBonus(base, BALANCE.potentiated) : 0) + (p.statuses.some((s) => s.id === 'despertar') ? pctBonus(base, BALANCE.awakenPower) : 0);
+  return Math.max(1, base + boosted);
+}
+
+/** Defensa base + vestimenta; sobre eso, «protegido» y «despertar» (en porcentaje). */
 export function effectiveDefense(p: Player): number {
-  const protectedBonus = (p.statuses.some((s) => s.id === 'protegido') ? BALANCE.protectedDefense : 0) + (p.statuses.some((s) => s.id === 'despertar') ? BALANCE.awakenDefense : 0);
   const mod = getMod(p.equipment.armor)?.defense ?? 0;
-  return Math.max(0, p.defense + (getEquipment(p.equipment.armor)?.bonus ?? 0) + protectedBonus + mod + (wornEffects(p.equipment).defense ?? 0));
+  const base = p.defense + (getEquipment(p.equipment.armor)?.bonus ?? 0) + mod + (wornEffects(p.equipment).defense ?? 0);
+  const boosted = (p.statuses.some((s) => s.id === 'protegido') ? pctBonus(base, BALANCE.protectedDef) : 0) + (p.statuses.some((s) => s.id === 'despertar') ? pctBonus(base, BALANCE.awakenDefense) : 0);
+  return Math.max(0, base + boosted);
 }
 
 /** Experiencia necesaria para pasar del nivel dado al siguiente. */
