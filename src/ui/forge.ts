@@ -1,7 +1,7 @@
 import { BALANCE } from '../content/balance';
 import { WEAPON_KIND_NAMES } from '../content/describe';
 import { getEquipment } from '../content/items';
-import { getWeapon } from '../content/weapons';
+import { forgeBonus, getWeapon } from '../content/weapons';
 import { isCursedGear } from '../content/enchants';
 import { gearLabel, iconIdFor } from '../content/names';
 import { RECIPES, getMaterial, recipeBase, tierOfFloor, type RecipeDef } from '../content/crafting';
@@ -137,7 +137,7 @@ export class ForgeBox {
     const panel = h('div', 'choice-panel');
     const head = h('div', 'choice-head');
     const t = h('div');
-    t.append(h('b', undefined, 'Mesa de forja'), h('span', 'muted', `Cada nivel da +${BALANCE.forge.bonusPerLevel} de poder al arma · máximo +${BALANCE.forge.maxLevel}`));
+    t.append(h('b', undefined, 'Mesa de forja'), h('span', 'muted', `Cada nivel suma un ${Math.round(BALANCE.forge.pctPerLevel * 100)} % de la bonificación del arma (mínimo +${BALANCE.forge.bonusPerLevel}) · máximo nivel ${BALANCE.forge.maxLevel}`));
     const close = h('button', 'close', '✕');
     close.type = 'button';
     close.addEventListener('click', () => this.close());
@@ -190,7 +190,7 @@ export class ForgeBox {
       const on = p.equipment.weapon === id;
       txt.append(
         h('b', undefined, `${gearLabel(id, q.level, s)}${on ? ' · equipada' : ''}`),
-        h('i', undefined, `${WEAPON_KIND_NAMES[w.kind]} · poder +${w.bonus + q.level * BALANCE.forge.bonusPerLevel}${q.maxed ? ' · nivel máximo' : ` → +${w.bonus + (q.level + 1) * BALANCE.forge.bonusPerLevel}`}`),
+        h('i', undefined, `${WEAPON_KIND_NAMES[w.kind]} · poder +${w.bonus + forgeBonus(w.id, q.level)}${q.maxed ? ' · nivel máximo' : ` → +${w.bonus + forgeBonus(w.id, q.level + 1)}`}`),
       );
       row.append(txt);
       const pay = h('div', 'pay');

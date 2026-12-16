@@ -318,6 +318,7 @@ export function drawNpc(ctx: Ctx, kind: string, t: number, used: boolean): void 
   else if (kind === 'mesa_forja') forja(ctx, t);
   else if (kind === 'mercader') mercader(ctx, t);
   else if (kind === 'baul_aldea') baul(ctx, t);
+  else if (kind === 'encantadora_aldea') tallista(ctx, t);
   else if (kind === 'posada_aldea') posadera(ctx, t);
   else if (kind === 'santuario_aldea') santuario(ctx, t);
   else if (kind === 'cartel_mundo') cartel(ctx);
@@ -876,4 +877,32 @@ function altar(ctx: Ctx, t: number, used: boolean): void {
   ctx.lineTo(-0.04, 0.05);
   ctx.stroke();
   ctx.restore();
+}
+
+/** Kohaku, la tallista de cristales: una anciana con capucha violeta rodeada de cristales que flotan y giran. */
+function tallista(ctx: Ctx, t: number): void {
+  shadow(ctx, 0.4, 0.1, 0.45, 0.36);
+  const gems: readonly [string, string, number][] = [['#ffb36a', '#a8321a', 0], ['#fff2a0', '#4a508a', 1.26], ['#6ad0c8', '#0f3a44', 2.51], ['#e4d6ff', '#5a4ab0', 3.77], ['#bfffe8', '#4a7a6a', 5.03]];
+  const orbit = (back: boolean): void => {
+    for (const [c0, c1, ph] of gems) {
+      const a = t * 1.1 + ph;
+      if ((Math.sin(a) < 0) !== back) continue;
+      const x = Math.cos(a) * 0.34;
+      const y = -0.2 + Math.sin(a) * 0.07 + Math.sin(t * 2 + ph) * 0.02;
+      glow(ctx, x, y, 0.1, '255,240,200', 0.35);
+      ctx.beginPath();
+      ctx.moveTo(x, y - 0.075);
+      ctx.lineTo(x + 0.05, y - 0.01);
+      ctx.lineTo(x + 0.03, y + 0.07);
+      ctx.lineTo(x - 0.03, y + 0.07);
+      ctx.lineTo(x - 0.05, y - 0.01);
+      ctx.closePath();
+      ctx.fillStyle = vGrad(ctx, y - 0.075, y + 0.07, c0, c1);
+      ctx.fill();
+      stroke(ctx, 0.02);
+    }
+  };
+  orbit(true);
+  drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { robe: ['#7a5ab0', '#3a2a5e'], trim: '#e4d6ff', head: 'hood', gear: '#5a4a8a', weapon: 'staff', glow: '#e4d6ff', scarf: '#c8b4f0', scale: 0.95 });
+  orbit(false);
 }

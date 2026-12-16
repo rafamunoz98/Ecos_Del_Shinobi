@@ -3,7 +3,7 @@ import { getArcana } from '../content/arcana';
 import { getEquipment } from '../content/items';
 import { getTechnique } from '../content/techniques';
 import { getWeapon } from '../content/weapons';
-import { getMod } from '../content/enchants';
+import { getMod, weaponFx } from '../content/enchants';
 import type { GameState, Npc } from '../core/types';
 import { iconDataUrl } from '../presentation/art/icons';
 import { BAGS, BAG_ORDER, SELL_RATE, SLOT_KIND_NAMES } from '../content/bags';
@@ -31,7 +31,7 @@ export function offerDescription(itemId: string): string {
   const arcana = getArcana(itemId);
   if (arcana) return arcana.description;
   const w = getWeapon(itemId);
-  if (w) return `${w.description}${getMod(itemId) ? ` ${getMod(itemId)?.description}` : ''}`;
+  if (w) return `${w.description}${weaponFx(itemId) ? ` ${weaponFx(itemId)?.mod.description}` : ''}`;
   const e = getEquipment(itemId);
   if (e) return `${e.armorClass ? `Armadura ${e.armorClass}` : 'Vestimenta'}: +${e.bonus} de defensa, exige Fuerza ${e.req ?? 0}. ${getMod(itemId)?.description ?? ''}`.trim();
   return '';

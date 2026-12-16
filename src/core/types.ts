@@ -398,6 +398,12 @@ export type Command =
   | { type: 'Sell'; npcId: string; itemId: string; count?: number }
   /** Compra la siguiente mejora de una bolsa en el mercader de la aldea. */
   | { type: 'BuyBag'; npcId: string; bagId: string }
+  /** Talla un cristal de encantamiento con materiales (en el taller de la aldea). */
+  | { type: 'CraftCrystal'; npcId: string; crystalId: string }
+  /** Encanta un arma con un cristal: su efecto sustituye al que tenía. */
+  | { type: 'Enchant'; npcId: string; weaponId: string; crystalId: string }
+  /** Imbuye un lote de arrojadizas corrientes con un cristal para que ganen un efecto. */
+  | { type: 'Imbue'; npcId: string; resultId: string }
   /** Órdenes al compañero (no gastan turno): cuándo ataca y con qué. */
   | { type: 'CompanionOrder'; engage?: CompanionEngage; style?: CompanionStyle }
   /** Le das un objeto (de tu equipaje o, en la aldea, del baúl): equipo que se pone, pociones a su mochila, arrojadizas a su carcaj. */
@@ -462,6 +468,9 @@ export type InvalidReason =
   | 'inventory_full'
   | 'not_sellable'
   | 'bag_maxed'
+  | 'not_at_enchanter'
+  | 'not_enchantable'
+  | 'already_enchanted'
   | 'extraction_unavailable';
 
 // ---------- Eventos (la presentación los escucha) ----------
@@ -537,6 +546,9 @@ export type GameEvent =
   | { type: 'ItemBought'; itemId: string; price: number }
   | { type: 'ItemSold'; itemId: string; count: number; price: number }
   | { type: 'BagBought'; bagId: string; level: number; price: number }
+  | { type: 'CrystalCrafted'; crystalId: string }
+  | { type: 'WeaponEnchanted'; weaponId: string; itemId: string }
+  | { type: 'ThrowablesImbued'; itemId: string; count: number }
   | { type: 'Dialogue'; id: string }
   | { type: 'NpcTalked'; npcId: string }
   | { type: 'NpcChoice'; npcId: string; optionId: string }

@@ -157,7 +157,7 @@ describe('Hito 8.3: armas con mecánica propia', () => {
     const rows = ['#######', '#.@...#', '#######'];
     const twin = armed('gemelas_de_corteza', rows);
     foe(twin, 3, 1);
-    const blade = armed('katana_de_raiz', rows, (g) => (g.player.power = 5 - 1)); // katana +4 vs gemelas +3: mismo poder efectivo por golpe
+    const blade = armed('katana_de_raiz', rows, (g) => (g.player.power = 5 - 2)); // katana +5 vs gemelas +3: mismo poder efectivo por golpe
     foe(blade, 3, 1);
     const a = applyCommand(twin, attack({ x: 3, y: 1 })).state.enemies[0];
     const b = applyCommand(blade, attack({ x: 3, y: 1 })).state.enemies[0];

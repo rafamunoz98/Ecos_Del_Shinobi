@@ -12,9 +12,10 @@ import { companionCandidates, companionStatsOf, companionTechniques, emptyChest,
 import { heroFor } from '../content/heroes';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { BAGS, SLOT_KIND_NAMES, getBag, type BagId } from '../content/bags';
+import { ENCHANTER_KIND, IMBUE_BATCH, IMBUE_COINS, enchantBlocker, enchantCost, getCrystalRecipe, getImbue, modOfCrystal } from '../content/enchanting';
 import { nextBagLevel, roomFor, sellValueOf, unitSellPrice } from './inventory';
 import { POTIONS, SCROLLS, getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
-import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, type GearSlot } from '../content/enchants';
+import { baseGearId, getMod, isCursedGear, makeGearId, modsFor, purified, weaponFx, type GearSlot, type ModDef } from '../content/enchants';
 import { endingAvailable, endingFacts, type EndingId } from '../content/endings';
 import { BELL_KIND, FINAL_BOSS_ID, GRAN_ECO_HP_PER_ECO, GRAN_ECO_ID } from '../content/finale';
 import { MAX_ACTIVE_QUESTS, QUESTS, availableQuests, getPerk, getQuest, hasPerk, huntFloor, killCounts, objectiveText, questBook, questOptionIds, questReady, questTarget, type QuestDef } from '../content/quests';
@@ -25,7 +26,7 @@ import { ECO_CAPACITY, ecoFateKind, ecoFreeOption, ecoMateOption, ecoOfBoss, eco
 import { VISITOR_SPOT, villageLevel } from '../dungeon/village';
 import { STATUS_NAMES } from '../content/describe';
 import { getRecipe, recipeBase, tierOfFloor, commonMaterialOf, coreMaterialOf, type RecipeDef } from '../content/crafting';
-import { FIRST_HIT_KINDS, FISTS, FISTS_ID, THROWABLES, WEAPONS, isMeleeKind, getThrowable, getWeapon, weaponLabel, weaponOrFists, type WeaponDef } from '../content/weapons';
+import { FIRST_HIT_KINDS, FISTS, FISTS_ID, THROWABLES, WEAPONS, forgeStep, isMeleeKind, getThrowable, getWeapon, weaponLabel, weaponOrFists, type WeaponDef } from '../content/weapons';
 import { FORGE_KIND, echoFloorOf, generateLevel, type GeneratedLevel } from '../dungeon/generator';
 import { isEchoKind } from '../content/echo';
 import { createBoss, createEnemy } from '../dungeon/spawn';
@@ -118,6 +119,9 @@ export const REASON_TEXT: Record<InvalidReason, string> = {
   inventory_full: 'No te cabe en la mochila: vende o usa algo, o compra una bolsa más grande en la aldea.',
   not_sellable: 'El mercader no compra eso.',
   bag_maxed: 'Esa bolsa ya está al máximo.',
+  not_at_enchanter: 'Acércate a Kohaku, la tallista de la aldea.',
+  not_enchantable: 'Esa arma ya lleva su propio poder (o no admite encantamientos).',
+  already_enchanted: 'Esa arma ya lleva ese encantamiento.',
   extraction_unavailable: 'Aún no puedes extraerte de la expedición.',
 };
 
@@ -345,6 +349,23 @@ export function previewAttack(state: GameState, target: Vec): AttackPreview {
   return plan.reason
     ? { valid: false, reason: plan.reason, message: REASON_TEXT[plan.reason], cells: plan.cells }
     : { valid: true, cells: plan.cells };
+}
+
+/** Salto de la kunai de marca: apareces en su casilla, o pegado al enemigo al que acertó (en el hueco libre más cercano a ti). */
+function warpNextTo(ctx: Ctx, landing: Vec, victim: Enemy | undefined): void {
+  const s = ctx.state;
+  const p = s.player;
+  const from = { ...p.pos };
+  const around = DIRS8.map((d) => ({ x: landing.x + d.x, y: landing.y + d.y }));
+  const exact = !(victim && victim.hp > 0) && cellFree(s, landing);
+  const options = exact ? [landing] : around.filter((c) => cellFree(s, c)).sort((a, b) => chebyshev(a, from) - chebyshev(b, from));
+  if (options.length === 0) {
+    say(ctx, 'La marca no encuentra hueco donde aparecer.');
+    return;
+  }
+  p.pos = options[0];
+  ctx.events.push({ type: 'PlayerMoved', from, to: p.pos });
+  say(ctx, 'Te plegas hasta la marca y apareces junto a ella.');
 }
 
 /** Recorrido de un proyectil: se detiene en el primer enemigo, o antes de pared/barrera. */
@@ -596,6 +617,34 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       if (!npc || chebyshev(p.pos, npc.pos) > 1) return 'not_adjacent';
       return sellBlocker(state, cmd.itemId);
     }
+    case 'CraftCrystal': {
+      if (!enchanterNear(state, cmd.npcId)) return 'not_at_enchanter';
+      const r = getCrystalRecipe(cmd.crystalId);
+      if (!r) return 'unknown_recipe';
+      if (Object.entries(r.needs).some(([id, n]) => (p.inventory[id] ?? 0) < n)) return 'missing_materials';
+      if (p.coins < r.coins) return 'cannot_afford';
+      return roomAfter(p, r.needs, cmd.crystalId, 1) < 1 ? 'inventory_full' : null;
+    }
+    case 'Enchant': {
+      if (!enchanterNear(state, cmd.npcId)) return 'not_at_enchanter';
+      if (!p.weapons.includes(cmd.weaponId)) return 'no_item';
+      const mod = modOfCrystal(cmd.crystalId);
+      if (!mod) return 'unknown_item';
+      if ((p.inventory[cmd.crystalId] ?? 0) < 1) return 'no_item';
+      const blocker = enchantBlocker(cmd.weaponId);
+      if (blocker) return blocker;
+      if (getMod(cmd.weaponId)?.id === mod) return 'already_enchanted';
+      return p.coins >= enchantCost(cmd.weaponId) ? null : 'cannot_afford';
+    }
+    case 'Imbue': {
+      if (!enchanterNear(state, cmd.npcId)) return 'not_at_enchanter';
+      const r = getImbue(cmd.resultId);
+      if (!r) return 'unknown_item';
+      if ((p.inventory[r.from] ?? 0) < 1 || (p.inventory[r.crystal] ?? 0) < 1) return 'missing_materials';
+      if (p.coins < IMBUE_COINS) return 'cannot_afford';
+      const n = Math.min(IMBUE_BATCH, p.inventory[r.from] ?? 0);
+      return roomAfter(p, { [r.from]: n, [r.crystal]: 1 }, r.result, n) < n ? 'inventory_full' : null;
+    }
     case 'BuyBag': {
       const npc = state.npcs.find((n) => n.id === cmd.npcId && n.kind === MERCHANT_KIND);
       if (!npc || chebyshev(p.pos, npc.pos) > 1) return 'not_adjacent';
@@ -670,6 +719,39 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
     case 'Extract':
       return 'extraction_unavailable'; // Decisión del diseño: no disponible al inicio.
   }
+}
+
+/** ¿Estás junto a Kohaku, la tallista? */
+function enchanterNear(s: GameState, npcId: string): boolean {
+  const n = s.npcs.find((x) => x.id === npcId && x.kind === ENCHANTER_KIND);
+  return !!n && chebyshev(s.player.pos, n.pos) <= 1;
+}
+
+/** Cuántas unidades de `id` cabrían tras gastar `spend` de la mochila (para comprobar una fabricación antes de hacerla). */
+function roomAfter(p: Player, spend: Record<string, number>, id: string, n: number): number {
+  const inv = { ...p.inventory };
+  for (const [k, v] of Object.entries(spend)) {
+    inv[k] = (inv[k] ?? 0) - v;
+    if (inv[k] <= 0) delete inv[k];
+  }
+  return roomFor({ inventory: inv, bags: p.bags }, id, n);
+}
+
+/** Cambia el id de un arma que posees (al encantarla): sustituye en la colección y el equipo y conserva el nivel de forja y que esté identificada. */
+function rekeyWeapon(p: Player, from: string, to: string): string {
+  if (from === to) return to;
+  const i = p.weapons.indexOf(from);
+  if (i >= 0) {
+    if (p.weapons.includes(to)) p.weapons.splice(i, 1);
+    else p.weapons[i] = to;
+  }
+  if (p.equipment.weapon === from) p.equipment.weapon = to;
+  if (p.weaponLevels[from] !== undefined) {
+    p.weaponLevels[to] = Math.max(p.weaponLevels[to] ?? 0, p.weaponLevels[from]);
+    delete p.weaponLevels[from];
+  }
+  if (!p.identified.includes(to)) p.identified.push(to);
+  return to;
 }
 
 // ----- Mochila por huecos y venta (Hito 9.1) -----
@@ -2061,21 +2143,60 @@ function purifyGear(ctx: Ctx, id: string): string {
   return clean;
 }
 
-/** Efectos del arma encantada o maldita tras un golpe cuerpo a cuerpo. */
-function applyWeaponMod(ctx: Ctx, enemy: Enemy): void {
+/** Lo que puede hacer un golpe con efecto (un arma encantada, una legendaria o una arrojadiza especial). */
+type HitFx = Pick<ModDef, 'affinity' | 'onHitStatus' | 'onHitStatus2' | 'chain' | 'push' | 'echo'>;
+
+/**
+ * Aplica los efectos de un golpe sobre `enemy`. `dmg` es el daño normal del golpe (de él salen la descarga que salta y el eco).
+ * La forja (+3 % por nivel) y la resonancia (tu afinidad es la del efecto: ×1,5 de probabilidad, +1 ronda y +20 % de salto) lo potencian.
+ * Devuelve `true` si el golpe se pliega y debe repetirse una vez.
+ */
+function runHitFx(ctx: Ctx, fx: HitFx, enemy: Enemy, dmg: number, level: number): boolean {
+  const p = ctx.state.player;
+  const resonant = Boolean(fx.affinity) && (p.affinity === fx.affinity || p.affinity2 === fx.affinity);
+  const chance = (base: number): number => Math.min(0.95, (base + 0.03 * level) * (resonant ? 1.5 : 1));
+  for (const st of [fx.onHitStatus, fx.onHitStatus2]) {
+    if (!st || enemy.hp <= 0) continue;
+    if (isBoss(enemy) && BOSS_IMMUNE.includes(st.status)) continue;
+    if (rand(ctx) < chance(st.chance)) {
+      const turns = st.turns + (resonant ? 1 : 0);
+      applyStatus(enemy, st.status, turns);
+      ctx.events.push({ type: 'StatusApplied', targetId: enemy.id, status: st.status, turns });
+    }
+  }
+  if (fx.chain && dmg > 0) {
+    // La descarga salta al enemigo vivo más cercano (a 2 casillas o menos del golpeado).
+    const near = ctx.state.enemies
+      .filter((e) => e.id !== enemy.id && e.hp > 0 && chebyshev(e.pos, enemy.pos) <= 2)
+      .sort((a, b) => chebyshev(a.pos, enemy.pos) - chebyshev(b.pos, enemy.pos))[0];
+    if (near) {
+      const arc = Math.max(1, Math.round(dmg * (fx.chain + (resonant ? 0.2 : 0))));
+      say(ctx, `La descarga salta a ${enemyName(near)} (${arc} de daño).`);
+      damageEnemy(ctx, near, arc, 'descarga');
+    }
+  }
+  if (fx.push && enemy.hp > 0 && !isBoss(enemy) && rand(ctx) < chance(fx.push.chance)) pushEnemy(ctx, enemy, fx.push.cells);
+  return Boolean(fx.echo) && enemy.hp > 0 && rand(ctx) < chance(fx.echo as number);
+}
+
+/** Efectos del arma (el propio, el del encantamiento o la maldición) tras un golpe cuerpo a cuerpo. `dmg` = daño normal de ese golpe. */
+function applyWeaponMod(ctx: Ctx, enemy: Enemy, dmg = 0, factor = 1): void {
   const p = ctx.state.player;
   addWear(ctx, p.equipment.weapon, BALANCE.identifyUse.weapon);
   addWear(ctx, p.equipment.ring, BALANCE.identifyUse.trinket);
   addWear(ctx, p.equipment.pendant, BALANCE.identifyUse.trinket);
-  const mod = getMod(p.equipment.weapon);
-  if (!mod) return;
-  if (mod.onHitStatus && enemy.hp > 0 && !(isBoss(enemy) && BOSS_IMMUNE.includes(mod.onHitStatus.status)) && rand(ctx) < mod.onHitStatus.chance) {
-    applyStatus(enemy, mod.onHitStatus.status, mod.onHitStatus.turns);
-    ctx.events.push({ type: 'StatusApplied', targetId: enemy.id, status: mod.onHitStatus.status, turns: mod.onHitStatus.turns });
+  const found = weaponFx(p.equipment.weapon);
+  if (!found) return;
+  const mod = found.mod;
+  const again = runHitFx(ctx, mod, enemy, dmg, weaponLevel(p, p.equipment.weapon));
+  if (again) {
+    say(ctx, 'El golpe se pliega en el aire y cae una segunda vez.');
+    damageEnemy(ctx, enemy, dmg, 'pliegue', factor);
   }
   if (mod.onHitHeal && p.hp < p.maxHp) {
-    p.hp += 1;
-    ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'hp' });
+    const gain = Math.min(mod.onHitHeal, p.maxHp - p.hp);
+    p.hp += gain;
+    ctx.events.push({ type: 'HealApplied', amount: gain, resource: 'hp' });
   }
   if (mod.onHitKiro) {
     const before = p.kiro;
@@ -2696,8 +2817,9 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       const plan = attackPlan(s, cmd.target);
       ctx.events.push({ type: 'PlayerAttacked', weaponId: plan.weapon.id, cells: plan.cells, targets: plan.hits.map((e) => e.pos) });
       for (const enemy of plan.hits) {
-        const factor = affinityFactor([getMod(p.equipment.weapon)?.affinity], enemy.affinity);
-        let dmg = scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor);
+        const factor = affinityFactor([weaponFx(p.equipment.weapon)?.mod.affinity], enemy.affinity);
+        const normal = scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor);
+        let dmg = normal;
         if (enemy.alert === 0) {
           dmg *= hasPassive(p, 'relampago_blanco') ? BALANCE.sneakMultiplier + 1 : BALANCE.sneakMultiplier;
           ctx.state.stats.sneakAttacks += 1;
@@ -2707,13 +2829,13 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
           say(ctx, `Golpeas a ${enemyName(enemy)} (${dmg} de daño).${factorNote(factor, 'enemy')}`);
         }
         damageEnemy(ctx, enemy, dmg, 'ataque_basico', factor);
-        applyWeaponMod(ctx, enemy);
+        applyWeaponMod(ctx, enemy, normal, factor);
         // Hojas gemelas: un segundo golpe (no es furtivo: el primero ya alertó al enemigo).
         if (plan.weapon.kind === 'twin' && enemy.hp > 0) {
           const second = scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor);
           say(ctx, `Y otra vez (${second} de daño).`);
           damageEnemy(ctx, enemy, second, 'ataque_basico', factor);
-          applyWeaponMod(ctx, enemy);
+          applyWeaponMod(ctx, enemy, second, factor);
         }
         // Martillo: empuja una casilla al enemigo (los jefes no se mueven).
         if (plan.weapon.kind === 'hammer' && enemy.hp > 0 && !isBoss(enemy)) pushEnemy(ctx, enemy, 1);
@@ -2743,9 +2865,11 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
           say(ctx, `${def.name} hiere a ${enemyName(victim)} (${dmg} de daño).`);
         }
         damageEnemy(ctx, victim, dmg, def.id);
+        if (def.fx) runHitFx(ctx, def.fx, victim, calcDamage(def.damage, bonus, def.ignoreDefense ? 0 : defenseOf(victim)), 0);
       } else {
         say(ctx, `Lanzas ${def.name}.`);
       }
+      if (def.warp) warpNextTo(ctx, landing, victim);
       const roll = nextRandom(s.rngState);
       s.rngState = roll.state;
       if (roll.value < def.breakChance) {
@@ -2822,6 +2946,36 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       p.coins += gold;
       ctx.events.push({ type: 'ItemSold', itemId: cmd.itemId, count: n, price: gold });
       say(ctx, `Vendes ${n > 1 ? `${n} × ` : ''}${name} por ${gold} ${gold === 1 ? 'moneda' : 'monedas'}.`);
+      return;
+    }
+    case 'CraftCrystal': {
+      const r = getCrystalRecipe(cmd.crystalId) as NonNullable<ReturnType<typeof getCrystalRecipe>>;
+      p.coins -= r.coins;
+      for (const [id, n] of Object.entries(r.needs)) dec(p.inventory, id, n);
+      inc(p.inventory, r.crystal, 1);
+      ctx.events.push({ type: 'CrystalCrafted', crystalId: r.crystal });
+      say(ctx, `Kohaku talla ${itemName(r.crystal, s)} (${r.coins} monedas).`);
+      return;
+    }
+    case 'Enchant': {
+      const mod = modOfCrystal(cmd.crystalId) as string;
+      const cost = enchantCost(cmd.weaponId);
+      p.coins -= cost;
+      dec(p.inventory, cmd.crystalId, 1);
+      const next = rekeyWeapon(p, cmd.weaponId, makeGearId(baseGearId(cmd.weaponId), mod));
+      ctx.events.push({ type: 'WeaponEnchanted', weaponId: cmd.weaponId, itemId: next });
+      say(ctx, `Kohaku encanta el arma: ${itemName(next, s)}.`);
+      return;
+    }
+    case 'Imbue': {
+      const r = getImbue(cmd.resultId) as NonNullable<ReturnType<typeof getImbue>>;
+      const n = Math.min(IMBUE_BATCH, p.inventory[r.from] ?? 0);
+      p.coins -= IMBUE_COINS;
+      dec(p.inventory, r.from, n);
+      dec(p.inventory, r.crystal, 1);
+      inc(p.inventory, r.result, n);
+      ctx.events.push({ type: 'ThrowablesImbued', itemId: r.result, count: n });
+      say(ctx, `Kohaku imbuye ${n} ${n === 1 ? 'arrojadiza' : 'arrojadizas'}: ${n}× ${itemName(r.result, s)}.`);
       return;
     }
     case 'BuyBag': {
@@ -2933,7 +3087,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       p.weaponLevels[cmd.weaponId] = level;
       s.stats.upgrades += 1;
       ctx.events.push({ type: 'WeaponUpgraded', weaponId: cmd.weaponId, level });
-      say(ctx, `El herrero de la mesa afila tu arma: ${weaponLabel(cmd.weaponId, level)} (+${BALANCE.forge.bonusPerLevel} de poder).`);
+      say(ctx, `El herrero de la mesa afila tu arma: ${weaponLabel(cmd.weaponId, level)} (+${forgeStep(cmd.weaponId)} de poder).`);
       return;
     }
     case 'Extract':
@@ -4254,7 +4408,7 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
       if (!(def.reusable && state.seenDialogues.includes(id))) events.push({ type: 'Dialogue', id });
       return { ok: true, state, events };
     }
-    if (npc?.kind === FORGE_KIND || npc?.kind === MERCHANT_KIND || npc?.kind === VILLAGE_NPCS.baul) return { ok: true, state, events: [{ type: 'NpcTalked', npcId: npc.id }] };
+    if (npc?.kind === FORGE_KIND || npc?.kind === MERCHANT_KIND || npc?.kind === ENCHANTER_KIND || npc?.kind === VILLAGE_NPCS.baul) return { ok: true, state, events: [{ type: 'NpcTalked', npcId: npc.id }] };
   }
 
   const ctx: Ctx = { state: structuredClone(state), events: [] };

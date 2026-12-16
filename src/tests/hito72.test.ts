@@ -14,7 +14,7 @@ describe('Hito 7.2: arrojadizas y armas', () => {
     expect(THROWABLES.senbon.range).toBe(9);
     for (const t of Object.values(THROWABLES)) {
       expect(t.range).toBeGreaterThanOrEqual(7);
-      expect(t.breakChance).toBeGreaterThanOrEqual(0.3);
+      if (!t.warp) expect(t.breakChance).toBeGreaterThanOrEqual(0.3); // la kunai de marca no se rompe: es el ancla del salto
     }
   });
 

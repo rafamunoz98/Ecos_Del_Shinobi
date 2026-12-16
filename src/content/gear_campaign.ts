@@ -75,6 +75,22 @@ export const CAMPAIGN_WEAPONS: Record<string, WeaponDef> = Object.fromEntries([
   w('badajo_de_sordal', { name: 'Badajo de Sordal', kind: 'hammer', bonus: 27, reach: 1, req: 10, tier: 8, look: ['#e8e2d0', '#1c1c28'], description: 'El silencio hecho maza: empuja al enemigo una casilla. +27 de poder.' }),
 ] as [string, WeaponDef][]);
 
+/*
+ * Daño base parejo (Hito 9.2): dentro de un tramo, todas las armas de golpe corriente (hoja, hacha, martillo, lanza) traen la misma
+ * bonificación; las de alcance largo (arco, látigo) un poco menos y las gemelas la mitad más o menos por golpe (golpean dos veces).
+ * Las armas de los Ecos, fabricadas con una esencia, valen un 12 % más. Lo que las distingue es el tipo de arma y su efecto
+ * (ver NATIVE_FX en enchants.ts), y lo que las hace crecer es la forja (un % de su bonificación por nivel).
+ */
+export const TIER_WEAPON_BONUS: readonly number[] = [3, 5, 7, 10, 13, 17, 21, 25, 30];
+const KIND_FACTOR: Record<string, number> = { blade: 1, axe: 1, hammer: 1, spear: 1, whip: 0.85, bow: 0.85, twin: 0.6 };
+const ECO_WEAPON_IDS: ReadonlySet<string> = new Set(['maza_del_musgo', 'ala_de_alua', 'cuerno_de_cenicorno', 'colmillo_de_tronante', 'espina_de_marejal', 'rayo_de_lumbrel', 'badajo_de_sordal', 'badajo_hendido']);
+for (const wp of Object.values(CAMPAIGN_WEAPONS)) {
+  if (!wp.tier) continue;
+  const bonus = Math.max(1, Math.round(TIER_WEAPON_BONUS[wp.tier - 1] * (KIND_FACTOR[wp.kind] ?? 1) * (ECO_WEAPON_IDS.has(wp.id) ? 1.12 : 1)));
+  wp.bonus = bonus;
+  wp.description = wp.description.replace(/\+\d+ de poder/, `+${bonus} de poder`);
+}
+
 type A = Omit<EquipmentDef, 'id' | 'slot'>;
 const a = (id: string, def: A): [string, EquipmentDef] => [id, { id, slot: 'armor', ...def }];
 

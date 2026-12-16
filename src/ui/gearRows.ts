@@ -1,5 +1,5 @@
 import { getPotion } from '../content/arcana';
-import { getMod } from '../content/enchants';
+import { getMod, weaponFx } from '../content/enchants';
 import { getEquipment } from '../content/items';
 import { iconIdFor, isIdentified, itemName } from '../content/names';
 import { getTrinket, trinketDescription } from '../content/trinkets';
@@ -32,7 +32,7 @@ export function describeItem(id: string, state?: GameState): string {
   // Lo que aún no está identificado no delata su efecto ni su maldición.
   if (state && !isIdentified(id, state)) return 'Aún no sabes qué esconde: se descubre llevándolo puesto (o bebiéndola).';
   const w = getWeapon(id);
-  if (w) return `${w.description}${getMod(id) ? ` ${getMod(id)?.description}` : ''}`;
+  if (w) return `${w.description}${weaponFx(id) ? ` ${weaponFx(id)?.mod.description}` : ''}`;
   const e = getEquipment(id);
   if (e) return `${e.armorClass ? `Armadura ${e.armorClass}` : 'Vestimenta'}: +${e.bonus} de defensa. ${getMod(id)?.description ?? ''}`.trim();
   if (getTrinket(id)) return trinketDescription(id);

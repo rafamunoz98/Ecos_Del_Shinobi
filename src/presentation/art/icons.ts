@@ -1,7 +1,7 @@
 import { type Ctx, INK, circle, ellipse, radial, roundRectPath, vGrad } from './draw';
 import { getMaterial } from '../../content/crafting';
 import { getEquipment } from '../../content/items';
-import { getWeapon } from '../../content/weapons';
+import { getThrowable, getWeapon } from '../../content/weapons';
 
 /**
  * Iconos vectoriales de objetos, armas, vestimenta, afinidades y estados. Se dibujan en una caja de
@@ -1250,10 +1250,23 @@ function resolveIcon(id: string): ((ctx: Ctx) => void) | undefined {
   if (Object.hasOwn(ICONS, id)) return ICONS[id];
   const base = id.split('~')[0];
   if (base !== id && Object.hasOwn(ICONS, base)) return ICONS[base];
-  const material = id.startsWith('mat:') ? getMaterial(id) : undefined;
+  const material = /^(mat|cri|ing):/.test(id) ? getMaterial(id) : undefined;
   if (material) {
     const [c0, c1] = material.look;
     return (c) => (material.core ? ecoEssence(c, c0, c1) : relicShard(c, c0, c1));
+  }
+  const imbued = getThrowable(id);
+  if (imbued?.from && Object.hasOwn(ICONS, imbued.from)) {
+    const tint = imbued.warp ? '#b48aff' : (AFFINITY_GLOW[imbued.fx?.affinity ?? ''] ?? '#ffffff');
+    const base = ICONS[imbued.from];
+    return (c) => {
+      c.fillStyle = radial(c, 0, 0, 0.04, 0.55, tint, 'rgba(0,0,0,0)');
+      circle(c, 0, 0, 0.55);
+      c.globalAlpha *= 0.7;
+      c.fill();
+      c.globalAlpha /= 0.7;
+      base(c);
+    };
   }
   const gear = campaignGearIcon(id);
   if (gear) return gear;
@@ -1338,6 +1351,7 @@ const ICONS: Record<string, (ctx: Ctx) => void> = {
   levitando: feather,
   carrete_roto: brokenSpool,
   mercader: mercantile,
+  encantadora_aldea: (c) => relicShard(c, '#e4d6ff', '#5a4ab0'),
 };
 
 export const hasIcon = (id: string): boolean => resolveIcon(id) !== undefined;

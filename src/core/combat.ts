@@ -1,7 +1,9 @@
 import { BALANCE } from '../content/balance';
 import { getMod } from '../content/enchants';
 import { getEquipment } from '../content/items';
-import { getWeapon } from '../content/weapons';
+import { forgeBonus, getWeapon } from '../content/weapons';
+
+export { forgeBonus, forgeStep } from '../content/weapons';
 import { wornEffects } from '../content/trinkets';
 import type { Player } from './types';
 
@@ -24,7 +26,7 @@ export function pctBonus(base: number, rule: { pct: number; min: number }): numb
 export function effectivePower(p: Player): number {
   const w = getWeapon(p.equipment.weapon);
   const mod = getMod(p.equipment.weapon)?.power ?? 0;
-  const base = p.power + (w?.bonus ?? 0) + weaponLevel(p, p.equipment.weapon) * BALANCE.forge.bonusPerLevel + mod + (wornEffects(p.equipment).power ?? 0);
+  const base = p.power + (w?.bonus ?? 0) + forgeBonus(p.equipment.weapon, weaponLevel(p, p.equipment.weapon)) + mod + (wornEffects(p.equipment).power ?? 0);
   const boosted = (p.statuses.some((s) => s.id === 'potenciado') ? pctBonus(base, BALANCE.potentiated) : 0) + (p.statuses.some((s) => s.id === 'despertar') ? pctBonus(base, BALANCE.awakenPower) : 0);
   return Math.max(1, base + boosted);
 }

@@ -2,14 +2,14 @@ import { AFFINITY_NAMES, strongVs, weakTo } from '../content/affinities';
 import { getArcana, isArcana } from '../content/arcana';
 import { BALANCE } from '../content/balance';
 import { STATUS_HELP, STATUS_NAMES, WEAPON_KIND_NAMES, describeEffects, describeShape, describeWeaponPattern } from '../content/describe';
-import { getMod, isCursedGear } from '../content/enchants';
+import { getMod, isCursedGear, weaponFx } from '../content/enchants';
 import { getMaterial } from '../content/crafting';
 import { ARMOR_CLASS_NAMES, CURRENCY, KEYS, getEquipment } from '../content/items';
 import { gearLabel, iconIdFor, itemName } from '../content/names';
 import { getTrinket, isCursedTrinket, trinketDescription } from '../content/trinkets';
 import { NOTES, getNote, getRelic } from '../content/story';
 import { TECHNIQUES, fusionFor, getTechnique, techniqueIconId, techniquesFor, type TechniqueDef } from '../content/techniques';
-import { FISTS, FISTS_ID, THROWABLES, getWeapon } from '../content/weapons';
+import { FISTS, FISTS_ID, THROWABLES, forgeBonus, getWeapon } from '../content/weapons';
 import { CHARACTERS, teachableFor } from '../content/characters';
 import { armorReq, canWear, canWield, effectiveDefense, effectivePower, strengthOf, weaponLevel, weaponReq } from '../core/combat';
 import type { GameState } from '../core/types';
@@ -231,13 +231,13 @@ export class Menu {
     const w = getWeapon(p.equipment.weapon);
     const a = getEquipment(p.equipment.armor);
     const lvl = weaponLevel(p, p.equipment.weapon);
-    const wMod = getMod(p.equipment.weapon);
+    const wFx = weaponFx(p.equipment.weapon);
     const aMod = getMod(p.equipment.armor);
     gear.append(
       this.row(
         p.equipment.weapon ?? FISTS_ID,
         `Arma: ${p.equipment.weapon ? gearLabel(p.equipment.weapon, lvl, s) : 'Puños'}`,
-        w ? `${WEAPON_KIND_NAMES[w.kind]} · +${w.bonus + lvl + (wMod?.power ?? 0)} de poder · alcance ${w.reach}${wMod ? ` · ${wMod.description}` : ''}` : FISTS.description,
+        w ? `${WEAPON_KIND_NAMES[w.kind]} · +${w.bonus + forgeBonus(w.id, lvl) + (getMod(p.equipment.weapon)?.power ?? 0)} de poder · alcance ${w.reach}${wFx ? ` · ${wFx.mod.description}` : ''}` : FISTS.description,
       ),
     );
     gear.append(
@@ -517,6 +517,7 @@ export class Menu {
     const thr = h('div', 'cards');
     for (const def of Object.values(THROWABLES)) {
       const n = p.inventory[def.id] ?? 0;
+      if (def.from && n === 0) continue; // las imbuidas solo se muestran si las llevas
       const c = h('div', `card${n === 0 ? ' locked' : ''}`);
       const top = h('div', 'ctop');
       const t = h('div', 'rt');
@@ -632,8 +633,10 @@ export class Menu {
       const tags = h('div', 'tags');
       const req = weaponReq(p, id);
       const strong = canWield(p, id);
-      tags.append(h('span', 'tag', `+${w.bonus + lvl + (mod?.power ?? 0)} de poder${lvl > 0 ? ` (mejora +${lvl})` : ''}`), h('span', 'tag', `Alcance ${w.reach}`), h('span', `tag${strong ? '' : ' cursed'}`, `Fuerza ${req}${strong ? '' : ` (te faltan ${req - strengthOf(p)})`}`));
+      tags.append(h('span', 'tag', `+${w.bonus + forgeBonus(id, lvl) + (mod?.power ?? 0)} de poder${lvl > 0 ? ` (forja +${forgeBonus(id, lvl)})` : ''}`), h('span', 'tag', `Alcance ${w.reach}`), h('span', `tag${strong ? '' : ' cursed'}`, `Fuerza ${req}${strong ? '' : ` (te faltan ${req - strengthOf(p)})`}`));
+      const fx = weaponFx(id);
       if (mod) tags.append(h('span', `tag${mod.kind === 'curse' ? ' cursed' : ''}`, mod.description));
+      else if (fx?.native) tags.append(h('span', 'tag', `Efecto propio: ${fx.mod.description}`));
       else if (!known) tags.append(h('span', 'tag', `Sin identificar: ¿encantada? ¿maldita? · ${wearProgress(p, id)}`));
       c.append(tags);
       const b = h('button', 'use', on ? 'Equipada' : weaponCursed ? 'Tu arma está maldita' : !strong ? `Muy pesada (Fuerza ${req})` : 'Equipar (gasta un turno)');

@@ -11,7 +11,7 @@ import { ordersSummary } from '../content/companions';
 import { NOTES, getRelic } from '../content/story';
 import { KEYS, getEquipment } from '../content/items';
 import { getTechnique, techniqueIconId } from '../content/techniques';
-import { THROWABLES, getWeapon } from '../content/weapons';
+import { THROWABLES, forgeBonus, getWeapon } from '../content/weapons';
 import { getMod } from '../content/enchants';
 import { gearLabel, itemName } from '../content/names';
 import { weaponLevel } from '../core/combat';
@@ -109,7 +109,7 @@ export class Hud {
     el('meta').textContent = [
       `${heroFor(p.affinity).name} · ${CHARACTERS[p.affinity].role} · ${AFFINITY_NAMES[p.affinity]}${p.affinity2 ? ` + ${AFFINITY_NAMES[p.affinity2]}` : ''}`,
       `${placeLine(state)} · Turno ${state.turn}`,
-      `Arma: ${weapon && p.equipment.weapon ? `${gearLabel(p.equipment.weapon, weaponLevel(p, p.equipment.weapon), state)} (+${weapon.bonus + weaponLevel(p, p.equipment.weapon) + (getMod(p.equipment.weapon)?.power ?? 0)})` : 'Puños'} · Fuerza ${p.strength}`,
+      `Arma: ${weapon && p.equipment.weapon ? `${gearLabel(p.equipment.weapon, weaponLevel(p, p.equipment.weapon), state)} (+${weapon.bonus + forgeBonus(p.equipment.weapon, weaponLevel(p, p.equipment.weapon)) + (getMod(p.equipment.weapon)?.power ?? 0)})` : 'Puños'} · Fuerza ${p.strength}`,
       `Vestimenta: ${armor && p.equipment.armor ? `${gearLabel(p.equipment.armor, 0, state)} (+${armor.bonus + (getMod(p.equipment.armor)?.defense ?? 0)})` : '—'}`,
       `Joyas: ${p.equipment.ring ? itemName(p.equipment.ring, state) : '—'} · ${p.equipment.pendant ? itemName(p.equipment.pendant, state) : '—'}`,
       ...(state.companion ? [companionLine(state)] : []),

@@ -8,7 +8,7 @@ import { getEquipment } from './items';
 import { getPotion, isPotion } from './arcana';
 import { getTechnique } from './techniques';
 import { getTrinket, wornEffects } from './trinkets';
-import { getThrowable, getWeapon } from './weapons';
+import { forgeBonus, getThrowable, getWeapon } from './weapons';
 
 /*
  * Compañeros (Hito 7.3). Cualquier personaje desbloqueado, menos el tuyo, puede acompañarte: se elige en la posada de la aldea,
@@ -68,7 +68,7 @@ export function companionStatsOf(level: number, rec: CompanionRecord, owner: Pic
   const eco = mateBonusFor(owner?.ecos, rec.affinity);
   const worn = wornEffects(rec.equipment);
   const weapon = getWeapon(rec.equipment.weapon);
-  const forge = owner && rec.equipment.weapon ? (owner.weaponLevels[rec.equipment.weapon] ?? 0) * BALANCE.forge.bonusPerLevel : 0;
+  const forge = owner && rec.equipment.weapon ? forgeBonus(rec.equipment.weapon, owner.weaponLevels[rec.equipment.weapon] ?? 0) : 0;
   return {
     maxHp: Math.max(1, c.baseHp + c.hpPerLevel * level + (worn.maxHp ?? 0) + eco.maxHp),
     maxKiro: Math.max(0, c.baseKiro + c.kiroPerLevel * level + (worn.maxKiro ?? 0) + eco.maxKiro),

@@ -1,4 +1,5 @@
 import { CAMPAIGN_ARMORS, CAMPAIGN_WEAPONS, TIER_FIRST_FLOOR } from './gear_campaign';
+import { LEGEND_WEAPONS } from './gear_legends';
 import { ECOS } from './ecos';
 import { makeGearId } from './enchants';
 
@@ -47,6 +48,24 @@ export const MATERIALS: Record<string, MaterialDef> = Object.fromEntries(
     mat(9, 'bronce_de_campana', 'Bronce de campana', false, ['#ffe9a8', '#8a5a1c'], 'Bronce vivo de la campana mayor.'),
     mat(9, 'nucleo_de_okane', 'Núcleo de Ōkane', true, ['#ffd36a', '#7a5a1c'], 'Un fragmento del badajo mayor. Núcleo del Campanario Hueco.'),
   ].map((m) => [m.id, m]),
+);
+
+/** Cristales de encantamiento (Hito 9.2): no caen de los enemigos; se tallan con materiales en el taller de la aldea (ver enchanting.ts). */
+export const CRYSTAL_PREFIX = 'cri:';
+const crystal = (slug: string, name: string, look: readonly [string, string], description: string): MaterialDef => ({ id: CRYSTAL_PREFIX + slug, name, description, tier: 0, core: false, look });
+Object.assign(
+  MATERIALS,
+  Object.fromEntries(
+    [
+      crystal('llama', 'Cristal de llama', ['#ffb36a', '#a8321a'], 'Un cristal con una brasa dentro. Encanta un arma con fuego (quemadura).'),
+      crystal('trueno', 'Cristal de trueno', ['#fff2a0', '#4a508a'], 'Un cristal que chispea. Encanta un arma con rayo (aturde y la descarga salta de enemigo en enemigo).'),
+      crystal('marea', 'Cristal de marea', ['#6ad0c8', '#0f3a44'], 'Un cristal lleno de agua negra. Encanta un arma para ralentizar.'),
+      crystal('escarcha', 'Cristal de escarcha', ['#f0faff', '#6f9ac0'], 'Un cristal de hielo eterno. Encanta un arma para ralentizar y congelar.'),
+      crystal('vendaval', 'Cristal de vendaval', ['#bfffe8', '#4a7a6a'], 'Un cristal que silba. Encanta un arma para empujar y cegar con polvo.'),
+      crystal('quebranto', 'Cristal de quebranto', ['#e8d8a0', '#6a4a22'], 'Un cristal agrietado por dentro. Encanta un arma para resquebrajar la defensa.'),
+      crystal('pliegue', 'Cristal de pliegue', ['#e4d6ff', '#5a4ab0'], 'Un cristal que dobla la luz. Encanta un arma para que sus golpes se plieguen y caigan dos veces.'),
+    ].map((m) => [m.id, m]),
+  ),
 );
 
 export const getMaterial = (id: string): MaterialDef | undefined => (Object.hasOwn(MATERIALS, id) ? MATERIALS[id] : undefined);
@@ -114,6 +133,12 @@ for (const e of ECOS) {
 }
 // La maza del final: el badajo de Ōkane partido (exige su reliquia).
 recipeList.push({ id: 'fab_badajo_hendido', result: 'badajo_hendido', kind: 'weapon', tier: 9, needs: { [coreMaterialOf(9)]: 2, [commonMaterialOf(9)]: 8 }, coins: 220, relic: 'badajo_mayor' });
+
+// Las siete hojas legendarias: dos núcleos del jefe de su zona, muchos materiales comunes y bastante dinero.
+for (const lw of Object.values(LEGEND_WEAPONS)) {
+  const tier = lw.tier as number;
+  recipeList.push({ id: `fab_${lw.id}`, result: lw.id, kind: 'weapon', tier, needs: { [coreMaterialOf(tier)]: 2, [commonMaterialOf(tier)]: 10 }, coins: 200 + tier * 60 });
+}
 
 export const RECIPES: readonly RecipeDef[] = recipeList;
 export const getRecipe = (id: string): RecipeDef | undefined => RECIPES.find((r) => r.id === id);
