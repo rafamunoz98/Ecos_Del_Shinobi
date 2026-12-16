@@ -1,4 +1,4 @@
-import { BAGS, BAG_ORDER, BASE_SLOTS, SELL_RATE, SLOT_KINDS, STACK_MAX, bagSlots, itemValue, sellPrice, slotKindOf, type BagId, type SlotKind } from '../content/bags';
+import { BAGS, BAG_ORDER, BASE_SLOTS, SELL_RATE, SLOT_KINDS, bagSlots, stackOf, itemValue, sellPrice, slotKindOf, type BagId, type SlotKind } from '../content/bags';
 import { isGear } from '../content/companions';
 import { getMod } from '../content/enchants';
 import { getEquipment } from '../content/items';
@@ -31,7 +31,7 @@ export function capacityOf(p: Pick<Player, 'bags'>): { general: number; byKind: 
 }
 
 /** Huecos que ocupa una pila de `n` unidades de un objeto. */
-export const slotsFor = (id: string, n: number): number => (n > 0 ? Math.ceil(n / STACK_MAX[slotKindOf(id)]) : 0);
+export const slotsFor = (id: string, n: number): number => (n > 0 ? Math.ceil(n / stackOf(id)) : 0);
 
 export interface Load {
   /** Huecos ocupados por tipo. */
@@ -65,7 +65,7 @@ export function loadOf(p: BagsOwner): Load {
 export function roomFor(p: BagsOwner, id: string, n: number): number {
   if (n <= 0) return 0;
   const kind = slotKindOf(id);
-  const stack = STACK_MAX[kind];
+  const stack = stackOf(id);
   const have = p.inventory[id] ?? 0;
   const load = loadOf(p);
   const partial = have > 0 ? slotsFor(id, have) * stack - have : 0;

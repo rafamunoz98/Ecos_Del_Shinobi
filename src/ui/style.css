@@ -894,6 +894,7 @@ button.use:disabled {
 #forge,
 #shop,
 #enchant,
+#alchemy,
 #companion,
 #chest,
 #affinity,
@@ -914,6 +915,7 @@ button.use:disabled {
 #forge[hidden],
 #shop[hidden],
 #enchant[hidden],
+#alchemy[hidden],
 #companion[hidden],
 #chest[hidden],
 #affinity[hidden],
@@ -1903,4 +1905,32 @@ button.note-item .ico {
 .bag-lvl {
   color: var(--muted);
   font-size: 12px;
+}
+
+/* Botica (Hito 9.3): lo que pide el boticario por enseñar una receta. */
+.reqs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 4px;
+}
+
+.req {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.req.ok {
+  color: #9be89b;
+  border-color: rgba(155, 232, 155, 0.4);
+}
+
+.req.no {
+  color: var(--muted);
+}
+
+#alchemy .forge-row.done {
+  opacity: 0.55;
 }

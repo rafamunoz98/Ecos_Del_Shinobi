@@ -106,7 +106,8 @@ export function parseRoom(rows: readonly string[]): ParsedRoom {
         case 'I': // posada de los compañeros
         case 'Q': // tablón de encargos
         case 'Y': // Kohaku, la tallista de cristales
-          npcStarts.push({ pos: { x, y }, kind: { V: 'santuario_aldea', W: 'cartel_mundo', P: 'peregrina_aldea', m: 'mercader', K: 'baul_aldea', I: 'posada_aldea', Q: 'tablon_encargos', Y: 'encantadora_aldea' }[ch] as string });
+        case 'Z': // Ginjirō, el boticario
+          npcStarts.push({ pos: { x, y }, kind: { V: 'santuario_aldea', W: 'cartel_mundo', P: 'peregrina_aldea', m: 'mercader', K: 'baul_aldea', I: 'posada_aldea', Q: 'tablon_encargos', Y: 'encantadora_aldea', Z: 'boticario_aldea' }[ch] as string });
           tiles.push('floor');
           break;
         case 'F': // mesa de forja

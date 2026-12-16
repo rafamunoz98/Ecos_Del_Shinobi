@@ -70,7 +70,7 @@ describe('Hito 7.1: la aldea', () => {
     expect(s.floor).toBe(0);
     expect(s.enemies).toHaveLength(0);
     expect(s.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(s.npcs.map((n) => n.kind).sort()).toEqual(['baul_aldea', 'cartel_mundo', 'encantadora_aldea', 'mercader', 'mesa_forja', 'peregrina_aldea', 'posada_aldea', 'santuario_aldea', 'tablon_encargos']);
+    expect(s.npcs.map((n) => n.kind).sort()).toEqual(['baul_aldea', 'boticario_aldea', 'cartel_mundo', 'encantadora_aldea', 'mercader', 'mesa_forja', 'peregrina_aldea', 'posada_aldea', 'santuario_aldea', 'tablon_encargos']);
     expect(s.explored.every(Boolean)).toBe(true);
     expect(npcOptions(npcOf(s, VILLAGE_NPCS.cartel)).map((o) => o.id)).toEqual([travelOptionId('umbral')]);
     expect(npcOf(s, 'mercader').stock?.length).toBeGreaterThan(3);

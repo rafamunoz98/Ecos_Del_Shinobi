@@ -31,6 +31,8 @@ import { ForgeBox } from '../ui/forge';
 import { ShopBox } from '../ui/shop';
 import { EnchantBox } from '../ui/enchant';
 import { ENCHANTER_KIND } from '../content/enchanting';
+import { ALCHEMIST_KIND } from '../content/alchemy';
+import { AlchemyBox } from '../ui/alchemy';
 import { CompanionBox } from '../ui/companionBox';
 import { ChestBox } from '../ui/chestBox';
 import { MERCHANT_KIND } from '../content/shop';
@@ -137,6 +139,7 @@ export class GameScene extends Phaser.Scene {
   private readonly forge = new ForgeBox();
   private readonly shop = new ShopBox();
   private readonly enchantBox = new EnchantBox();
+  private readonly alchemyBox = new AlchemyBox();
   private readonly companionBox = new CompanionBox();
   private readonly chestBox = new ChestBox();
   private readonly affinityBox = new AffinityBox();
@@ -233,6 +236,9 @@ export class GameScene extends Phaser.Scene {
     this.enchantBox.onCraft = (npcId, crystalId) => void this.dispatch({ type: 'CraftCrystal', npcId, crystalId });
     this.enchantBox.onEnchant = (npcId, weaponId, crystalId) => void this.dispatch({ type: 'Enchant', npcId, weaponId, crystalId });
     this.enchantBox.onImbue = (npcId, resultId) => void this.dispatch({ type: 'Imbue', npcId, resultId });
+    this.alchemyBox.onLearn = (npcId, recipeId) => void this.dispatch({ type: 'LearnRecipe', npcId, recipeId });
+    this.alchemyBox.onBrew = (npcId, recipeId, count) => void this.dispatch({ type: 'Brew', npcId, recipeId, count });
+    this.alchemyBox.onBuy = (npcId, itemId, count) => void this.dispatch({ type: 'BuyIngredient', npcId, itemId, count });
     this.shop.onSell = (npcId, itemId, count) => void this.dispatch({ type: 'Sell', npcId, itemId, count });
     this.shop.onBuyBag = (npcId, bagId) => void this.dispatch({ type: 'BuyBag', npcId, bagId });
     this.companionBox.onCommand = (cmd) => void this.dispatch(cmd);
@@ -324,6 +330,7 @@ export class GameScene extends Phaser.Scene {
     this.forge.close();
     this.shop.close();
     this.enchantBox.close();
+    this.alchemyBox.close();
     this.companionBox.close();
     this.chestBox.close();
     this.affinityBox.close();
@@ -363,7 +370,7 @@ export class GameScene extends Phaser.Scene {
 
   /** ¿Hay una ventana encima del mapa (menú, diálogo, tienda...)? */
   private get modalOpen(): boolean {
-    return this.menu.isOpen || this.dialogue.isOpen || this.select.isOpen || this.pickBox.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.enchantBox.isOpen || this.companionBox.isOpen || this.chestBox.isOpen || this.confirm.isOpen || this.ending.isOpen;
+    return this.menu.isOpen || this.dialogue.isOpen || this.select.isOpen || this.pickBox.isOpen || this.affinityBox.isOpen || this.choice.isOpen || this.forge.isOpen || this.shop.isOpen || this.enchantBox.isOpen || this.alchemyBox.isOpen || this.companionBox.isOpen || this.chestBox.isOpen || this.confirm.isOpen || this.ending.isOpen;
   }
 
   /** Reiniciar: si hay una expedición en marcha pregunta antes de abandonarla; sin nada que perder (turno 0 o ya terminada) reinicia sin más. */
@@ -398,6 +405,7 @@ export class GameScene extends Phaser.Scene {
     if (this.forge.onKey(key)) return;
     if (this.shop.onKey(key)) return;
     if (this.enchantBox.onKey(key)) return;
+    if (this.alchemyBox.onKey(key)) return;
     if (this.companionBox.onKey(key)) return;
     if (this.chestBox.onKey(key)) return;
     if (this.menu.onKey(key)) return;
@@ -739,6 +747,10 @@ export class GameScene extends Phaser.Scene {
       this.enchantBox.open(this.state, talked.npcId);
       return;
     }
+    if (talked && talkedKind === ALCHEMIST_KIND) {
+      this.alchemyBox.open(this.state, talked.npcId);
+      return;
+    }
     if (talked && talkedKind === VILLAGE_NPCS.baul) {
       this.chestBox.open(this.state, talked.npcId);
       return;
@@ -987,6 +999,7 @@ export class GameScene extends Phaser.Scene {
     this.forge.refresh(this.state);
     this.shop.refresh(this.state);
     this.enchantBox.refresh(this.state);
+    this.alchemyBox.refresh(this.state);
     this.companionBox.refresh(this.state);
     this.chestBox.refresh(this.state);
     this.debugPanel?.sync(this.state);

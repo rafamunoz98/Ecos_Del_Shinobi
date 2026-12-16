@@ -1,5 +1,6 @@
 import type { EquipSlot } from '../core/types';
 import { RANDOM_POTION, RANDOM_SCROLL } from './arcana';
+import { RANDOM_INGREDIENT } from './ingredients';
 import { RANDOM_TRINKET } from './trinkets';
 import { baseGearId } from './enchants';
 import { CAMPAIGN_ARMORS, CAMPAIGN_WEAPONS, tierFloorRange } from './gear_campaign';
@@ -91,6 +92,7 @@ export const GROUND_LOOT: readonly LootEntry[] = [
   { kind: 'shards', id: 'esquirla', weight: 2, minFloor: 1, amount: 1 },
   { kind: 'item', id: RANDOM_POTION, weight: 3, minFloor: 1 },
   { kind: 'item', id: RANDOM_SCROLL, weight: 2, minFloor: 1 },
+  { kind: 'item', id: RANDOM_INGREDIENT, weight: 3, minFloor: 1, amount: 2 },
   { kind: 'throwable', id: 'shuriken', weight: 2, minFloor: 1, amount: 2 },
   { kind: 'throwable', id: 'senbon', weight: 1, minFloor: 1, amount: 2 },
   { kind: 'throwable', id: 'kunai_arrojadizo', weight: 1, minFloor: 2, amount: 1 },
@@ -110,6 +112,7 @@ export let CHEST_LOOT: readonly LootEntry[] = [
   { kind: 'item', id: RANDOM_TRINKET, weight: 6, minFloor: 1 },
   { kind: 'item', id: RANDOM_POTION, weight: 4, minFloor: 1 },
   { kind: 'item', id: RANDOM_SCROLL, weight: 3, minFloor: 1 },
+  { kind: 'item', id: RANDOM_INGREDIENT, weight: 3, minFloor: 1, amount: 3 },
   { kind: 'coins', id: 'moneda', weight: 4, minFloor: 1, amount: 4 },
   { kind: 'shards', id: 'esquirla', weight: 3, minFloor: 1, amount: 2 },
   { kind: 'throwable', id: 'shuriken', weight: 3, minFloor: 1, amount: 3 },

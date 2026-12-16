@@ -319,6 +319,7 @@ export function drawNpc(ctx: Ctx, kind: string, t: number, used: boolean): void 
   else if (kind === 'mercader') mercader(ctx, t);
   else if (kind === 'baul_aldea') baul(ctx, t);
   else if (kind === 'encantadora_aldea') tallista(ctx, t);
+  else if (kind === 'boticario_aldea') boticario(ctx, t);
   else if (kind === 'posada_aldea') posadera(ctx, t);
   else if (kind === 'santuario_aldea') santuario(ctx, t);
   else if (kind === 'cartel_mundo') cartel(ctx);
@@ -905,4 +906,31 @@ function tallista(ctx: Ctx, t: number): void {
   orbit(true);
   drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { robe: ['#7a5ab0', '#3a2a5e'], trim: '#e4d6ff', head: 'hood', gear: '#5a4a8a', weapon: 'staff', glow: '#e4d6ff', scarf: '#c8b4f0', scale: 0.95 });
   orbit(false);
+}
+
+/** Ginjirō, el boticario: un anciano con sombrero de paja y capa verde, con frascos que burbujean a su alrededor. */
+function boticario(ctx: Ctx, t: number): void {
+  shadow(ctx, 0.4, 0.1, 0.45, 0.36);
+  drawShinobiFigure(ctx, { t, walk: 0, phase: 0 }, { robe: ['#5a8a4a', '#2a4a2a'], trim: '#e8dca0', head: 'hat', gear: '#7a5a34', weapon: 'scroll', glow: '#b8f08a', scarf: '#d8c890', scale: 0.95 });
+  // Dos frascos colgados del cinto y burbujas que suben del que lleva en la mano.
+  const flask = (x: number, y: number, c0: string, c1: string): void => {
+    ctx.beginPath();
+    ctx.moveTo(x - 0.025, y - 0.07);
+    ctx.lineTo(x - 0.025, y - 0.03);
+    ctx.bezierCurveTo(x - 0.1, y + 0.02, x - 0.08, y + 0.09, x, y + 0.09);
+    ctx.bezierCurveTo(x + 0.08, y + 0.09, x + 0.1, y + 0.02, x + 0.025, y - 0.03);
+    ctx.lineTo(x + 0.025, y - 0.07);
+    ctx.closePath();
+    ctx.fillStyle = vGrad(ctx, y - 0.07, y + 0.09, c0, c1);
+    ctx.fill();
+    stroke(ctx, 0.02);
+  };
+  flask(-0.13, 0.12, '#b8f08a', '#2a6a2a');
+  flask(0.14, 0.13, '#ffb36a', '#a8321a');
+  for (let i = 0; i < 3; i++) {
+    const ph = (t * 0.6 + i / 3) % 1;
+    const x = 0.2 + Math.sin(t * 2 + i * 2) * 0.03;
+    const y = 0.02 - ph * 0.34;
+    glow(ctx, x, y, 0.04 + 0.02 * (1 - ph), '184,240,138', 0.7 * (1 - ph));
+  }
 }

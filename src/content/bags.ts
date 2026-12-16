@@ -24,6 +24,12 @@ export const SLOT_KIND_NAMES: Record<SlotKind, string> = {
 /** Unidades que caben en un hueco. */
 export const STACK_MAX: Record<SlotKind, number> = { pocion: 4, pergamino: 4, arrojadiza: 12, material: 10, otro: 4 };
 
+/** Los ingredientes de alquimia (hierbas, motas, frascos...) son poca cosa y se apilan el doble que un material. */
+export const INGREDIENT_STACK = 20;
+
+/** Cuántas unidades caben en un hueco de este objeto. */
+export const stackOf = (id: string): number => (id.startsWith('ing:') ? INGREDIENT_STACK : STACK_MAX[slotKindOf(id)]);
+
 /** Huecos comunes de la mochila con la que empiezas. */
 export const BASE_SLOTS = 12;
 
@@ -140,7 +146,7 @@ export function itemValue(id: string): number {
   if (isArcana(id)) return getArcana(id)?.price ?? 0;
   if (Object.hasOwn(THROWABLE_VALUE, id)) return THROWABLE_VALUE[id];
   const m = getMaterial(id);
-  if (m) return m.core ? 18 + m.tier * 8 : 3 + m.tier * 2;
+  if (m) return m.value ?? (m.core ? 18 + m.tier * 8 : 3 + m.tier * 2);
   if (id.startsWith('manual:')) return MANUAL_VALUE;
   return Object.hasOwn(EXTRA_VALUES, id) ? EXTRA_VALUES[id] : isMaterialLike(id) ? 6 : 0;
 }

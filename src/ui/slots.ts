@@ -1,4 +1,4 @@
-import { SLOT_KINDS, SLOT_KIND_NAMES, STACK_MAX, slotKindOf, type SlotKind } from '../content/bags';
+import { SLOT_KINDS, SLOT_KIND_NAMES, stackOf, type SlotKind } from '../content/bags';
 import { loadOf } from '../core/inventory';
 import type { Player } from '../core/types';
 
@@ -66,7 +66,7 @@ export function slotBar(p: Pick<Player, 'inventory' | 'bags'>): HTMLElement {
 
 /** «Ocupa 2 huecos (pila de 4)» para la ficha de un objeto. */
 export function slotNote(id: string, n: number): string {
-  const stack = STACK_MAX[slotKindOf(id)];
+  const stack = stackOf(id);
   const slots = Math.ceil(n / stack);
   return `${slots} ${slots === 1 ? 'hueco' : 'huecos'} · pila de ${stack}`;
 }

@@ -121,6 +121,8 @@ export const BALANCE = {
   bossLoot: { coins: 15, shards: 3 },
   /** Materiales de fabricación: probabilidad de que un enemigo corriente suelte uno común de su tramo, y lo que deja un jefe. */
   materials: { chance: 0.16, bossCommons: 3, ecoCommons: 4 },
+  /** Ingredientes de alquimia (Hito 9.3): probabilidad de que un enemigo corriente suelte uno. */
+  ingredients: { chance: 0.22 },
   /** Los enemigos mejoran con el sector: +hp por sector y +poder cada N sectores. */
   enemyScale: { hpPerFloor: 2, powerEvery: 2 },
 } as const;

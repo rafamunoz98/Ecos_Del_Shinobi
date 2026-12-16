@@ -404,6 +404,12 @@ export type Command =
   | { type: 'Enchant'; npcId: string; weaponId: string; crystalId: string }
   /** Imbuye un lote de arrojadizas corrientes con un cristal para que ganen un efecto. */
   | { type: 'Imbue'; npcId: string; resultId: string }
+  /** Aprende una receta de Ginjirō, el boticario (paga lo que pide: dinero, ingredientes, un encargo o una zona). */
+  | { type: 'LearnRecipe'; npcId: string; recipeId: string }
+  /** Prepara una poción o un pergamino que ya sabes hacer (de 1 a BATCH_MAX unidades). */
+  | { type: 'Brew'; npcId: string; recipeId: string; count?: number }
+  /** Compra frascos, papiro o tinta en la botica. */
+  | { type: 'BuyIngredient'; npcId: string; itemId: string; count?: number }
   /** Órdenes al compañero (no gastan turno): cuándo ataca y con qué. */
   | { type: 'CompanionOrder'; engage?: CompanionEngage; style?: CompanionStyle }
   /** Le das un objeto (de tu equipaje o, en la aldea, del baúl): equipo que se pone, pociones a su mochila, arrojadizas a su carcaj. */
@@ -471,6 +477,9 @@ export type InvalidReason =
   | 'not_at_enchanter'
   | 'not_enchantable'
   | 'already_enchanted'
+  | 'not_at_alchemist'
+  | 'recipe_not_learned'
+  | 'learn_unmet'
   | 'extraction_unavailable';
 
 // ---------- Eventos (la presentación los escucha) ----------
@@ -549,6 +558,9 @@ export type GameEvent =
   | { type: 'CrystalCrafted'; crystalId: string }
   | { type: 'WeaponEnchanted'; weaponId: string; itemId: string }
   | { type: 'ThrowablesImbued'; itemId: string; count: number }
+  | { type: 'RecipeLearned'; recipeId: string }
+  | { type: 'Brewed'; itemId: string; count: number }
+  | { type: 'IngredientBought'; itemId: string; count: number; price: number }
   | { type: 'Dialogue'; id: string }
   | { type: 'NpcTalked'; npcId: string }
   | { type: 'NpcChoice'; npcId: string; optionId: string }
@@ -607,6 +619,8 @@ export interface WorldState {
   quests?: Record<string, { status: 'active' | 'ready' | 'done'; progress: number }>;
   /** Mejoras de la aldea ganadas con encargos. */
   perks?: string[];
+  /** Recetas de alquimia aprendidas con Ginjirō (ids de content/alchemy). */
+  recipes?: string[];
   /** Desenlace elegido en la Campana Mayor (ver content/endings) y todos los que se han visto en esta partida. */
   ending?: string;
   endings?: string[];

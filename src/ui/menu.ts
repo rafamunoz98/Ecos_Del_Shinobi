@@ -496,9 +496,16 @@ export class Menu {
       out.push(cons);
     }
     if (out.length === 0) out.push(h('div', 'muted', 'No llevas consumibles. Los hay en el suelo, en los cofres y en la tienda que aparece tras cada jefe.'));
-    const mats = ids.filter((id) => getMaterial(id));
-    if (mats.length > 0) {
-      out.push(h('h4', undefined, 'Materiales (se cambian por equipo en una mesa de forja)'));
+    // Materiales de forja, ingredientes de alquimia y cristales de encantamiento: tres secciones, un mismo tipo de hueco.
+    const matGroups: [string, (id: string) => boolean][] = [
+      ['Materiales (se cambian por equipo en una mesa de forja)', (id) => id.startsWith('mat:')],
+      ['Ingredientes (Ginjirō los convierte en pociones y pergaminos)', (id) => id.startsWith('ing:')],
+      ['Cristales de encantamiento (Kohaku los usa en su taller)', (id) => id.startsWith('cri:')],
+    ];
+    for (const [title, pick] of matGroups) {
+      const mats = ids.filter((id) => pick(id) && getMaterial(id));
+      if (mats.length === 0) continue;
+      out.push(h('h4', undefined, title));
       const mg = h('div', 'cards');
       for (const id of mats) {
         const def = getMaterial(id);

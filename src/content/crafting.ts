@@ -2,6 +2,7 @@ import { CAMPAIGN_ARMORS, CAMPAIGN_WEAPONS, TIER_FIRST_FLOOR } from './gear_camp
 import { LEGEND_WEAPONS } from './gear_legends';
 import { ECOS } from './ecos';
 import { makeGearId } from './enchants';
+import { INGREDIENT_LIST } from './ingredients';
 
 /*
  * Materiales y fabricación (Hito 8.3). Los enemigos de cada zona sueltan a veces un material común de su tramo y cada jefe deja su
@@ -23,6 +24,8 @@ export interface MaterialDef {
   core: boolean;
   /** Colores del icono (claro, oscuro). */
   look: readonly [string, string];
+  /** Valor de tienda por unidad (por defecto sale del tramo; ver content/bags.itemValue). */
+  value?: number;
 }
 
 const mat = (tier: number, slug: string, name: string, core: boolean, look: readonly [string, string], description: string): MaterialDef => ({ id: MATERIAL_PREFIX + slug, name, description, tier, core, look });
@@ -49,6 +52,9 @@ export const MATERIALS: Record<string, MaterialDef> = Object.fromEntries(
     mat(9, 'nucleo_de_okane', 'Núcleo de Ōkane', true, ['#ffd36a', '#7a5a1c'], 'Un fragmento del badajo mayor. Núcleo del Campanario Hueco.'),
   ].map((m) => [m.id, m]),
 );
+
+/** Ingredientes de alquimia (Hito 9.3): materiales sin tramo que viven en los huecos de materiales (ver ingredients.ts). */
+Object.assign(MATERIALS, Object.fromEntries(INGREDIENT_LIST.map((i) => [i.id, i])));
 
 /** Cristales de encantamiento (Hito 9.2): no caen de los enemigos; se tallan con materiales en el taller de la aldea (ver enchanting.ts). */
 export const CRYSTAL_PREFIX = 'cri:';

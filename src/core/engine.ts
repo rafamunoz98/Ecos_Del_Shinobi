@@ -12,6 +12,8 @@ import { companionCandidates, companionStatsOf, companionTechniques, emptyChest,
 import { heroFor } from '../content/heroes';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { BAGS, SLOT_KIND_NAMES, getBag, type BagId } from '../content/bags';
+import { ALCHEMIST_KIND, BATCH_MAX, canLearn, getAlchemyRecipe, getShopItem, knowsRecipe } from '../content/alchemy';
+import { RANDOM_INGREDIENT, rollIngredient } from '../content/ingredients';
 import { ENCHANTER_KIND, IMBUE_BATCH, IMBUE_COINS, enchantBlocker, enchantCost, getCrystalRecipe, getImbue, modOfCrystal } from '../content/enchanting';
 import { nextBagLevel, roomFor, sellValueOf, unitSellPrice } from './inventory';
 import { POTIONS, SCROLLS, getArcana, getPotion, getScroll, isArcana, isPotion, RANDOM_POTION, RANDOM_SCROLL, rollArcana, STARTING_KNOWN, type PotionEffect, type ScrollEffect } from '../content/arcana';
@@ -122,6 +124,9 @@ export const REASON_TEXT: Record<InvalidReason, string> = {
   not_at_enchanter: 'Acércate a Kohaku, la tallista de la aldea.',
   not_enchantable: 'Esa arma ya lleva su propio poder (o no admite encantamientos).',
   already_enchanted: 'Esa arma ya lleva ese encantamiento.',
+  not_at_alchemist: 'Acércate a Ginjirō, el boticario de la aldea.',
+  recipe_not_learned: 'Aún no sabes preparar eso: Ginjirō te la enseñará si cumples lo que pide.',
+  learn_unmet: 'Aún no cumples lo que Ginjirō pide para enseñarte esa receta.',
   extraction_unavailable: 'Aún no puedes extraerte de la expedición.',
 };
 
@@ -645,6 +650,33 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       const n = Math.min(IMBUE_BATCH, p.inventory[r.from] ?? 0);
       return roomAfter(p, { [r.from]: n, [r.crystal]: 1 }, r.result, n) < n ? 'inventory_full' : null;
     }
+    case 'LearnRecipe': {
+      if (!alchemistNear(state, cmd.npcId)) return 'not_at_alchemist';
+      const r = getAlchemyRecipe(cmd.recipeId);
+      if (!r) return 'unknown_recipe';
+      if (knowsRecipe(state.world, r.id)) return 'already_known';
+      return canLearn(r, p, state.world) ? null : 'learn_unmet';
+    }
+    case 'Brew': {
+      if (!alchemistNear(state, cmd.npcId)) return 'not_at_alchemist';
+      const r = getAlchemyRecipe(cmd.recipeId);
+      if (!r) return 'unknown_recipe';
+      if (!knowsRecipe(state.world, r.id)) return 'recipe_not_learned';
+      const n = Math.max(1, Math.min(BATCH_MAX, Math.floor(cmd.count ?? 1)));
+      if (Object.entries(r.needs).some(([id, k]) => (p.inventory[id] ?? 0) < k * n)) return 'missing_materials';
+      if (p.coins < r.coins * n) return 'cannot_afford';
+      const spend: Record<string, number> = {};
+      for (const [id, k] of Object.entries(r.needs)) spend[id] = k * n;
+      return roomAfter(p, spend, r.result, n) < n ? 'inventory_full' : null;
+    }
+    case 'BuyIngredient': {
+      if (!alchemistNear(state, cmd.npcId)) return 'not_at_alchemist';
+      const it = getShopItem(cmd.itemId);
+      if (!it) return 'unknown_item';
+      const n = Math.max(1, Math.min(BATCH_MAX * 2, Math.floor(cmd.count ?? 1)));
+      if (p.coins < it.price * n) return 'cannot_afford';
+      return roomFor(p, it.itemId, n) < n ? 'inventory_full' : null;
+    }
     case 'BuyBag': {
       const npc = state.npcs.find((n) => n.id === cmd.npcId && n.kind === MERCHANT_KIND);
       if (!npc || chebyshev(p.pos, npc.pos) > 1) return 'not_adjacent';
@@ -724,6 +756,12 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
 /** ¿Estás junto a Kohaku, la tallista? */
 function enchanterNear(s: GameState, npcId: string): boolean {
   const n = s.npcs.find((x) => x.id === npcId && x.kind === ENCHANTER_KIND);
+  return !!n && chebyshev(s.player.pos, n.pos) <= 1;
+}
+
+/** ¿Estás junto a Ginjirō, el boticario? */
+function alchemistNear(s: GameState, npcId: string): boolean {
+  const n = s.npcs.find((x) => x.id === npcId && x.kind === ALCHEMIST_KIND);
   return !!n && chebyshev(s.player.pos, n.pos) <= 1;
 }
 
@@ -1840,12 +1878,15 @@ function dropEnemyLoot(ctx: Ctx, e: Enemy): void {
   if (rng.chance(c.chance)) placeDrop(s, e.pos, 'moneda', rng.int(c.min, c.max) + (s.floor - 1) * c.perFloor);
   // Material común del tramo (solo con mundo: en el modo lineal no hay forja de recetas) y nunca de lo que invoca un jefe.
   if (s.world && !def.summoned && rng.chance(BALANCE.materials.chance)) placeDrop(s, e.pos, commonMaterialOf(tier), 1);
+  // Ingredientes de alquimia: los enemigos con afinidad dejan sobre todo su mota (las de rayo chispean, las de fuego humean...).
+  if (s.world && !def.summoned && rng.chance(BALANCE.ingredients.chance)) placeDrop(s, e.pos, rollIngredient(rng.next(), e.affinity ?? def.affinity), 1);
 }
 
 /** Tirada ponderada en una tabla de botín: sin repetir armas ya tenidas ni vestimenta peor que la puesta (si no queda nada, vale todo). */
 function rollFrom(ctx: Ctx, table: readonly LootEntry[]): LootEntry {
   const p = ctx.state.player;
-  const floorTable = lootTableFor(ctx.state.floor, table);
+  // Los ingredientes solo caen con mundo (en el modo lineal no hay botica).
+  const floorTable = lootTableFor(ctx.state.floor, table).filter((e) => e.id !== RANDOM_INGREDIENT || ctx.state.world);
   const useful = floorTable.filter((e) => {
     if (e.kind === 'weapon') return !p.weapons.includes(e.id);
     if (e.kind === 'equipment') return !p.armors.some((a) => a.split('~')[0] === e.id) && p.equipment.armor?.split('~')[0] !== e.id;
@@ -2253,6 +2294,7 @@ function collect(ctx: Ctx, rawId: string, count: number, verb: string, fixed = f
     itemId = rolled;
   } else if (rawId === RANDOM_POTION) itemId = rollArcana('potion', rand(ctx));
   else if (rawId === RANDOM_SCROLL) itemId = rollArcana('scroll', rand(ctx));
+  else if (rawId === RANDOM_INGREDIENT) itemId = rollIngredient(rand(ctx));
   else if (!fixed && !rawId.includes('~') && (getWeapon(rawId) || getEquipment(rawId))) itemId = makeGearId(rawId, rollGearMod(ctx, rawId));
   ctx.events.push({ type: 'ItemPickedUp', itemId, count });
   if (itemId === 'moneda') {
@@ -2976,6 +3018,37 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       inc(p.inventory, r.result, n);
       ctx.events.push({ type: 'ThrowablesImbued', itemId: r.result, count: n });
       say(ctx, `Kohaku imbuye ${n} ${n === 1 ? 'arrojadiza' : 'arrojadizas'}: ${n}× ${itemName(r.result, s)}.`);
+      return;
+    }
+    case 'LearnRecipe': {
+      const r = getAlchemyRecipe(cmd.recipeId) as NonNullable<ReturnType<typeof getAlchemyRecipe>>;
+      const w = s.world as WorldState;
+      for (const [id, n] of Object.entries(r.learn.deliver ?? {})) dec(p.inventory, id, n);
+      p.coins -= r.learn.coins ?? 0;
+      w.recipes = [...(w.recipes ?? []), r.id];
+      if (!p.known.includes(r.result)) p.known.push(r.result);
+      ctx.events.push({ type: 'RecipeLearned', recipeId: r.id });
+      say(ctx, `Ginjirō te enseña a preparar ${getArcana(r.result)?.name ?? r.result}. ${r.line}`);
+      return;
+    }
+    case 'Brew': {
+      const r = getAlchemyRecipe(cmd.recipeId) as NonNullable<ReturnType<typeof getAlchemyRecipe>>;
+      const n = Math.max(1, Math.min(BATCH_MAX, Math.floor(cmd.count ?? 1)));
+      p.coins -= r.coins * n;
+      for (const [id, k] of Object.entries(r.needs)) dec(p.inventory, id, k * n);
+      inc(p.inventory, r.result, n);
+      if (!p.known.includes(r.result)) p.known.push(r.result);
+      ctx.events.push({ type: 'Brewed', itemId: r.result, count: n });
+      say(ctx, `Preparas ${n > 1 ? `${n} × ` : ''}${getArcana(r.result)?.name ?? r.result}${r.coins > 0 ? ` (${r.coins * n} monedas)` : ''}.`);
+      return;
+    }
+    case 'BuyIngredient': {
+      const it = getShopItem(cmd.itemId) as NonNullable<ReturnType<typeof getShopItem>>;
+      const n = Math.max(1, Math.min(BATCH_MAX * 2, Math.floor(cmd.count ?? 1)));
+      p.coins -= it.price * n;
+      inc(p.inventory, it.itemId, n);
+      ctx.events.push({ type: 'IngredientBought', itemId: it.itemId, count: n, price: it.price * n });
+      say(ctx, `Compras ${n > 1 ? `${n} × ` : ''}${itemName(it.itemId, s)} (${it.price * n} monedas).`);
       return;
     }
     case 'BuyBag': {
@@ -4408,7 +4481,7 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
       if (!(def.reusable && state.seenDialogues.includes(id))) events.push({ type: 'Dialogue', id });
       return { ok: true, state, events };
     }
-    if (npc?.kind === FORGE_KIND || npc?.kind === MERCHANT_KIND || npc?.kind === ENCHANTER_KIND || npc?.kind === VILLAGE_NPCS.baul) return { ok: true, state, events: [{ type: 'NpcTalked', npcId: npc.id }] };
+    if (npc?.kind === FORGE_KIND || npc?.kind === MERCHANT_KIND || npc?.kind === ENCHANTER_KIND || npc?.kind === ALCHEMIST_KIND || npc?.kind === VILLAGE_NPCS.baul) return { ok: true, state, events: [{ type: 'NpcTalked', npcId: npc.id }] };
   }
 
   const ctx: Ctx = { state: structuredClone(state), events: [] };

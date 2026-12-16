@@ -1245,6 +1245,127 @@ function fusionIcon(ctx: Ctx, a: string, b: string): void {
   ctx.restore();
 }
 
+/** Iconos de ingredientes de alquimia (Hito 9.3): cada uno con su silueta; las motas son un polvo brillante del color de su afinidad. */
+function ingredientIcon(ctx: Ctx, slug: string, c0: string, c1: string): void {
+  if (slug === 'frasco') {
+    roundRectPath(ctx, -0.1, -0.46, 0.2, 0.14, 0.04);
+    ctx.fillStyle = '#8a6a44';
+    ctx.fill();
+    outline(ctx, 0.04);
+    ctx.beginPath();
+    ctx.moveTo(-0.08, -0.34);
+    ctx.lineTo(-0.08, -0.18);
+    ctx.bezierCurveTo(-0.36, -0.02, -0.34, 0.4, 0, 0.42);
+    ctx.bezierCurveTo(0.34, 0.4, 0.36, -0.02, 0.08, -0.18);
+    ctx.lineTo(0.08, -0.34);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(210,235,255,0.45)';
+    ctx.fill();
+    outline(ctx, 0.045);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ellipse(ctx, -0.12, 0.08, 0.03, 0.12, 0.3);
+    ctx.fill();
+    return;
+  }
+  if (slug === 'papiro') {
+    roundRectPath(ctx, -0.3, -0.36, 0.6, 0.72, 0.05);
+    ctx.fillStyle = vGrad(ctx, -0.36, 0.36, c0, c1);
+    ctx.fill();
+    outline(ctx, 0.045);
+    ctx.fillStyle = 'rgba(90,60,30,0.5)';
+    for (const y of [-0.2, -0.06, 0.08, 0.22]) ctx.fillRect(-0.2, y, 0.4, 0.035);
+    return;
+  }
+  if (slug === 'tinta') {
+    ctx.beginPath();
+    ctx.moveTo(-0.3, -0.04);
+    ctx.bezierCurveTo(-0.34, 0.36, -0.2, 0.44, 0, 0.44);
+    ctx.bezierCurveTo(0.2, 0.44, 0.34, 0.36, 0.3, -0.04);
+    ctx.closePath();
+    ctx.fillStyle = vGrad(ctx, -0.04, 0.44, '#4a3a70', c1);
+    ctx.fill();
+    outline(ctx, 0.045);
+    ellipse(ctx, 0, -0.04, 0.3, 0.1, 0);
+    ctx.fillStyle = '#9a8ac0';
+    ctx.fill();
+    outline(ctx, 0.04);
+    ellipse(ctx, 0, -0.05, 0.2, 0.05, 0);
+    ctx.fillStyle = '#0c0818';
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ellipse(ctx, -0.16, 0.22, 0.03, 0.09, 0.3);
+    ctx.fill();
+    return;
+  }
+  if (slug === 'hierba_vital') {
+    for (const [dx, rot] of [[-0.18, -0.5], [0, 0], [0.18, 0.5]] as const) {
+      ctx.save();
+      ctx.translate(dx, 0.08);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.moveTo(0, 0.34);
+      ctx.bezierCurveTo(-0.26, 0.04, -0.16, -0.34, 0, -0.42);
+      ctx.bezierCurveTo(0.16, -0.34, 0.26, 0.04, 0, 0.34);
+      ctx.closePath();
+      ctx.fillStyle = vGrad(ctx, -0.42, 0.34, c0, c1);
+      ctx.fill();
+      outline(ctx, 0.04);
+      ctx.restore();
+    }
+    return;
+  }
+  if (slug === 'raiz_amarga') {
+    ctx.beginPath();
+    ctx.moveTo(-0.14, -0.36);
+    ctx.bezierCurveTo(0.2, -0.2, 0.14, 0.12, 0.02, 0.2);
+    ctx.bezierCurveTo(-0.02, 0.36, 0.1, 0.4, 0.2, 0.44);
+    ctx.bezierCurveTo(-0.1, 0.46, -0.3, 0.3, -0.2, 0.1);
+    ctx.bezierCurveTo(-0.34, -0.1, -0.3, -0.26, -0.14, -0.36);
+    ctx.closePath();
+    ctx.fillStyle = vGrad(ctx, -0.36, 0.44, c0, c1);
+    ctx.fill();
+    outline(ctx, 0.045);
+    ctx.fillStyle = '#6ad06a';
+    ellipse(ctx, -0.12, -0.4, 0.1, 0.05, -0.5);
+    ctx.fill();
+    return;
+  }
+  if (slug === 'hongo_de_niebla') {
+    roundRectPath(ctx, -0.1, 0, 0.2, 0.4, 0.06);
+    ctx.fillStyle = '#e8e4f0';
+    ctx.fill();
+    outline(ctx, 0.04);
+    ctx.beginPath();
+    ctx.moveTo(-0.42, 0.04);
+    ctx.bezierCurveTo(-0.4, -0.4, 0.4, -0.4, 0.42, 0.04);
+    ctx.closePath();
+    ctx.fillStyle = vGrad(ctx, -0.34, 0.04, c0, c1);
+    ctx.fill();
+    outline(ctx, 0.05);
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    for (const [x, y, r] of [[-0.18, -0.14, 0.05], [0.05, -0.22, 0.04], [0.2, -0.08, 0.04]] as const) {
+      circle(ctx, x, y, r);
+      ctx.fill();
+    }
+    return;
+  }
+  // Motas: un grano que brilla con una aureola y unos puntitos alrededor.
+  ctx.fillStyle = radial(ctx, 0, 0, 0.04, 0.5, c0, 'rgba(0,0,0,0)');
+  circle(ctx, 0, 0, 0.5);
+  ctx.globalAlpha *= 0.55;
+  ctx.fill();
+  ctx.globalAlpha /= 0.55;
+  circle(ctx, 0, 0.02, 0.2);
+  ctx.fillStyle = radial(ctx, -0.05, -0.05, 0.02, 0.22, '#ffffff', c0);
+  ctx.fill();
+  outline(ctx, 0.035);
+  ctx.fillStyle = c0;
+  for (const [x, y, r] of [[-0.3, -0.24, 0.05], [0.3, -0.14, 0.04], [0.22, 0.3, 0.05], [-0.26, 0.28, 0.035]] as const) {
+    circle(ctx, x, y, r);
+    ctx.fill();
+  }
+}
+
 /** Resuelve ids dinámicos: equipo con modificador, pociones/pergaminos y sus aspectos («look:Poción ámbar»). */
 function resolveIcon(id: string): ((ctx: Ctx) => void) | undefined {
   if (Object.hasOwn(ICONS, id)) return ICONS[id];
@@ -1253,6 +1374,7 @@ function resolveIcon(id: string): ((ctx: Ctx) => void) | undefined {
   const material = /^(mat|cri|ing):/.test(id) ? getMaterial(id) : undefined;
   if (material) {
     const [c0, c1] = material.look;
+    if (id.startsWith('ing:')) return (c) => ingredientIcon(c, id.slice(4), c0, c1);
     return (c) => (material.core ? ecoEssence(c, c0, c1) : relicShard(c, c0, c1));
   }
   const imbued = getThrowable(id);
@@ -1352,6 +1474,7 @@ const ICONS: Record<string, (ctx: Ctx) => void> = {
   carrete_roto: brokenSpool,
   mercader: mercantile,
   encantadora_aldea: (c) => relicShard(c, '#e4d6ff', '#5a4ab0'),
+  boticario_aldea: (c) => vial(c, '#6ad06a', '#d8ffb0'),
 };
 
 export const hasIcon = (id: string): boolean => resolveIcon(id) !== undefined;
