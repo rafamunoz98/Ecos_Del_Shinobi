@@ -594,6 +594,25 @@ button.use {
   border-color: #7a64e0;
 }
 
+button.use.ghost {
+  margin-top: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: transparent;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+button.use.ghost:hover:not(:disabled) {
+  color: var(--text, #f1ecff);
+  border-color: #7a64e0;
+}
+
+.drop-row {
+  display: flex;
+  gap: 6px;
+}
+
 button.use:disabled {
   background: var(--panel2);
   border-color: var(--line);

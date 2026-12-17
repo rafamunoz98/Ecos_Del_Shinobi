@@ -3,6 +3,7 @@ import { getMaterial } from '../content/crafting';
 import type { GameState, Npc } from '../core/types';
 import { iconDataUrl } from '../presentation/art/icons';
 import { slotBar } from './slots';
+import { workshopView } from '../core/engine';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -88,7 +89,7 @@ export class AlchemyBox {
     const panel = h('div', 'choice-panel');
     const head = h('div', 'choice-head');
     const t = h('div');
-    t.append(h('b', undefined, ALCHEMIST_NAME), h('span', 'muted', 'Prepara pociones y pergaminos con hierbas y motas, y te enseña recetas a cambio de encargos, ingredientes o monedas.'));
+    t.append(h('b', undefined, ALCHEMIST_NAME), h('span', 'muted', 'Prepara pociones y pergaminos con hierbas y motas, y te enseña recetas a cambio de encargos, ingredientes o monedas. Usa también lo que guardas en el baúl.'));
     const close = h('button', 'close', '✕');
     close.type = 'button';
     close.addEventListener('click', () => this.close());
@@ -121,7 +122,7 @@ export class AlchemyBox {
   }
 
   private brew(s: GameState, npcId: string): HTMLElement {
-    const p = s.player;
+    const p = workshopView(s);
     const list = h('div', 'choice-list');
     list.append(slotBar(p));
     const mine = ALCHEMY_RECIPES.filter((r) => knowsRecipe(s.world, r.id));
@@ -157,7 +158,7 @@ export class AlchemyBox {
   }
 
   private learn(s: GameState, npcId: string): HTMLElement {
-    const p = s.player;
+    const p = workshopView(s);
     const list = h('div', 'choice-list');
     list.append(h('div', 'muted', 'Cada receta se aprende una vez por expedición. Lo que Ginjirō pide se gasta (los encargos y las zonas, no).'));
     // Primero las que ya puedes aprender, luego el resto.
@@ -187,7 +188,7 @@ export class AlchemyBox {
   }
 
   private provisions(s: GameState, npcId: string): HTMLElement {
-    const p = s.player;
+    const p = workshopView(s);
     const list = h('div', 'choice-list');
     list.append(slotBar(p));
     for (const it of ALCHEMY_SHOP) {

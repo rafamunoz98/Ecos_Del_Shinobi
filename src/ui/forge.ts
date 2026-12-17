@@ -6,7 +6,7 @@ import { isCursedGear } from '../content/enchants';
 import { gearLabel, iconIdFor } from '../content/names';
 import { RECIPES, getMaterial, recipeBase, tierOfFloor, type RecipeDef } from '../content/crafting';
 import { getZone } from '../content/world';
-import { upgradeQuote, validateCommand } from '../core/engine';
+import { upgradeQuote, validateCommand, workshopView } from '../core/engine';
 import type { GameState } from '../core/types';
 import { iconDataUrl } from '../presentation/art/icons';
 
@@ -89,11 +89,12 @@ export class ForgeBox {
 
   /** Recetas visibles: las de los tramos alcanzados (y el siguiente) y las de Eco cuya esencia ya tienes. */
   private craftList(s: GameState): HTMLElement {
-    const p = s.player;
+    const p = workshopView(s);
     const w = s.world;
     const reached = Math.max(1, ...(w?.unlocked ?? []).filter((id) => !getZone(id)?.optional).map((id) => tierOfFloor(getZone(id)?.first ?? 1))) + 1;
     const visible = RECIPES.filter((r) => (r.relic ? p.relics.includes(r.relic) : r.tier <= reached));
     const list = h('div', 'choice-list');
+    if (s.floor === 0) list.append(h('div', 'muted', 'Cuenta también los materiales que guardas en el baúl de la aldea.'));
     const mats = Object.entries(p.inventory).filter(([id, n]) => n > 0 && getMaterial(id));
     list.append(h('div', 'forge-sub', mats.length > 0 ? `Materiales: ${mats.map(([id, n]) => `${getMaterial(id)?.name} ×${n}`).join(' · ')}` : 'Aún no llevas materiales: los sueltan los enemigos de cada zona y sus jefes.'));
     if (visible.length === 0) list.append(h('div', 'muted', 'Sin recetas por ahora.'));

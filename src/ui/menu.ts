@@ -37,6 +37,8 @@ export interface MenuActions {
   cast(slot: number): void;
   useItem(itemId: string): void;
   throwItem(itemId: string): void;
+  /** Tira al suelo `count` unidades (todas si se omite) de un objeto de la mochila, o una pieza de equipo que no llevas puesta. */
+  dropItem(itemId: string, count?: number): void;
   equipWeapon(weaponId: string): void;
   equipArmor(armorId: string): void;
   equipTrinket(trinketId: string): void;
@@ -441,6 +443,28 @@ export class Menu {
     return out;
   }
 
+  /** Botones «Tirar» de una tarjeta: de uno en uno o, si hay varias, todas. En la aldea no se pueden tirar cosas (se guardan en el baúl). */
+  private dropButtons(c: HTMLElement, s: GameState, id: string, n = 1): void {
+    const atVillage = s.floor === 0;
+    const row = h('div', 'drop-row');
+    const mk = (label: string, count: number): void => {
+      const b = h('button', 'use ghost', label);
+      b.type = 'button';
+      b.disabled = atVillage;
+      b.title = atVillage ? 'En la aldea no se puede tirar nada: usa el baúl.' : 'Se queda en el suelo; písalo de nuevo para recogerlo (gasta un turno).';
+      b.addEventListener('click', () => {
+        this.close();
+        this.actions.dropItem(id, count);
+      });
+      row.append(b);
+    };
+    if (n > 1) {
+      mk('Tirar 1', 1);
+      mk(`Tirar las ${n}`, n);
+    } else mk('Tirar', 1);
+    c.append(row);
+  }
+
   private objetos(s: GameState): HTMLElement[] {
     const p = s.player;
     const out: HTMLElement[] = [slotBar(p), h('div', 'muted', 'Cada tipo de objeto ocupa huecos (una pila por hueco). Las bandoleras y bolsas de la aldea añaden huecos para un tipo concreto; lo que no cabe se queda en el suelo.')];
@@ -491,6 +515,7 @@ export class Menu {
           });
           c.append(tb);
         }
+        this.dropButtons(c, s, id, n);
         cons.append(c);
       }
       out.push(cons);
@@ -516,6 +541,7 @@ export class Menu {
         t.append(h('b', undefined, def.name), h('span', undefined, `×${p.inventory[id] ?? 0} · ${slotNote(id, p.inventory[id] ?? 0)}`));
         top.append(icon(id, 52), t);
         c.append(top, h('p', undefined, def.description));
+        this.dropButtons(c, s, id, p.inventory[id] ?? 0);
         mg.append(c);
       }
       out.push(mg);
@@ -546,6 +572,7 @@ export class Menu {
         this.actions.throwItem(def.id);
       });
       c.append(b);
+      if (n > 0) this.dropButtons(c, s, def.id, n);
       thr.append(c);
     }
     out.push(thr);
@@ -654,6 +681,7 @@ export class Menu {
         this.actions.equipWeapon(id);
       });
       c.append(b);
+      if (!on) this.dropButtons(c, s, id);
       grid.append(c);
     }
     out.push(grid);
@@ -687,6 +715,7 @@ export class Menu {
         this.actions.equipArmor(id);
       });
       c.append(b);
+      if (!on) this.dropButtons(c, s, id);
       agrid.append(c);
     }
     out.push(agrid);
@@ -719,10 +748,11 @@ export class Menu {
         else this.actions.equipTrinket(id);
       });
       c.append(b);
+      if (!on) this.dropButtons(c, s, id);
       jgrid.append(c);
     }
     out.push(jgrid);
-    out.push(h('div', 'muted', 'Las mesas de forja mejoran las armas con monedas o esquirlas y purifican lo maldito. El mercader que aparece tras cada jefe vende equipo ya identificado.'));
+    out.push(h('div', 'muted', 'La mesa de forja de la aldea mejora las armas con monedas o esquirlas, fabrica equipo con materiales y purifica lo maldito. El mercader que aparece tras cada jefe vende equipo ya identificado.'));
     return out;
   }
 }

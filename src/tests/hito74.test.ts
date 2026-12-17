@@ -368,7 +368,7 @@ describe('Hito 7.4: liberar (Jūrō)', () => {
     const r = choose(s, kind, 'liberar');
     expect(heroes(r.state)).toEqual(['ascua']);
     expect(r.state.npcs.some((n) => n.kind === kind)).toBe(false);
-    expect(r.state.companion).toBeNull(); // no se une en el acto: lo eliges en la posada
+    expect(r.state.companion?.hero).toBe('ascua'); // Hito 9.6: reclutado en plena misión, y sin compañero, se une en el acto
   });
 });
 
@@ -462,10 +462,14 @@ describe('Hito 7.4: de punta a punta', () => {
     let s = visit(6, 'vendaval', 'umbral', 3);
     s = choose(s, recruitKind('marea'), 'charla_3').state;
     expect(s.world?.heroes).toEqual(['marea']);
+    expect(s.companion?.hero).toBe('marea'); // Hito 9.6: se une en el acto
     // Vuelve a la aldea (como al completar o caer): conserva lo conseguido.
     s = applyDebug(s, { kind: 'goto', zone: null }).state;
     expect(npcOfKind(s, VILLAGE_NPCS.posada).offer?.[0]).toBe(companionOptionId('marea'));
     expect(npcOfKind(s, VILLAGE_NPCS.posada).offer).not.toContain(rumorOptionId('marea'));
+    // En la posada se la puede despedir y volver a llamar.
+    s = choose(s, VILLAGE_NPCS.posada, COMPANION_NONE).state;
+    expect(s.companion).toBeNull();
     const r = choose(s, VILLAGE_NPCS.posada, companionOptionId('marea'));
     expect(r.state.companion?.hero).toBe('marea');
   });

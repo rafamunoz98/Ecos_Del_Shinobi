@@ -3,7 +3,8 @@ import { getEquipment } from '../content/items';
 import { iconIdFor, itemName } from '../content/names';
 import { getTrinket } from '../content/trinkets';
 import { getWeapon } from '../content/weapons';
-import type { GameState, PendingPick } from '../core/types';
+import { heroFor } from '../content/heroes';
+import type { GameState, HeroId, PendingPick } from '../core/types';
 import { iconDataUrl } from '../presentation/art/icons';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -50,7 +51,8 @@ export class PickBox {
       if (this.isOpen) this.close();
       return;
     }
-    if (!this.pick || this.pick.options.join('|') !== p.options.join('|')) {
+    const key = (x: PendingPick): string => `${x.kind}:${x.kind === 'recruit' ? x.hero : ''}:${x.options.join('|')}`;
+    if (!this.pick || key(this.pick) !== key(p)) {
       this.pick = p;
       this.state = state;
       this.render();
@@ -76,10 +78,44 @@ export class PickBox {
     this.onChoose(id);
   }
 
+  /** Un shinobi recién reclutado quiere acompañarte y ya llevas compañero. */
+  private renderRecruit(hero: HeroId, s: GameState): void {
+    const mate = s.companion ? heroFor(s.companion.hero) : null;
+    const next = heroFor(hero);
+    const panel = h('div', 'choice-panel');
+    const head = h('div', 'choice-head');
+    const t = h('div');
+    t.append(h('b', undefined, `${next.name} quiere unirse a ti`), h('span', 'muted', `${next.epithet}. Solo puedes llevar a un compañero.`));
+    head.append(t);
+    panel.append(head);
+    const list = h('div', 'choice-list');
+    const opts: [string, string, string][] = [
+      ['replace', mate ? `Que venga ${next.name} y se vaya ${mate.name}` : `Que venga ${next.name}`, mate ? `${mate.name} vuelve a la aldea y deja todo lo que llevaba en el baúl.` : ''],
+      ['wait', mate ? `Seguir con ${mate.name}` : 'Que espere en la posada', `${next.name} te esperará en la posada de Hotaru: podrás elegirlo allí cuando quieras.`],
+    ];
+    opts.forEach(([id, label, note], i) => {
+      const b = h('button', 'choice-opt');
+      b.type = 'button';
+      b.append(h('kbd', undefined, String(i + 1)));
+      const txt = h('span', 'txt');
+      txt.append(h('b', undefined, label), h('i', undefined, note));
+      b.append(txt);
+      b.addEventListener('click', () => this.choose(id));
+      list.append(b);
+    });
+    panel.append(list, h('div', 'menu-foot', '1-2 o clic'));
+    this.root.replaceChildren(panel);
+    this.root.hidden = false;
+  }
+
   private render(): void {
     const pick = this.pick;
     const s = this.state;
     if (!pick || !s) return;
+    if (pick.kind === 'recruit') {
+      this.renderRecruit(pick.hero, s);
+      return;
+    }
     const panel = h('div', 'choice-panel');
     const head = h('div', 'choice-head');
     const t = h('div');

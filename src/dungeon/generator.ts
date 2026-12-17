@@ -38,9 +38,9 @@ export const CHALLENGE_ITEM: Record<Challenge, string> = {
 /** Identificador de la mesa de forja entre los PNJ. */
 export const FORGE_KIND = 'mesa_forja';
 
-/** Sectores con mesa de forja: los de siempre y, en la campaña larga, uno de cada cuatro desde el 14 (sin contar las arenas de jefe). */
+/** Sectores de mazmorra con mesa de forja. Desde el Hito 9.6 ninguno: la forja, el taller y la botica están en la aldea (el baúl también). */
 export function isForgeFloor(floor: number): boolean {
-  return (BALANCE.forgeFloors as readonly number[]).includes(floor) || (floor >= 14 && (floor - 14) % 4 === 0);
+  return (BALANCE.forgeFloors as readonly number[]).includes(floor);
 }
 
 export interface GeneratedLevel {
@@ -86,6 +86,8 @@ export interface LevelParams {
   arena?: boolean;
   /** Jefe del sector (por defecto, el de `BOSS_BY_FLOOR`). */
   bossId?: string;
+  /** Zona natural (bosque, raíces, marea, cumbre): la salida siempre es un hueco en la pared, nunca una escalera en medio de la sala. */
+  wallExit?: boolean;
   /** Sectores que son arena de jefe: delimitan las «fases» para los objetos garantizados (por defecto, los del modo lineal). */
   bossFloors?: readonly number[];
 }
@@ -161,6 +163,17 @@ export function exitNiche(map: GameMap, r: Room): Vec | null {
 
 const center = (r: Room): Vec => ({ x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) });
 
+/**
+ * Casillas del interior de una sala (sin su anillo exterior, así que nunca pegadas a una pared ni a la boca de un pasillo), de la más cercana
+ * al centro a la más lejana. Los cofres y demás bultos van ahí: centrados y sin estorbar el paso. El orden entre empates sale del generador.
+ */
+export function innerCells(r: Room, rng: Rng): Vec[] {
+  const out: Vec[] = [];
+  for (let y = r.y + 1; y <= r.y + r.h - 2; y++) for (let x = r.x + 1; x <= r.x + r.w - 2; x++) out.push({ x, y });
+  const c = center(r);
+  return rng.shuffle(out).sort((a, b) => Math.max(Math.abs(a.x - c.x), Math.abs(a.y - c.y)) - Math.max(Math.abs(b.x - c.x), Math.abs(b.y - c.y)));
+}
+
 /** Dos salas "se tocan" si les falta al menos una casilla de pared entre ellas. */
 const touches = (a: Room, b: Room): boolean =>
   a.x - 1 < b.x + b.w && a.x + a.w + 1 > b.x && a.y - 1 < b.y + b.h && a.y + a.h + 1 > b.y;
@@ -220,7 +233,7 @@ function carveCorridor(tiles: TerrainKind[], width: number, a: Vec, b: Vec, hori
   }
 }
 
-function buildLevel(rng: Rng, width: number, height: number, floor: number, withBoss: boolean, guaranteeHeal: boolean, extra: Rng, guaranteeStrength: boolean, wantSecret: boolean, bossId?: string): GeneratedLevel | null {
+function buildLevel(rng: Rng, width: number, height: number, floor: number, withBoss: boolean, guaranteeHeal: boolean, extra: Rng, guaranteeStrength: boolean, wantSecret: boolean, bossId?: string, wallExit = false): GeneratedLevel | null {
   const tiles: TerrainKind[] = new Array<TerrainKind>(width * height).fill('wall');
   const rooms: Room[] = [];
 
@@ -294,8 +307,11 @@ function buildLevel(rng: Rng, width: number, height: number, floor: number, with
   if (exitRoom < 0) return null;
   // La salida suele tallarse en la pared norte de su sala (un nicho: arco, puerta de árboles, cueva...), y otras veces es una escalera
   // en medio de la sala (`EXIT_IN_WALL_CHANCE`). La arena de un jefe siempre tiene el nicho. Si no cabe un nicho limpio, queda en el centro.
-  const wantNiche = rng.chance(EXIT_IN_WALL_CHANCE) || withBoss;
-  const exit = (wantNiche ? exitNiche(map, rooms[exitRoom]) : null) ?? center(rooms[exitRoom]);
+  const nicheRoll = rng.chance(EXIT_IN_WALL_CHANCE); // siempre se consume: el resto del mapa no cambia según la zona
+  const wantNiche = nicheRoll || withBoss || wallExit;
+  const niche = wantNiche ? exitNiche(map, rooms[exitRoom]) : null;
+  if (wallExit && !niche) return null; // en un bosque no se acepta una escalera en medio de la sala: otro intento
+  const exit = niche ?? center(rooms[exitRoom]);
   tiles[idx(map, exit)] = 'exit';
 
   const used = new Set<number>([idx(map, playerStart), idx(map, exit)]);
@@ -336,8 +352,7 @@ function buildLevel(rng: Rng, width: number, height: number, floor: number, with
   const chestCells = new Set<number>();
   const floorCount = tiles.filter((t) => t !== 'wall').length;
   const tryPlaceChest = (room: Room): boolean => {
-    for (let t = 0; t < 20; t++) {
-      const c = randomCell(room);
+    for (const c of innerCells(room, rng)) {
       const i = idx(map, c);
       if (used.has(i)) continue;
       const trial = new Set(chestCells).add(i);
@@ -441,8 +456,7 @@ function buildLevel(rng: Rng, width: number, height: number, floor: number, with
   // 8. Forja, cofre lacado, cámara sellada con sus llaves y objetos sueltos (al final: no alteran lo anterior).
   const solid = new Set<number>([...chestCells, ...npcs.map((n) => idx(map, n.pos))]);
   const placeSolid = (room: Room, minFromStart: number): Vec | null => {
-    for (let t = 0; t < 40; t++) {
-      const c = randomCell(room);
+    for (const c of innerCells(room, rng)) {
       const i = idx(map, c);
       if (used.has(i) || tiles[i] !== 'floor' || manhattan(c, playerStart) < minFromStart) continue;
       const trial = new Set(solid).add(i);
@@ -904,7 +918,7 @@ export function generateLevel(params: LevelParams): GeneratedLevel {
     const heal = healFloorOfPhase(params.seed, params.floor, bf) === params.floor && plain;
     const strength = strengthFloorOfPhase(params.seed, params.floor, bf) === params.floor && plain;
     const secret = hasSecretFloor(params.seed, params.floor, bf) && plain;
-    const level = buildLevel(new Rng(mixSeed(params.seed, params.floor, attempt)), width, height, params.floor, params.boss ?? false, heal, new Rng(mixSeed(params.seed, params.floor, attempt + 9001)), strength, secret, params.bossId);
+    const level = buildLevel(new Rng(mixSeed(params.seed, params.floor, attempt)), width, height, params.floor, params.boss ?? false, heal, new Rng(mixSeed(params.seed, params.floor, attempt + 9001)), strength, secret, params.bossId, Boolean(params.wallExit));
     if (level) {
       // Qué ofrece cada altar (3 de las 9 opciones): se sortea con su propio generador, sin tocar el resto del sector.
       const altarRng = new Rng(mixSeed(params.seed, params.floor, attempt + 9301));

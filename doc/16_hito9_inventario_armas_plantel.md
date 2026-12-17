@@ -92,9 +92,26 @@ Reglas de colocación: como mucho **dos reclutas por zona**, nunca en la arena d
 - Las **pasivas** se aplican en el motor (`core/engine.ts`): curas, multiplicadores de daño, esquiva, espinas, sello de vida, regeneración, bonos de estado y botín por baja.
 - Cada héroe tiene **tres epílogos** (según el tono del final) y arte propio: peinados nuevos (corto, coleta) y seis accesorios nuevos (cinta, barba, cicatriz, pasador, brote, pluma).
 
+## 6bis. Hito 9.6 — Ajustes tras probar el Hito 9 (2026-12-17/18)
+
+Pedido el 17-dic a las 23:50, después de jugar. Todo está en `src/`; los tests nuevos viven en `src/tests/hito96.test.ts`.
+
+- **Un enemigo por casilla.** Causa raíz: la búsqueda de caminos exime a la casilla meta del bloqueo, así que un perseguidor podía pisar a otro enemigo que esperaba justo en la última posición donde te había visto. Ahora el último paso comprueba `enemyCanEnter`.
+- **Reclutar en misión.** Quien consigues por rescate, charla, regalo, pago o duelo **se une al momento** si no llevas compañero. Si ya llevas uno, aparece la decisión *«Que venga el nuevo»* (el anterior vuelve a la aldea y deja su equipo en el baúl) o *«Seguir con el actual»* (el nuevo te espera en la posada). Es una decisión pendiente de tipo `recruit` en `state.pick` (no gasta turno, sobrevive a un guardado) y se contesta con `Pick`. Siempre queda desbloqueado en la posada.
+- **Salidas del bosque.** En las zonas «naturales» (bosque, raíces, marea, cumbre) la salida es **siempre un hueco en una pared** (puerta/arco de la zona) y nunca una baldosa suelta; el generador reintenta hasta que hay nicho. En el resto de zonas se mantiene ~65 % nicho / 35 % escalera en mitad de la sala, ahora con el brillo del color de la zona (ya no es violeta).
+- **Cofres.** Se colocan en el interior de la sala, lo más cerca posible del centro, sin tocar paredes ni bocas de pasillo: no cierran caminos.
+- **Levitación.** El protagonista flota de verdad: cuerpo elevado con vaivén lento y leve inclinación, sombra pequeña y tenue en el suelo, remolinos de aire y chispas que suben bajo los pies, entrada y salida suaves; parpadea en el último turno.
+- **Mesas de forja.** Fuera de la aldea ya no hay mesas de forja en las misiones (`forgeFloors` vacío); la forja de la aldea sigue.
+- **Sigilo.** Es golpe furtivo cualquier ataque a un enemigo que **no te ha visto** en su último turno (esperar tras una puerta, un matorral, una esquina o un objeto que corta la visión), aunque venga siguiendo tu rastro. Se pierde en cuanto te ve.
+- **Tirar objetos.** Orden `Drop`: desde Objetos y Equipo, botones «Tirar 1 / Tirar las N». Gasta un turno, no se puede en la aldea ni sobre un precipicio, ni con monedas, esquirlas o llaves, ni con el equipo puesto. Lo tirado queda en la casilla; se recoge pisándola de nuevo.
+- **Taller con el baúl.** La mesa de forja, Kohaku (cristales, encantar, imbuir) y Ginjirō (aprender y preparar) cuentan también lo que guardas en el baúl de la aldea (primero la mochila y después el baúl). Fuera de la aldea el baúl no cuenta.
+- **Enemigos más temibles.** Uniforme común a todos los shinobi enemigos, de diseño propio: capa oscura de cuello alto con el bajo desgarrado, paneles delanteros con ribete, hombreras con púa y la **campana hueca** del Círculo bordada en el pecho; ceño fruncido y, en los fuertes y jefes, ojos brillantes del color de su aura. Más aura: resplandor de ras de suelo, remolinos y chispas que suben, y las auras elementales suben de intensidad (shinobi 0,95; resto 0,75).
+
+**Pruebas:** 760 (Vitest, 47 archivos); `hito96` tiene 24. Comprobado a mano en Chromium: pregunta de sustitución del compañero (teclas y clic), botones de tirar, levitación, salida en pared del bosque y hoja de uniformes, sin errores de consola.
+
 ## 7. Pruebas
 
-736 pruebas (Vitest, 46 archivos). Bloques del Hito 9: `hito90` (potenciadores, cámaras ocultas, salidas), `hito91` (huecos, bolsas, venta), `hito92` (efectos, resonancia, Kohaku, legendarias), `hito93` (alquimia) y `hito94` (37 pruebas: plantel, kits, pasivas, reclutas, desbloqueo persistente, migración y eco antiguo). Verificado a mano en Chromium: pantalla de selección con dos héroes y doce siluetas, selección por teclado, reclutamiento de Sōjirō (regalo de hierbas) y duelo contra Gōdai, sin errores de consola.
+736 pruebas al cerrar el 9.5 (760 tras el 9.6; ver 6bis). Bloques del Hito 9: `hito90` (potenciadores, cámaras ocultas, salidas), `hito91` (huecos, bolsas, venta), `hito92` (efectos, resonancia, Kohaku, legendarias), `hito93` (alquimia) y `hito94` (37 pruebas: plantel, kits, pasivas, reclutas, desbloqueo persistente, migración y eco antiguo). Verificado a mano en Chromium: pantalla de selección con dos héroes y doce siluetas, selección por teclado, reclutamiento de Sōjirō (regalo de hierbas) y duelo contra Gōdai, sin errores de consola.
 
 ## 8. Lo que falta (a fecha de 2026-12-17)
 

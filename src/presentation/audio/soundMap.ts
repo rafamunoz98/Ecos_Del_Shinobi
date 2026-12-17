@@ -61,6 +61,8 @@ function cueFor(ev: GameEvent): Cue | null {
       return 'potion';
     case 'ItemThrown':
       return 'throw';
+    case 'ItemDropped':
+      return 'pickup';
     case 'ItemPickedUp':
     case 'NoteFound':
       return 'pickup';

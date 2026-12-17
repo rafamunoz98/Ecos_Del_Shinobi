@@ -117,10 +117,8 @@ describe('Hito 8.3: catálogo de equipo', () => {
     expect(deep.has('anillo_de_corteza')).toBe(false);
   });
 
-  it('hay mesa de forja cada cuatro sectores desde el 14, y nunca en una arena de jefe', () => {
-    expect(isForgeFloor(14)).toBe(true);
-    expect(isForgeFloor(18)).toBe(true);
-    expect(isForgeFloor(15)).toBe(false);
+  it('ya no hay mesas de forja en la mazmorra (desde el Hito 9.6 la forja solo está en la aldea)', () => {
+    for (let floor = 1; floor <= 76; floor++) expect(isForgeFloor(floor)).toBe(false);
     for (const z of MAIN_ZONES) expect(isForgeFloor(z.last)).toBe(false);
   });
 });

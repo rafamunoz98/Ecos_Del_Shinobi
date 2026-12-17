@@ -328,7 +328,7 @@ describe('generación con jefe, eventos y lore', () => {
       const l1 = generateLevel({ seed, floor: 1 });
       const l2 = generateLevel({ seed, floor: 2 });
       expect(l1.npcs.map((n) => n.kind)).toEqual([]);
-      expect(l2.npcs.map((n) => n.kind)).toEqual(['mesa_forja']);
+      expect(l2.npcs.map((n) => n.kind)).toEqual([]); // sin mesas de forja en la mazmorra desde el Hito 9.6
       expect(generateLevel({ seed, floor: 4 }).npcs.map((n) => n.kind)).toContain('altar_eco_roto');
       expect(generateLevel({ seed, floor: 9 }).npcs.map((n) => n.kind)).toContain('maestra_sayoko');
       for (const lv of [l1, l2, generateLevel({ seed, floor: 4 }), generateLevel({ seed, floor: 9 }), generateLevel({ seed, floor: 3, boss: true })]) {

@@ -128,7 +128,7 @@ Inspirado en Pixel Dungeon: lo normal es encontrar objetos *por el suelo*; los c
 - **Monedas y esquirlas:** las monedas salen del suelo, de cámaras y de enemigos (35 %, 1–2; los ecos no sueltan nada) y de los jefes (15). Son pocas a propósito: se gastan en la forja y en la **tienda del mercader que aparece tras cada jefe**.
 
 ### 11.2 Mesas de forja **[Implementado]**
-Hay mesa de forja en los sectores 2, 3 y 5. Hablar con ella (X o caminar contra ella) es gratis y abre el menú. Cada arma cuerpo a cuerpo se mejora hasta **+3**; cada nivel da +1 de poder. El coste por nivel es de **12 / 20 / 30 monedas** o de **2 / 3 / 4 esquirlas**; mejorar gasta un turno. También **purifica** piezas malditas ya identificadas por **10 monedas**.
+**Desde el Hito 9.6 no hay mesas de forja en las misiones**: la única es la de la aldea, que además cuenta lo que guardas en el baúl (igual que Kohaku y Ginjirō). Hablar con ella (X o caminar contra ella) es gratis y abre el menú. Cada arma cuerpo a cuerpo se mejora hasta **+3**; cada nivel da +1 de poder. El coste por nivel es de **12 / 20 / 30 monedas** o de **2 / 3 / 4 esquirlas**; mejorar gasta un turno. También **purifica** piezas malditas ya identificadas por **10 monedas**.
 
 ### 11.3 Equipo sin identificar, encantamientos y maldiciones **[Implementado]**
 Las armas y vestimentas encontradas se ven como «Nombre (?)». Pueden ser corrientes, encantadas (efecto positivo) o malditas (efecto negativo y **pegadas al cuerpo** hasta purificarlas). Una pieza normal o encantada **tarda 150 rondas puestas** en identificarse (`BALANCE.identifyTurns`; el progreso se guarda por pieza y no se pierde si la cambias) y **el uso lo acorta** (§14.1); una **maldita se revela al instante al equiparla**. No se puede cambiar una ranura mientras lo puesto esté maldito; se rompe con un Sello de Purificación o en la forja. Tabla en `08_biblia_de_contenido.md` §6.2.
@@ -144,7 +144,7 @@ Las armas y vestimentas encontradas se ven como «Nombre (?)». Pueden ser corri
 |---|---|
 | Objetos por el suelo, cofres como extra | **Adoptada** |
 | Llaves y cámaras selladas, cofres con llave | **Adoptada** (llave de hierro y de laca; se pierden al bajar; con pista al entrar) |
-| Oro y herrero que mejora armas | **Adoptada** (monedas y esquirlas; forja en sectores 2, 3 y 5) |
+| Oro y herrero que mejora armas | **Adoptada** (monedas y esquirlas; forja solo en la aldea desde el Hito 9.6) |
 | Monedas que sueltan los enemigos | **Adoptada** (más escasas) |
 | Pociones y pergaminos sin identificar | **Adoptada** (con motivos ninja y una poción y un pergamino conocidos por afinidad) |
 | Equipo sin identificar, maldito o encantado | **Adoptada** |
@@ -270,7 +270,7 @@ Santuario (`checkpoint`: cura por completo, cura también al compañero y emite 
 `SCHEMA_VERSION = 16`. El estado es JSON puro; la presentación lo guarda al recibir `CheckpointSaved` y lo recupera con «Continuar» (se descarta si la versión de esquema no coincide).
 
 ### 16.7 Zonas largas y arena de jefe (Hito 7.2)
-`levels` de cada zona cuenta solo los pisos normales (Umbral 5, Raíces 6); **el piso siguiente es la arena del jefe** (`ZONE_BOSS_FLOORS`, `dungeon/arena.ts`): una antesala con una Poción de Sanación a mano, una puerta doble, un salón con seis pilares para cubrirse y la salida al fondo; sin más enemigos, cofres ni desafíos que el jefe. Al repetir una zona completada la arena no existe. El resto del juego (forjas en los pisos `forgeFloors`, Poción de Fuerza, sala oculta) se coloca por piso normal. Los números de piso siguen siendo globales: Umbral 1–5 + arena 6; Raíces 7–12 + arena 13.
+`levels` de cada zona cuenta solo los pisos normales (Umbral 5, Raíces 6); **el piso siguiente es la arena del jefe** (`ZONE_BOSS_FLOORS`, `dungeon/arena.ts`): una antesala con una Poción de Sanación a mano, una puerta doble, un salón con seis pilares para cubrirse y la salida al fondo; sin más enemigos, cofres ni desafíos que el jefe. Al repetir una zona completada la arena no existe. El resto del juego (Poción de Fuerza, sala oculta; `forgeFloors` está vacío desde el Hito 9.6) se coloca por piso normal. Los números de piso siguen siendo globales: Umbral 1–5 + arena 6; Raíces 7–12 + arena 13.
 
 ### 16.8 Cambios de reglas del 7.2
 - **Clon de Sombra** (`target: { kind: 'place', range: 5 }`): eliges una casilla libre y visible hasta a 5 casillas y el clon aparece ahí; el jugador no se mueve.
@@ -298,6 +298,7 @@ Diseño completo en `14_hito7_mundo_aldea_circulo.md` §13. Reglas del núcleo:
 - Cada héroe tiene **un encuentro fijo** (`RECRUITS` en `content/recruits.ts`) y un método: `talk` (una respuesta correcta entre tres), `duel` (acepta → su rival `rival_<héroe>` aparece alerta; vencerlo lo recluta y suelta `BALANCE.echoLoot`), `rescue` (cortar las ataduras), `gift` (3 esquirlas o 40 monedas) y `pay` (30 monedas, en la aldea tras completar el Umbral).
 - **Dónde**: `descend` pide al generador los reclutas de ese piso (`recruitsOnFloor`: nunca arena ni jefe, nunca el tuyo ni uno ya reclutado); `refreshInn` pone al visitante de la aldea (`recruitsInVillage`). Un recluta pendiente reaparece al repetir la zona.
 - El rival del duelo es `summoned` y `noLoot`: **no cuenta** para despejar el sector ni da el botín normal; sus estadísticas dependen del piso (`rivalStats`).
+- **Hito 9.6:** reclutado en plena misión, el héroe **se une como compañero al momento** si no llevabas ninguno; si ya llevas uno, se abre la decisión pendiente `recruit` (`state.pick`): *sustituir* (el anterior vuelve a la aldea y deja su equipo en el baúl) o *seguir con el actual* (el nuevo espera en la posada). Responder con `Pick` es gratis.
 - Eventos `HeroUnlocked` (aviso y, en la aldea, guardado) y `DuelStarted`. Las respuestas equivocadas de una charla gastan un turno y no desbloquean nada; no hay forma de quedarse sin reclutarlo: se puede volver a hablar, o repetir la zona.
 
 ## 20. Reglas del Hito 8 **[Implementado]**

@@ -196,6 +196,8 @@ export interface Enemy {
   aggroRange: number;
   /** Rondas de alerta que le quedan (0 = no sabe de ti). Mientras sea >0 te persigue. */
   alert: number;
+  /** Estaba alerta pero, la última vez que actuó, no te veía (iba tras tu rastro): el primer golpe que recibe es furtivo. Se borra al recibir daño o verte. */
+  unseen?: boolean;
   /** Última posición donde te vio. */
   lastSeen: Vec | null;
   /** Ya llegó a ese punto sin verte: ahora sigue tu rastro (tu posición real) mientras le dure la alerta. */
@@ -405,6 +407,8 @@ export type Command =
   | { type: 'Buy'; npcId: string; offerId: string }
   /** Vende a un mercader adyacente `count` unidades de un objeto de la mochila, o una pieza de equipo que no lleves puesta. */
   | { type: 'Sell'; npcId: string; itemId: string; count?: number }
+  /** Tira al suelo, bajo tus pies, objetos de la mochila (o una pieza de equipo que no lleves puesta). Gasta un turno. */
+  | { type: 'Drop'; itemId: string; count?: number }
   /** Compra la siguiente mejora de una bolsa en el mercader de la aldea. */
   | { type: 'BuyBag'; npcId: string; bagId: string }
   /** Talla un cristal de encantamiento con materiales (en el taller de la aldea). */
@@ -482,6 +486,7 @@ export type InvalidReason =
   | 'not_at_chest'
   | 'inventory_full'
   | 'not_sellable'
+  | 'cannot_drop'
   | 'bag_maxed'
   | 'not_at_enchanter'
   | 'not_enchantable'
@@ -563,6 +568,7 @@ export type GameEvent =
   | { type: 'MerchantAppeared'; npcId: string; pos: Vec }
   | { type: 'ItemBought'; itemId: string; price: number }
   | { type: 'ItemSold'; itemId: string; count: number; price: number }
+  | { type: 'ItemDropped'; itemId: string; count: number; pos: Vec }
   | { type: 'BagBought'; bagId: string; level: number; price: number }
   | { type: 'CrystalCrafted'; crystalId: string }
   | { type: 'WeaponEnchanted'; weaponId: string; itemId: string }
@@ -662,10 +668,10 @@ export type DebugAction =
   | { kind: 'keys' };
 
 /** Decisión que el jugador debe tomar antes de seguir: `options` son ids de objetos de su mochila o equipo. */
-export interface PendingPick {
-  kind: 'identify';
-  options: string[];
-}
+export type PendingPick =
+  | { kind: 'identify'; options: string[] }
+  /** Un shinobi recién reclutado en plena misión quiere acompañarte y ya tienes compañero: sustituirlo (`replace`) o dejar que espere en la posada (`wait`). */
+  | { kind: 'recruit'; hero: HeroId; options: string[] };
 
 export interface NewGameOptions {
   seed: number;

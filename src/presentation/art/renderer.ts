@@ -123,7 +123,7 @@ function auraOf(e: { id: string; kind: string }): { seed: number; scale: number;
   let seed = 0;
   for (let i = 0; i < e.id.length; i++) seed = (seed * 31 + e.id.charCodeAt(i)) % 9973;
   const scale = SHINOBI_STYLES[e.kind]?.scale ?? creatureScale(e.kind) ?? 1;
-  const power = def?.behavior === 'boss' ? 1 : def?.family === 'monster' ? 1 : def?.family === 'shinobi' ? 0.62 : 0.5;
+  const power = def?.behavior === 'boss' ? 1 : def?.family === 'monster' ? 1 : def?.family === 'shinobi' ? 0.95 : 0.75;
   return { seed, scale, power };
 }
 export const affinityColor = (a: Affinity | null | undefined): string => (a ? AFFINITY_COLOR[a] : '#ffffff');
@@ -168,6 +168,9 @@ export class WorldRenderer {
   private lastNow = 0;
   private scratch: HTMLCanvasElement | null = null;
   private scratchCtx: Ctx | null = null;
+  /** Levitación: cuánto flota ahora el protagonista (0..1, suavizado) y el último instante en que se actualizó. */
+  private hoverK = 0;
+  private hoverAt = 0;
   private seedMotes = false;
   private teleLabels: { x: number; y: number; text: string; urgent: boolean }[] = [];
 
@@ -938,7 +941,7 @@ export class WorldRenderer {
         const i = y * map.width + x;
         if (map.tiles[i] !== 'exit' || !s.explored[i]) continue;
         const pulse = 0.65 + 0.35 * Math.sin(now * 2.4);
-        const [gr, gg, gb] = GATE_GLOW[isWallExit(map, x, y) ? gateStyleOf(th) : 'escalera'];
+        const [gr, gg, gb] = GATE_GLOW[gateStyleOf(th)];
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = radial(ctx, x + 0.5, y + 0.5, 0.05, 1.5, `rgba(${gr},${gg},${gb},${0.5 * pulse})`, `rgba(${gr},${gg},${gb},0)`);
@@ -1037,13 +1040,21 @@ export class WorldRenderer {
       const weapon = getWeapon(s.player.equipment.weapon)?.kind;
       const px = pp.x + lg.x;
       const py = pp.y + lg.y;
+      // Levitación: el cuerpo sube y baja suavemente (entra y sale de forma gradual, no de golpe).
+      const lev = s.player.statuses.find((st) => st.id === 'levitando');
+      const dt = clamp(now - this.hoverAt, 0, 0.1);
+      this.hoverAt = now;
+      this.hoverK += ((lev ? 1 : 0) - this.hoverK) * Math.min(1, dt * 5);
+      if (!lev && this.hoverK < 0.01) this.hoverK = 0;
+      // En el último turno parpadea para avisar de que va a caer.
+      const hover = this.hoverK * (lev && lev.turns <= 1 ? 0.75 + 0.25 * Math.sin(now * 14) : 1);
       ents.push({
         y: pp.y,
         draw: () =>
           this.drawActor(ctx, px + 0.5, py + 0.5, flashOf(pd), (c) =>
             drawNinja(c, {
               t: now, walk: pp.moving ? 1 : 0, phase: now * 16, dir: pd.dir, weapon, hero: heroFor(s.player.hero),
-              protected: s.player.statuses.some((st) => st.id === 'protegido'), alpha: inBush ? 0.92 : 1,
+              protected: s.player.statuses.some((st) => st.id === 'protegido'), alpha: inBush ? 0.92 : 1, hover,
             }),
           ),
       });

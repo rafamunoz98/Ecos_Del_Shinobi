@@ -128,6 +128,7 @@ export class GameScene extends Phaser.Scene {
     cast: (slot) => this.castSlot(slot),
     useItem: (itemId) => void this.dispatch({ type: 'UseItem', itemId }),
     throwItem: (itemId) => this.startThrow(itemId),
+    dropItem: (itemId, count) => void this.dispatch({ type: 'Drop', itemId, count }),
     equipWeapon: (weaponId) => void this.dispatch({ type: 'EquipWeapon', weaponId }),
     equipArmor: (armorId) => void this.dispatch({ type: 'EquipArmor', armorId }),
     equipTrinket: (trinketId) => void this.dispatch({ type: 'EquipTrinket', trinketId }),
@@ -699,7 +700,7 @@ export class GameScene extends Phaser.Scene {
     const newlyOpen = !this.debug && joined ? unlockHeroForever(joined.hero) : false;
     this.hud.notice(
       effectivenessNotice(this.lastEvents) ??
-        (joined ? `¡${heroFor(joined.hero).name} puede acompañarte! Búscalo en la posada de la aldea.${newlyOpen ? ' Ya puedes elegirlo al empezar una expedición.' : ''}` : this.lastEvents.some((e) => e.type === 'CheckpointSaved') ? 'Partida guardada.' : ''),
+        (joined ? `¡${heroFor(joined.hero).name} ${this.state.floor > 0 ? 'quiere unirse a ti!' : 'puede acompañarte! Búscalo en la posada de la aldea.'}${newlyOpen ? ' Ya puedes elegirlo al empezar una expedición.' : ''}` : this.lastEvents.some((e) => e.type === 'CheckpointSaved') ? 'Partida guardada.' : ''),
     );
     this.world.setState(this.state, result.events as GameEvent[], now());
     this.refreshHud();

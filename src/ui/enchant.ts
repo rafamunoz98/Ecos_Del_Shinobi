@@ -7,6 +7,7 @@ import { THROWABLES, getWeapon } from '../content/weapons';
 import type { GameState, Npc } from '../core/types';
 import { iconDataUrl } from '../presentation/art/icons';
 import { slotBar } from './slots';
+import { workshopView } from '../core/engine';
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -87,7 +88,7 @@ export class EnchantBox {
     const panel = h('div', 'choice-panel');
     const head = h('div', 'choice-head');
     const t = h('div');
-    t.append(h('b', undefined, ENCHANTER_NAME), h('span', 'muted', 'Talla cristales con los materiales de las zonas, encanta tus armas e imbuye arrojadizas.'));
+    t.append(h('b', undefined, ENCHANTER_NAME), h('span', 'muted', 'Talla cristales con los materiales de las zonas, encanta tus armas e imbuye arrojadizas. Cuenta también lo que guardas en el baúl.'));
     const close = h('button', 'close', '✕');
     close.type = 'button';
     close.addEventListener('click', () => this.close());
@@ -118,7 +119,7 @@ export class EnchantBox {
   }
 
   private crystals(s: GameState, npcId: string): HTMLElement {
-    const p = s.player;
+    const p = workshopView(s);
     const list = h('div', 'choice-list');
     for (const r of CRYSTAL_RECIPES) {
       const row = h('div', 'forge-row');
@@ -141,7 +142,7 @@ export class EnchantBox {
   }
 
   private enchant(s: GameState, npcId: string): HTMLElement {
-    const p = s.player;
+    const p = workshopView(s);
     const wrap = h('div', 'choice-list');
     wrap.append(slotBar(p));
     const owned = CRYSTAL_RECIPES.filter((r) => (p.inventory[r.crystal] ?? 0) > 0);
@@ -191,7 +192,7 @@ export class EnchantBox {
   }
 
   private imbue(s: GameState, npcId: string): HTMLElement {
-    const p = s.player;
+    const p = workshopView(s);
     const list = h('div', 'choice-list');
     list.append(slotBar(p));
     for (const r of IMBUES) {

@@ -52,6 +52,7 @@ Novedades del Hito 7.4: los **reclutas** (PNJ con la cara de un héroe) esperan 
 
 ## 7. Novedades del Hito 9
 - **Selección de héroe:** tarjetas de los héroes desbloqueados y siluetas «???» con la pista de cómo conseguir cada uno; teclas 1–9 para los desbloqueados. Cuando reclutas a alguien nuevo, queda disponible para siempre.
+- **Hito 9.6:** cada objeto de **Objetos** y **Equipo** (si no está puesto) tiene botones **Tirar 1 / Tirar las N** (gastan un turno; no en la aldea). Lo tirado se recoge pisando la casilla. Al reclutar en misión con compañero aparece la ventana *«X quiere unirse a ti»* (teclas 1–2 o clic).
 - **Mercader:** pestañas *Comprar*, *Vender* y *Bolsas*. **Menú de Objetos:** barra de huecos (comunes y de cada bolsa) y secciones de materiales, ingredientes y cristales.
 - **Kohaku** (encantamientos) y **Ginjirō** (botica, tres pestañas): ventanas propias, con lo que falta para cada receta o encantamiento.
 - **Cámaras ocultas:** mensaje de «aura misteriosa» al entrar; se descubren con `H`.

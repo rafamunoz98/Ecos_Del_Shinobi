@@ -42,6 +42,33 @@ function shadow(ctx: Ctx, rx = 0.26, ry = 0.08, a = 0.36, y = 0.35): void {
   ctx.fill();
 }
 
+/** Colchón de aire bajo los pies de quien levita: un resplandor, dos remolinos que giran y chispas que suben del suelo. `lift` = altura del cuerpo. */
+function airCushion(ctx: Ctx, t: number, k: number, lift: number): void {
+  ctx.save();
+  const foot = 0.35 - lift * 0.5;
+  ctx.fillStyle = radial(ctx, 0, foot, 0.02, 0.32, `rgba(190,236,255,${0.55 * k})`, 'rgba(190,236,255,0)');
+  ellipse(ctx, 0, foot, 0.32, 0.1);
+  ctx.fill();
+  for (let i = 0; i < 2; i++) {
+    const a = t * (3.2 + i * 1.1) + i * Math.PI;
+    ctx.strokeStyle = `rgba(214,244,255,${(0.7 - i * 0.25) * k})`;
+    ctx.lineWidth = 0.026;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(0, foot, 0.19 + i * 0.08, 0.05 + i * 0.022, 0, a, a + Math.PI * 1.15);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 7; i++) {
+    const ph = (t * 0.75 + i / 7) % 1;
+    const x = Math.sin(i * 2.4 + t * 1.3) * 0.21 * (1 - ph * 0.45);
+    const y = 0.36 - ph * (lift + 0.14);
+    ctx.fillStyle = `rgba(232,249,255,${Math.sin(ph * Math.PI) * 0.85 * k})`;
+    circle(ctx, x, y, 0.013 + 0.012 * (1 - ph));
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // ---------- Shinobi ----------
 
 export interface NinjaOptions extends ActorPose {
@@ -50,6 +77,8 @@ export interface NinjaOptions extends ActorPose {
   hero?: Hero;
   weapon?: WeaponKind;
   protected?: boolean;
+  /** 0..1: cuánto flota (poción de levitación). 0 = pisa el suelo; 1 = a media altura con su vaivén. */
+  hover?: number;
 }
 
 const NAVY = '#2b2d4a';
@@ -70,11 +99,22 @@ export function drawNinja(ctx: Ctx, o: NinjaOptions): void {
   const view: HeroView = o.dir === 'up' ? 'back' : side0(o.dir) ? 'side' : 'front';
   ctx.save();
   if (o.alpha !== undefined) ctx.globalAlpha *= o.alpha;
-  shadow(ctx);
+  // Levitando: la sombra se queda en el suelo, más pequeña y tenue, y el cuerpo se eleva con un vaivén lento y una leve inclinación.
+  const hover = Math.max(0, Math.min(1, o.hover ?? 0));
+  const lift = hover * (0.2 + Math.sin(t * 2.3) * 0.045);
+  if (hover > 0) {
+    shadow(ctx, 0.26 * (1 - hover * 0.35), 0.08 * (1 - hover * 0.35), 0.36 * (1 - hover * 0.45));
+    airCushion(ctx, t, hover, lift);
+  } else shadow(ctx);
   const bob = Math.sin(t * 2.6) * 0.012 * (1 - walk) - Math.abs(Math.sin(phase)) * 0.045 * walk;
   const mirror = o.dir === 'left';
   const side = o.dir === 'left' || o.dir === 'right';
   if (mirror) ctx.scale(-1, 1);
+  if (hover > 0) {
+    ctx.translate(0, 0.2 - lift);
+    ctx.rotate(Math.sin(t * 1.7) * 0.05 * hover);
+    ctx.translate(0, -0.2);
+  }
   ctx.translate(0, bob);
 
   const swing = Math.sin(phase) * 0.05 * walk;

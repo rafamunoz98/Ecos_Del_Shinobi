@@ -23,7 +23,7 @@ import { BELL_KIND, FINAL_BOSS_ID, GRAN_ECO_HP_PER_ECO, GRAN_ECO_ID } from '../c
 import { MAX_ACTIVE_QUESTS, QUESTS, availableQuests, getPerk, getQuest, hasPerk, huntFloor, killCounts, objectiveText, questBook, questOptionIds, questReady, questTarget, type QuestDef } from '../content/quests';
 import { COMPANION_NONE, VILLAGE_NPCS, companionOptionId, getNpc, getNote, npcOptions, rumorOptionId, type NpcOption } from '../content/story';
 import { isRecruitKind, isRivalKind, recruitHeroOf, recruitKind, recruitsInVillage, recruitsOnFloor, rivalHeroOf, rivalKind, rivalStats } from '../content/recruits';
-import { ZONES, ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, travelOptionId, zonesUnlockedBy } from '../content/world';
+import { ZONES, ZONE_BOSS_FLOORS, VILLAGE_NAME, getZone, hasWallExit, travelOptionId, zonesUnlockedBy } from '../content/world';
 import { ECO_CAPACITY, ecoFateKind, ecoFreeOption, ecoMateOption, ecoOfBoss, ecoOfFateKind, ecosCarriedBy, describePackage, type EcoDef, type EcoPackage } from '../content/ecos';
 import { VISITOR_SPOT, villageLevel } from '../dungeon/village';
 import { STATUS_NAMES } from '../content/describe';
@@ -121,6 +121,7 @@ export const REASON_TEXT: Record<InvalidReason, string> = {
   not_at_chest: 'Acércate al baúl de la aldea.',
   inventory_full: 'No te cabe en la mochila: vende o usa algo, o compra una bolsa más grande en la aldea.',
   not_sellable: 'El mercader no compra eso.',
+  cannot_drop: 'Aquí no puedes dejar cosas (en la aldea usa el baúl).',
   bag_maxed: 'Esa bolsa ya está al máximo.',
   not_at_enchanter: 'Acércate a Kohaku, la tallista de la aldea.',
   not_enchantable: 'Esa arma ya lleva su propio poder (o no admite encantamientos).',
@@ -625,20 +626,26 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       if (!npc || chebyshev(p.pos, npc.pos) > 1) return 'not_adjacent';
       return sellBlocker(state, cmd.itemId);
     }
+    case 'Drop': {
+      // En la aldea lo que se tira se perdería al volver a cargar el mapa: para eso está el baúl. Tampoco sobre el vacío.
+      if (atBase(state) || terrainAt(state.map, p.pos) === 'chasm') return 'cannot_drop';
+      return dropBlocker(state, cmd.itemId);
+    }
     case 'CraftCrystal': {
       if (!enchanterNear(state, cmd.npcId)) return 'not_at_enchanter';
       const r = getCrystalRecipe(cmd.crystalId);
       if (!r) return 'unknown_recipe';
-      if (Object.entries(r.needs).some(([id, n]) => (p.inventory[id] ?? 0) < n)) return 'missing_materials';
+      const have = workshopInventory(state);
+      if (Object.entries(r.needs).some(([id, n]) => (have[id] ?? 0) < n)) return 'missing_materials';
       if (p.coins < r.coins) return 'cannot_afford';
-      return roomAfter(p, r.needs, cmd.crystalId, 1) < 1 ? 'inventory_full' : null;
+      return roomAfter(p, packShare(state, r.needs), cmd.crystalId, 1) < 1 ? 'inventory_full' : null;
     }
     case 'Enchant': {
       if (!enchanterNear(state, cmd.npcId)) return 'not_at_enchanter';
       if (!p.weapons.includes(cmd.weaponId)) return 'no_item';
       const mod = modOfCrystal(cmd.crystalId);
       if (!mod) return 'unknown_item';
-      if ((p.inventory[cmd.crystalId] ?? 0) < 1) return 'no_item';
+      if ((workshopInventory(state)[cmd.crystalId] ?? 0) < 1) return 'no_item';
       const blocker = enchantBlocker(cmd.weaponId);
       if (blocker) return blocker;
       if (getMod(cmd.weaponId)?.id === mod) return 'already_enchanted';
@@ -648,17 +655,18 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       if (!enchanterNear(state, cmd.npcId)) return 'not_at_enchanter';
       const r = getImbue(cmd.resultId);
       if (!r) return 'unknown_item';
-      if ((p.inventory[r.from] ?? 0) < 1 || (p.inventory[r.crystal] ?? 0) < 1) return 'missing_materials';
+      const have = workshopInventory(state);
+      if ((have[r.from] ?? 0) < 1 || (have[r.crystal] ?? 0) < 1) return 'missing_materials';
       if (p.coins < IMBUE_COINS) return 'cannot_afford';
-      const n = Math.min(IMBUE_BATCH, p.inventory[r.from] ?? 0);
-      return roomAfter(p, { [r.from]: n, [r.crystal]: 1 }, r.result, n) < n ? 'inventory_full' : null;
+      const n = Math.min(IMBUE_BATCH, have[r.from] ?? 0);
+      return roomAfter(p, packShare(state, { [r.from]: n, [r.crystal]: 1 }), r.result, n) < n ? 'inventory_full' : null;
     }
     case 'LearnRecipe': {
       if (!alchemistNear(state, cmd.npcId)) return 'not_at_alchemist';
       const r = getAlchemyRecipe(cmd.recipeId);
       if (!r) return 'unknown_recipe';
       if (knowsRecipe(state.world, r.id)) return 'already_known';
-      return canLearn(r, p, state.world) ? null : 'learn_unmet';
+      return canLearn(r, workshopView(state), state.world) ? null : 'learn_unmet';
     }
     case 'Brew': {
       if (!alchemistNear(state, cmd.npcId)) return 'not_at_alchemist';
@@ -666,11 +674,12 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       if (!r) return 'unknown_recipe';
       if (!knowsRecipe(state.world, r.id)) return 'recipe_not_learned';
       const n = Math.max(1, Math.min(BATCH_MAX, Math.floor(cmd.count ?? 1)));
-      if (Object.entries(r.needs).some(([id, k]) => (p.inventory[id] ?? 0) < k * n)) return 'missing_materials';
+      const have = workshopInventory(state);
+      if (Object.entries(r.needs).some(([id, k]) => (have[id] ?? 0) < k * n)) return 'missing_materials';
       if (p.coins < r.coins * n) return 'cannot_afford';
       const spend: Record<string, number> = {};
       for (const [id, k] of Object.entries(r.needs)) spend[id] = k * n;
-      return roomAfter(p, spend, r.result, n) < n ? 'inventory_full' : null;
+      return roomAfter(p, packShare(state, spend), r.result, n) < n ? 'inventory_full' : null;
     }
     case 'BuyIngredient': {
       if (!alchemistNear(state, cmd.npcId)) return 'not_at_alchemist';
@@ -694,7 +703,8 @@ export function validateCommand(state: GameState, cmd: Command): InvalidReason |
       if (!r) return 'unknown_recipe';
       if (r.relic && !p.relics.includes(r.relic)) return 'missing_relic';
       if (ownsGear(p, recipeBase(r))) return 'already_owned';
-      if (Object.entries(r.needs).some(([id, n]) => (p.inventory[id] ?? 0) < n)) return 'missing_materials';
+      const have = workshopInventory(state);
+      if (Object.entries(r.needs).some(([id, n]) => (have[id] ?? 0) < n)) return 'missing_materials';
       return p.coins >= r.coins ? null : 'cannot_afford';
     }
     case 'Purify': {
@@ -778,6 +788,33 @@ function roomAfter(p: Player, spend: Record<string, number>, id: string, n: numb
   return roomFor({ inventory: inv, bags: p.bags }, id, n);
 }
 
+// ----- Talleres de la aldea (Hito 9.6): forja, taller de cristales y botica cuentan también lo que guardas en el baúl -----
+
+/** Lo que tienes a mano en un taller: la mochila y, en la aldea, también el baúl. Fuera de la aldea, solo la mochila. */
+export function workshopInventory(s: GameState): Record<string, number> {
+  if (s.floor !== 0 || !s.world) return s.player.inventory;
+  const out: Record<string, number> = { ...s.player.inventory };
+  for (const [id, n] of Object.entries(s.world.chest.items)) if (n > 0) out[id] = (out[id] ?? 0) + n;
+  return out;
+}
+
+/** El jugador tal como lo ve un taller: con el baúl de la aldea incluido en su mochila (solo para mirar y comprobar, no para modificar). */
+export const workshopView = (s: GameState): Player => ({ ...s.player, inventory: workshopInventory(s) });
+
+/** Gasta `n` unidades de un taller: primero de la mochila y, si no bastan, del baúl. */
+function spendStock(s: GameState, id: string, n: number): void {
+  const fromPack = Math.min(n, s.player.inventory[id] ?? 0);
+  dec(s.player.inventory, id, fromPack);
+  if (n > fromPack && s.world) dec(s.world.chest.items, id, n - fromPack);
+}
+
+/** Cuánto de un gasto saldría de la mochila (lo del baúl no libera huecos). */
+function packShare(s: GameState, spend: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [id, n] of Object.entries(spend)) out[id] = Math.min(n, s.player.inventory[id] ?? 0);
+  return out;
+}
+
 /** Cambia el id de un arma que posees (al encantarla): sustituye en la colección y el equipo y conserva el nivel de forja y que esté identificada. */
 function rekeyWeapon(p: Player, from: string, to: string): string {
   if (from === to) return to;
@@ -799,6 +836,18 @@ function rekeyWeapon(p: Player, from: string, to: string): string {
 
 /** ¿Va a la mochila (ocupa huecos)? El equipo, las monedas, las esquirlas y las llaves no. */
 const goesToPack = (id: string): boolean => !isGear(id) && id !== 'moneda' && id !== 'esquirla' && !isKey(id) && id !== RANDOM_TRINKET && id !== MANUAL_ITEM && id !== MANUAL_FUSION;
+
+/** Por qué no se puede tirar un objeto (null = se puede): el equipo puesto, las monedas, las esquirlas y las llaves se quedan contigo. */
+function dropBlocker(s: GameState, id: string): InvalidReason | null {
+  const p = s.player;
+  if (id === 'moneda' || id === 'esquirla' || isKey(id)) return 'cannot_drop';
+  if (isGear(id)) {
+    const owned = p.weapons.includes(id) || p.armors.includes(id) || p.trinkets.includes(id);
+    if (!owned) return 'no_item';
+    return Object.values(p.equipment).includes(id) ? 'already_equipped' : null;
+  }
+  return (p.inventory[id] ?? 0) > 0 ? null : 'no_item';
+}
 
 /** Por qué no se puede vender un objeto (null = se puede). */
 function sellBlocker(s: GameState, id: string): InvalidReason | null {
@@ -849,8 +898,12 @@ function alertEnemy(ctx: Ctx, enemy: Enemy): void {
   if (enemy.alert === 0) noticePlayer(ctx, enemy);
   enemy.alert = BALANCE.alertTurns;
   enemy.tracking = false;
+  enemy.unseen = false;
   enemy.lastSeen = { ...ctx.state.player.pos };
 }
+
+/** ¿Lo pillas por sorpresa? Si no sabe de ti, o va tras tu rastro sin haberte visto aún (esperando tras una puerta, un arbusto o una esquina). */
+const caughtOffGuard = (e: Enemy): boolean => e.alert === 0 || e.unseen === true;
 
 /** Fase del jefe según su vida restante: 1 (>2/3), 2 (>1/3), 3 (resto). */
 const bossPhaseFor = (e: Enemy): number => (e.hp * 3 > e.maxHp * 2 ? 1 : e.hp * 3 > e.maxHp ? 2 : 3);
@@ -2731,7 +2784,7 @@ function descend(ctx: Ctx, fall = false): void {
   const waiting = w && !bossFloor ? recruitsOnFloor(next, w.heroes, s.player.hero) : [];
   const recruits = waiting.length > 0 ? waiting : undefined;
   // Con mundo, el jefe tiene un piso propio (una arena) y las «fases» de los objetos garantizados son las zonas.
-  const level = generateLevel({ seed: levelSeed(s), floor: next, boss: bossFloor, companion, echo, recruits, revisit, arena: w ? bossFloor : false, bossId: zone?.bossId, bossFloors: w ? ZONE_BOSS_FLOORS : undefined });
+  const level = generateLevel({ seed: levelSeed(s), floor: next, boss: bossFloor, companion, echo, recruits, revisit, arena: w ? bossFloor : false, bossId: zone?.bossId, bossFloors: w ? ZONE_BOSS_FLOORS : undefined, wallExit: w ? hasWallExit(zone) : false });
   loadLevel(ctx, level, next, fall && !bossFloor ? landingSpot(ctx, level) : level.playerStart);
   say(ctx, fall ? `Aterrizas en el sector ${s.floor}.` : `Desciendes al sector ${s.floor}.`);
   placeQuestTargets(ctx);
@@ -2923,7 +2976,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
         const mult = passiveMult(p, enemy, 'basic');
         const normal = boosted(scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor), mult);
         let dmg = normal;
-        if (enemy.alert === 0) {
+        if (caughtOffGuard(enemy)) {
           dmg *= hasPassive(p, 'relampago_blanco') ? BALANCE.sneakMultiplier + 1 : BALANCE.sneakMultiplier;
           ctx.state.stats.sneakAttacks += 1;
           ctx.events.push({ type: 'SneakAttack', enemyId: enemy.id });
@@ -2970,7 +3023,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       if (victim) {
         const bonus = Math.floor((p.level - 1) / 2);
         let dmg = boosted(calcDamage(def.damage, bonus, def.ignoreDefense ? 0 : defenseOf(victim)), passiveMult(p, victim, 'basic'));
-        if (victim.alert === 0) {
+        if (caughtOffGuard(victim)) {
           dmg *= hasPassive(p, 'relampago_blanco') ? BALANCE.sneakMultiplier + 1 : BALANCE.sneakMultiplier;
           ctx.state.stats.sneakAttacks += 1;
           ctx.events.push({ type: 'SneakAttack', enemyId: victim.id });
@@ -3062,10 +3115,24 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       say(ctx, `Vendes ${n > 1 ? `${n} × ` : ''}${name} por ${gold} ${gold === 1 ? 'moneda' : 'monedas'}.`);
       return;
     }
+    case 'Drop': {
+      const gear = isGear(cmd.itemId);
+      const n = gear ? 1 : Math.max(1, Math.min(cmd.count ?? p.inventory[cmd.itemId] ?? 1, p.inventory[cmd.itemId] ?? 0));
+      const name = itemName(cmd.itemId, s);
+      if (gear) takeFrom(s, 'player', cmd.itemId, 1);
+      else dec(p.inventory, cmd.itemId, n);
+      // `left`: no se recoge al instante (estás encima); solo al volver a pisar la casilla. `known`: conserva el encantamiento del equipo tal cual.
+      const here = s.drops.find((d) => d.itemId === cmd.itemId && equals(d.pos, p.pos) && !d.owner && Boolean(d.left));
+      if (here) here.count += n;
+      else s.drops.push({ pos: { ...p.pos }, itemId: cmd.itemId, count: n, left: true, ...(gear ? { known: true as const } : {}) });
+      ctx.events.push({ type: 'ItemDropped', itemId: cmd.itemId, count: n, pos: { ...p.pos } });
+      say(ctx, `Tiras ${n > 1 ? `${n} × ` : ''}${name} al suelo (se queda aquí; písalo de nuevo para recogerlo).`);
+      return;
+    }
     case 'CraftCrystal': {
       const r = getCrystalRecipe(cmd.crystalId) as NonNullable<ReturnType<typeof getCrystalRecipe>>;
       p.coins -= r.coins;
-      for (const [id, n] of Object.entries(r.needs)) dec(p.inventory, id, n);
+      for (const [id, n] of Object.entries(r.needs)) spendStock(s, id, n);
       inc(p.inventory, r.crystal, 1);
       ctx.events.push({ type: 'CrystalCrafted', crystalId: r.crystal });
       say(ctx, `Kohaku talla ${itemName(r.crystal, s)} (${r.coins} monedas).`);
@@ -3075,7 +3142,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       const mod = modOfCrystal(cmd.crystalId) as string;
       const cost = enchantCost(cmd.weaponId);
       p.coins -= cost;
-      dec(p.inventory, cmd.crystalId, 1);
+      spendStock(s, cmd.crystalId, 1);
       const next = rekeyWeapon(p, cmd.weaponId, makeGearId(baseGearId(cmd.weaponId), mod));
       ctx.events.push({ type: 'WeaponEnchanted', weaponId: cmd.weaponId, itemId: next });
       say(ctx, `Kohaku encanta el arma: ${itemName(next, s)}.`);
@@ -3083,10 +3150,10 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
     }
     case 'Imbue': {
       const r = getImbue(cmd.resultId) as NonNullable<ReturnType<typeof getImbue>>;
-      const n = Math.min(IMBUE_BATCH, p.inventory[r.from] ?? 0);
+      const n = Math.min(IMBUE_BATCH, workshopInventory(s)[r.from] ?? 0);
       p.coins -= IMBUE_COINS;
-      dec(p.inventory, r.from, n);
-      dec(p.inventory, r.crystal, 1);
+      spendStock(s, r.from, n);
+      spendStock(s, r.crystal, 1);
       inc(p.inventory, r.result, n);
       ctx.events.push({ type: 'ThrowablesImbued', itemId: r.result, count: n });
       say(ctx, `Kohaku imbuye ${n} ${n === 1 ? 'arrojadiza' : 'arrojadizas'}: ${n}× ${itemName(r.result, s)}.`);
@@ -3095,7 +3162,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
     case 'LearnRecipe': {
       const r = getAlchemyRecipe(cmd.recipeId) as NonNullable<ReturnType<typeof getAlchemyRecipe>>;
       const w = s.world as WorldState;
-      for (const [id, n] of Object.entries(r.learn.deliver ?? {})) dec(p.inventory, id, n);
+      for (const [id, n] of Object.entries(r.learn.deliver ?? {})) spendStock(s, id, n);
       p.coins -= r.learn.coins ?? 0;
       w.recipes = [...(w.recipes ?? []), r.id];
       if (!p.known.includes(r.result)) p.known.push(r.result);
@@ -3107,7 +3174,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       const r = getAlchemyRecipe(cmd.recipeId) as NonNullable<ReturnType<typeof getAlchemyRecipe>>;
       const n = Math.max(1, Math.min(BATCH_MAX, Math.floor(cmd.count ?? 1)));
       p.coins -= r.coins * n;
-      for (const [id, k] of Object.entries(r.needs)) dec(p.inventory, id, k * n);
+      for (const [id, k] of Object.entries(r.needs)) spendStock(s, id, k * n);
       inc(p.inventory, r.result, n);
       if (!p.known.includes(r.result)) p.known.push(r.result);
       ctx.events.push({ type: 'Brewed', itemId: r.result, count: n });
@@ -3135,11 +3202,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
     case 'Craft': {
       const r = getRecipe(cmd.recipeId) as RecipeDef;
       p.coins -= r.coins;
-      for (const [id, n] of Object.entries(r.needs)) {
-        const left = (p.inventory[id] ?? 0) - n;
-        if (left > 0) p.inventory[id] = left;
-        else delete p.inventory[id];
-      }
+      for (const [id, n] of Object.entries(r.needs)) spendStock(s, id, n);
       // Lo fabricado ya se conoce (nace identificado y nunca maldito).
       if (r.kind === 'weapon') p.weapons.push(r.result);
       else p.armors.push(r.result);
@@ -3159,8 +3222,10 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       learnAffinity(ctx, cmd.affinity);
       return;
     case 'Pick': {
+      const pending = s.pick;
       s.pick = null;
-      revealChoice(ctx, cmd.choice);
+      if (pending?.kind === 'recruit') resolveRecruitPick(ctx, pending.hero, cmd.choice);
+      else revealChoice(ctx, cmd.choice);
       return;
     }
     case 'UseTechnique':
@@ -3393,8 +3458,54 @@ function unlockHero(ctx: Ctx, hero: HeroId): void {
   if (!w || w.heroes.includes(hero)) return;
   w.heroes.push(hero);
   ctx.events.push({ type: 'HeroUnlocked', hero });
-  say(ctx, `${heroFor(hero).name} puede acompañarte: búscalo en la posada de Hotaru.`);
   refreshInn(ctx);
+  const s = ctx.state;
+  // En plena misión no hay que esperar a la posada: sin compañero, se une al momento; con compañero, se te pregunta si lo sustituye.
+  if (s.floor > 0 && s.status === 'playing') {
+    if (!s.companion) {
+      joinOnTheRoad(ctx, hero);
+      return;
+    }
+    s.pick = { kind: 'recruit', hero, options: ['replace', 'wait'] };
+    say(ctx, `${heroFor(hero).name} quiere acompañarte. ¿Sustituye a ${mateName(s.companion)}?`);
+    return;
+  }
+  say(ctx, `${heroFor(hero).name} puede acompañarte: búscalo en la posada de Hotaru.`);
+}
+
+/** El recién reclutado se une como compañero en plena misión (si no cabe a tu lado, esperará en la posada). */
+function joinOnTheRoad(ctx: Ctx, hero: HeroId): void {
+  const s = ctx.state;
+  s.companion = newCompanion(hero, s.player.level, s.companion?.orders);
+  if (!placeCompanion(ctx, s.companion.hp)) {
+    s.companion = null;
+    say(ctx, `${heroFor(hero).name} no encuentra sitio a tu lado: te esperará en la posada de Hotaru.`);
+    return;
+  }
+  say(ctx, `${heroFor(hero).name} se une a ti como compañero: ${heroFor(hero).epithet}. (Cámbiale el equipo en la aldea.)`);
+}
+
+/** Respuesta a «¿sustituye a tu compañero?»: el actual se despide y deja lo que llevaba en el baúl de la aldea, o el nuevo espera en la posada. */
+function resolveRecruitPick(ctx: Ctx, hero: HeroId, choice: string): void {
+  const s = ctx.state;
+  if (choice !== 'replace' || !s.companion) {
+    say(ctx, `${heroFor(hero).name} te esperará en la posada de Hotaru.`);
+    return;
+  }
+  const prev = s.companion;
+  const { gear, stacks } = mateLoad(prev);
+  stashMate(s, prev);
+  s.allies = s.allies.filter((a) => !a.companion);
+  say(ctx, `${mateName(prev)} vuelve a la aldea${gear.length + stacks.length > 0 ? ' y deja todo lo que llevaba en el baúl' : ''}.`);
+  const orders = prev.orders;
+  s.companion = null;
+  s.companion = newCompanion(hero, s.player.level, orders);
+  if (!placeCompanion(ctx, s.companion.hp)) {
+    s.companion = null;
+    say(ctx, `${heroFor(hero).name} no encuentra sitio a tu lado: te esperará en la posada de Hotaru.`);
+    return;
+  }
+  say(ctx, `${heroFor(hero).name} se une a ti como compañero: ${heroFor(hero).epithet}.`);
 }
 
 /** Convences, liberas o pagas a un shinobi: se une a tu causa y su PNJ desaparece del sector. */
@@ -4466,7 +4577,8 @@ function enemyStep(ctx: Ctx, enemy: Enemy, def: EnemyDef, sees: boolean): StepRe
   const path = findPath(s.map, enemy.pos, goal, blocked);
   if (!path || path.length > (tracking ? BALANCE.scentRange : BALANCE.chaseLimit)) return 'none';
   const next = path[0];
-  if (equals(next, p.pos)) return 'none';
+  // La meta del camino no cuenta como bloqueada: si ahí hay otro enemigo, un aliado, un cofre o tú, no se entra (dos enemigos no comparten casilla).
+  if (equals(next, p.pos) || !enemyCanEnter(s, enemy, next)) return 'none';
   const from = enemy.pos;
   enemy.pos = next;
   ctx.events.push({ type: 'EnemyMoved', enemyId: enemy.id, from, to: next });
@@ -4493,6 +4605,7 @@ function enemyAct(ctx: Ctx, enemy: Enemy, index: number): void {
   if (lureStep(ctx, enemy, def)) return;
   // Percepción: te nota si te ve (distancia, línea de visión, arbustos y puertas). Al perderte, sigue alerta unas rondas.
   const sees = enemySees(ctx.state, enemy);
+  enemy.unseen = !sees;
   if (sees) {
     if (enemy.alert === 0) {
       noticePlayer(ctx, enemy);

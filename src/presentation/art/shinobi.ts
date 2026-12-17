@@ -24,6 +24,8 @@ export interface ShinobiStyle {
   alpha?: number;
   /** Bufanda o capa que ondea. */
   scarf?: string;
+  /** Color de la capa del uniforme (por defecto, un tono muy oscuro de su túnica). */
+  cloak?: string;
 }
 
 export interface ShinobiPose {
@@ -44,6 +46,163 @@ const outline = (ctx: Ctx, w = 0.045): void => {
   ctx.stroke();
 };
 
+/** Oscurece (k<0) o aclara (k>0) un color #rrggbb mezclándolo con negro o blanco. */
+function shade(hex: string, k: number): string {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  const m = (v: number): number => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k);
+  return `rgb(${m((n >> 16) & 255)},${m((n >> 8) & 255)},${m(n & 255)})`;
+}
+
+/**
+ * Uniforme de los shinobi enemigos: una capa oscura de cuello alto con el dobladillo desgarrado, hombreras con púa y la
+ * campana hueca (el emblema del Círculo) sobre el pecho. Todo es de diseño propio: no copia ninguna insignia real.
+ */
+function cloakColor(st: ShinobiStyle): string {
+  return st.cloak ?? shade(st.robe[1], -0.45);
+}
+
+/** Capa que cuelga por detrás del cuerpo: se ve a la espalda y bajo el dobladillo. */
+function drawCloakBack(ctx: Ctx, st: ShinobiStyle, t: number): void {
+  const c = cloakColor(st);
+  const sw = Math.sin(t * 2.3) * 0.03;
+  const tear = (i: number): number => Math.sin(t * 3.1 + i * 1.7) * 0.012;
+  ctx.beginPath();
+  ctx.moveTo(-0.13, -0.09);
+  ctx.quadraticCurveTo(-0.3 - sw, 0.02, -0.34 - sw * 2, 0.26);
+  ctx.lineTo(-0.27 - sw, 0.24 + tear(0));
+  ctx.lineTo(-0.24 - sw, 0.35 + tear(1));
+  ctx.lineTo(-0.15, 0.28 + tear(2));
+  ctx.lineTo(-0.09, 0.37 + tear(3));
+  ctx.lineTo(-0.01, 0.29 + tear(4));
+  ctx.lineTo(0.06, 0.36 + tear(5));
+  ctx.lineTo(0.12, 0.28);
+  ctx.lineTo(0.15, -0.06);
+  ctx.closePath();
+  ctx.fillStyle = vGrad(ctx, -0.1, 0.36, shade(c, 0.12), shade(c, -0.35));
+  ctx.fill();
+  outline(ctx, 0.04);
+}
+
+/** Paneles delanteros abiertos de la capa (dejan ver la túnica en el centro) con un ribete del color de acento. */
+function drawCloakFront(ctx: Ctx, st: ShinobiStyle, t: number): void {
+  const c = cloakColor(st);
+  const sw = Math.sin(t * 2.7) * 0.012;
+  for (const dir of [-1, 1] as const) {
+    const x0 = 0.15 * dir;
+    ctx.beginPath();
+    ctx.moveTo(x0 - dir * 0.02, -0.08);
+    ctx.lineTo(x0 + dir * 0.09, -0.05);
+    ctx.lineTo(x0 + dir * (0.12 + sw), 0.25);
+    ctx.lineTo(x0 + dir * 0.05, 0.31);
+    ctx.lineTo(x0 - dir * 0.0, 0.26);
+    ctx.lineTo(x0 - dir * 0.07, 0.3);
+    ctx.lineTo(x0 - dir * 0.06, 0.0);
+    ctx.closePath();
+    ctx.fillStyle = vGrad(ctx, -0.08, 0.3, shade(c, 0.1), shade(c, -0.3));
+    ctx.fill();
+    outline(ctx, 0.04);
+    ctx.strokeStyle = st.trim;
+    ctx.lineWidth = 0.016;
+    ctx.beginPath();
+    ctx.moveTo(x0 - dir * 0.06, 0.0);
+    ctx.lineTo(x0 - dir * 0.07, 0.3);
+    ctx.stroke();
+  }
+}
+
+/** Cuello alto, abierto en V: se dibuja antes que la cabeza, que lo tapa por dentro. */
+function drawCollar(ctx: Ctx, st: ShinobiStyle): void {
+  const c = cloakColor(st);
+  for (const dir of [-1, 1] as const) {
+    ctx.beginPath();
+    ctx.moveTo(dir * 0.13, -0.05);
+    ctx.lineTo(dir * 0.2, -0.26);
+    ctx.lineTo(dir * 0.06, -0.15);
+    ctx.lineTo(dir * 0.02, -0.04);
+    ctx.closePath();
+    ctx.fillStyle = vGrad(ctx, -0.26, -0.04, shade(c, 0.18), shade(c, -0.25));
+    ctx.fill();
+    outline(ctx, 0.035);
+    ctx.strokeStyle = st.trim;
+    ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    ctx.moveTo(dir * 0.2, -0.26);
+    ctx.lineTo(dir * 0.06, -0.15);
+    ctx.stroke();
+  }
+}
+
+/** Hombreras de acero oscuro con una púa hacia arriba y hacia fuera. */
+function drawPauldrons(ctx: Ctx, st: ShinobiStyle): void {
+  for (const dir of [-1, 1] as const) {
+    const x = 0.16 * dir;
+    ctx.beginPath();
+    ctx.moveTo(x - dir * 0.07, 0.0);
+    ctx.quadraticCurveTo(x - dir * 0.07, -0.11, x + dir * 0.02, -0.1);
+    ctx.lineTo(x + dir * 0.1, -0.2);
+    ctx.lineTo(x + dir * 0.11, -0.05);
+    ctx.quadraticCurveTo(x + dir * 0.1, 0.0, x + dir * 0.04, 0.02);
+    ctx.closePath();
+    ctx.fillStyle = vGrad(ctx, -0.2, 0.02, '#5a6074', '#1d2030');
+    ctx.fill();
+    outline(ctx, 0.035);
+    ctx.strokeStyle = st.trim;
+    ctx.lineWidth = 0.014;
+    ctx.beginPath();
+    ctx.moveTo(x - dir * 0.05, -0.02);
+    ctx.quadraticCurveTo(x, -0.07, x + dir * 0.09, -0.07);
+    ctx.stroke();
+  }
+}
+
+/** La campana hueca del Círculo: contorno de campana con asa y sin badajo. */
+function drawBellEmblem(ctx: Ctx, x: number, y: number, size: number, color: string): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.16;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-0.55, 0.5);
+  ctx.bezierCurveTo(-0.5, 0.0, -0.4, -0.5, 0, -0.5);
+  ctx.bezierCurveTo(0.4, -0.5, 0.5, 0.0, 0.55, 0.5);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -0.62, 0.13, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Aura de ras de suelo y chispas que suben: se nota que es peligroso aunque no sea un jefe. */
+function drawMenace(ctx: Ctx, t: number, glow: string, strong: boolean): void {
+  const k = strong ? 1 : 0.55;
+  ctx.fillStyle = radial(ctx, 0, 0.35, 0.03, 0.4, hexA(glow, 0.38 * k), hexA(glow, 0));
+  ellipse(ctx, 0, 0.35, 0.4, 0.12);
+  ctx.fill();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 2; i++) {
+    const a = t * (2.6 + i * 0.9) + i * Math.PI;
+    ctx.strokeStyle = hexA(glow, (0.55 - i * 0.2) * k);
+    ctx.lineWidth = 0.02;
+    ctx.beginPath();
+    ctx.ellipse(0, 0.35, 0.27 + i * 0.07, 0.07 + i * 0.02, 0, a, a + Math.PI);
+    ctx.stroke();
+  }
+  const n = strong ? 7 : 4;
+  for (let i = 0; i < n; i++) {
+    const ph = (t * 0.55 + i / n) % 1;
+    const x = Math.sin(i * 2.9 + t * 0.8) * 0.22;
+    const y = 0.32 - ph * 0.7;
+    ctx.fillStyle = hexA(glow, Math.sin(ph * Math.PI) * 0.9 * k);
+    circle(ctx, x, y, 0.012 + 0.012 * (1 - ph));
+    ctx.fill();
+  }
+}
+
 export function drawShinobiFigure(ctx: Ctx, pose: ShinobiPose, st: ShinobiStyle): void {
   const { t, walk, phase, charging } = pose;
   const k = st.scale ?? 1;
@@ -57,9 +216,11 @@ export function drawShinobiFigure(ctx: Ctx, pose: ShinobiPose, st: ShinobiStyle)
   ctx.fillStyle = 'rgba(6,4,12,0.4)';
   ellipse(ctx, 0, 0.35, 0.27, 0.08);
   ctx.fill();
-  if (st.aura || charging) {
+  {
+    const strong = !!st.aura || k >= 1.15;
+    drawMenace(ctx, t, glow, strong);
     const pulse = 0.5 + 0.5 * Math.sin(t * (charging ? 9 : 2.4));
-    const a = (charging ? 0.5 : 0.22) * (0.6 + pulse * 0.4) * (st.aura ? 1 : 0.8);
+    const a = (charging ? 0.5 : st.aura ? 0.3 : 0.14) * (0.6 + pulse * 0.4);
     ctx.fillStyle = radial(ctx, 0, 0, 0.05, 0.6, hexA(glow, a), hexA(glow, 0));
     circle(ctx, 0, 0, 0.6);
     ctx.fill();
@@ -81,6 +242,9 @@ export function drawShinobiFigure(ctx: Ctx, pose: ShinobiPose, st: ShinobiStyle)
     ctx.fill();
     outline(ctx, 0.035);
   }
+
+  // Capa oscura por detrás del cuerpo.
+  drawCloakBack(ctx, st, t);
 
   // Piernas y pies.
   const step = Math.sin(phase) * 0.05 * walk;
@@ -129,10 +293,16 @@ export function drawShinobiFigure(ctx: Ctx, pose: ShinobiPose, st: ShinobiStyle)
   ctx.fill();
   outline(ctx, 0.04);
 
+  // Paneles de la capa y la campana hueca sobre el pecho.
+  drawCloakFront(ctx, st, t);
+  drawBellEmblem(ctx, 0.0, 0.03, 0.15, st.trim);
+
   drawHeld(ctx, st.weapon, t, charging === true, glow, st);
+  drawPauldrons(ctx, st);
+  drawCollar(ctx, st);
 
   // Cabeza.
-  drawHead(ctx, st, t);
+  drawHead(ctx, st, t, glow);
   ctx.restore();
   ctx.restore();
 }
@@ -398,7 +568,7 @@ function drawHeld(ctx: Ctx, w: HeldWeapon, t: number, charging: boolean, glow: s
   ctx.restore();
 }
 
-function drawHead(ctx: Ctx, st: ShinobiStyle, t: number): void {
+function drawHead(ctx: Ctx, st: ShinobiStyle, t: number, glow: string): void {
   // Pelo largo detrás de la cabeza.
   if (st.head === 'long' || st.head === 'spiky') {
     ctx.fillStyle = st.hair ?? '#c9ccd6';
@@ -416,12 +586,27 @@ function drawHead(ctx: Ctx, st: ShinobiStyle, t: number): void {
   ctx.fillStyle = vGrad(ctx, -0.23, -0.01, SKIN, '#c99f74');
   ctx.fill();
   outline(ctx, 0.042);
-  // Ojos.
-  ctx.fillStyle = INK;
+  // Ojos: entornados y con el ceño fruncido; en los más peligrosos brillan con el color de su aura.
+  const fierce = !!st.aura || (st.scale ?? 1) >= 1.15;
   for (const ex of [-0.01, 0.075]) {
-    ellipse(ctx, ex, -0.115, 0.016, 0.024);
+    if (fierce) {
+      ctx.fillStyle = radial(ctx, ex, -0.115, 0.005, 0.06, hexA(glow, 0.8), hexA(glow, 0));
+      circle(ctx, ex, -0.115, 0.06);
+      ctx.fill();
+      ctx.fillStyle = '#fffbe8';
+    } else ctx.fillStyle = INK;
+    ellipse(ctx, ex, -0.113, 0.02, 0.016);
     ctx.fill();
   }
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.024;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-0.055, -0.152);
+  ctx.lineTo(0.02, -0.128);
+  ctx.moveTo(0.045, -0.128);
+  ctx.lineTo(0.115, -0.15);
+  ctx.stroke();
   if (st.mask) {
     ctx.beginPath();
     ctx.moveTo(-0.1, -0.1);

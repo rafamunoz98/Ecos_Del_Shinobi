@@ -33,6 +33,10 @@ export interface ZoneDef {
   bossName: string;
 }
 
+/** Estéticas naturales (bosque, raíces, marea, cumbre): su salida es siempre un hueco en la pared (arco de árboles, madriguera, sumidero, cueva). */
+export const NATURAL_THEMES: readonly number[] = [0, 1, 4, 7];
+export const hasWallExit = (z: Pick<ZoneDef, 'theme'> | undefined | null): boolean => !!z && NATURAL_THEMES.includes(z.theme);
+
 type ZoneSpec = Omit<ZoneDef, 'first' | 'last'>;
 
 /** Cada zona es más larga que la anterior: `levels` sectores normales y, tras ellos, el piso del jefe. */

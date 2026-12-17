@@ -6,7 +6,7 @@ import { INGREDIENT_LIST } from './ingredients';
 
 /*
  * Materiales y fabricación (Hito 8.3). Los enemigos de cada zona sueltan a veces un material común de su tramo y cada jefe deja su
- * núcleo. En una mesa de forja (la de la aldea o las del camino) se cambian por equipo de ese tramo: así, aunque no caiga en los
+ * núcleo. En la mesa de forja de la aldea se cambian por equipo de ese tramo: así, aunque no caiga en los
  * cofres, siempre se puede fabricar lo que toca. Las armas y vestimentas de los Ecos exigen además su esencia (la reliquia del Eco).
  * Los materiales viven en la mochila con id «mat:…» y no cuentan como objetos de uso.
  */

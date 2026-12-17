@@ -239,7 +239,8 @@ Pedido el 17-dic. Detalle en `16_hito9_inventario_armas_plantel.md`.
 - [x] **9.3** Alquimia con Ginjirō: 12 ingredientes, 21 recetas que se aprenden por dinero, entregas, encargos o zonas.
 - [x] **9.4** 16 personajes jugables (empiezas con 2), pasivas y kits propios, 22 técnicas de personaje, desbloqueo persistente, guardado v17.
 - [x] **9.5** Documentación y sincronización con el Proyecto.
-**Aceptación 9:** *(736 pruebas automáticas; Chromium: selección de héroe, reclutamiento por regalo y por duelo, sin errores de consola.)*
+- [x] **9.6** Ajustes tras probar: un enemigo por casilla, reclutar en misión (se une o pregunta si sustituye), salida del bosque siempre en pared, cofres centrados, levitación animada, sin mesas de forja en misiones, sigilo tras puertas y objetos, tirar objetos, taller con el baúl, uniformes y auras de enemigos.
+**Aceptación 9:** *(760 pruebas automáticas tras el 9.6; Chromium: selección de héroe, reclutamiento por regalo y por duelo, sin errores de consola.)*
 **Pendiente tras el Hito 9:** balance de la campaña completa con los 16 héroes, finales persistentes, estado propio para «congelado», pruebas táctiles reales.
 
 ## Hito 10 — Beta web
