@@ -23,6 +23,7 @@
 12. `12_ideas_y_mejoras.md` — ideas y mejoras sugeridas (Pixel Dungeon, género ninja y otros juegos), con prioridad, coste y ruta recomendada.
 14. `14_hito7_mundo_aldea_circulo.md` — diseño del mundo por zonas, la aldea, el Círculo y los compañeros (Hito 7).
 15. `15_hito8_campana_final.md` — campaña larga, encargos, equipo, Ecos Primordiales y desenlaces (Hito 8).
+16. `16_hito9_inventario_armas_plantel.md` — inventario por huecos, armas con efectos y encantamientos, alquimia y 16 personajes (Hito 9).
 
 ## Principio de propiedad intelectual
 El juego debe ser una obra original. No usar personajes, nombres, aldeas, clanes, criaturas, técnicas, símbolos, diseños, música ni textos de Naruto u otras franquicias. La inspiración se limita a ideas generales de género —ninjas, energía interior, rivalidades, entrenamiento y poderes elementales— expresadas mediante nombres, reglas, historia y diseños propios. Antes de comercializar, revisar derechos de todos los recursos y solicitar asesoramiento legal si hay dudas.

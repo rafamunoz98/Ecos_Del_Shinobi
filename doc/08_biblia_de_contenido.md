@@ -363,3 +363,12 @@ Cada una debe tener visual, duración, coste, beneficio, riesgo y condición de 
 
 ## 10. Notas de originalidad
 Las técnicas siguen la estructura de otros juegos de ninjas (elementos, sellos, linajes), pero los nombres, efectos y números son propios y no reproducen técnicas, clanes, personajes ni símbolos reconocibles de ninguna franquicia. Al añadir contenido nuevo, mantener este criterio.
+
+## 11. Contenido del Hito 9
+Tablas completas en `16_hito9_inventario_armas_plantel.md`.
+- **16 héroes** (5 originales + 11 nuevos) con pasiva, kit de 3 técnicas y epílogo. Los 11 nuevos: Gōdai Tetsumaru, Hanae Tsukimizu, Kōzan Gamaoka, Sōjirō Hinoki, Raizō Ōtsuki, Haruki Sōma, Sōta Karasuba, Kaien Samegawa, Hisoka Kageyama, Senri Hibana y Kagetora Mugen.
+- **22 técnicas de personaje** (`hero_techniques.ts`).
+- **7 armas legendarias**, 7 cristales de encantamiento, 5 arrojadizas imbuidas.
+- **12 ingredientes** y **21 recetas** de alquimia.
+- **5 bolsas** de tres niveles cada una.
+- Personajes nuevos de la aldea: **Kohaku** (tallista) y **Ginjirō** (boticario).

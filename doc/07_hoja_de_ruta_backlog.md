@@ -221,17 +221,28 @@ Diseño completo en `14_hito7_mundo_aldea_circulo.md`. Pedido el 10-11 de diciem
 **Aceptación 7.1:** *(459 pruebas automáticas; Chromium de escritorio y móvil: elegir héroe → aldea → cartel → zona, caer y despertar con la mitad de las monedas, recargar la página y continuar.)*
 
 ## Hito 8.x — Campaña larga, encargos, equipo, Ecos y desenlaces **[Completado]**
-Pedido el 15-dic. Detalle en `15_hito8_campana_final.md`. *(No confundir con la beta web (antes «Hito 8», ahora Hito 9) más abajo, que sigue pendiente.)*
+Pedido el 15-dic. Detalle en `15_hito8_campana_final.md`. *(La beta web, antes «Hito 8» y luego «Hito 9», pasa a ser el Hito 10 más abajo.)*
 - [x] **8.0** Nivel por experiencia, técnicas más tardías, menos pociones y pergaminos, animación de veneno, debug con 10 toques.
 - [x] **8.1** Campaña de 9 zonas (69 pisos), 9 jefes, 28 enemigos nuevos, dificultad por tramos.
 - [x] **8.2** Tablón de encargos: 19 misiones, 9 shinobi con nombre, 14 piezas de equipo único, mejoras de la aldea.
 - [x] **8.3** Hacha, martillo, hojas gemelas y arco; equipo por tramos; materiales, recetas y fabricación.
 - [x] **8.4** Siete Ecos Primordiales opcionales: sellar en ti, en un compañero o liberar; técnica Despertar.
 - [x] **8.5** Campana Mayor, Gran Eco y cinco desenlaces (Silencio, Portador, Armonía, Alba, Tañido).
-- [ ] **8.6** Pendiente: partida completa de prueba y revisión de balance (precios de tienda, economía, XP, materiales), finales persistentes entre partidas, personajes jugables extra (`Player.hero`), vender y encantar, pruebas táctiles reales.
+- [ ] **8.6** Pendiente: partida completa de prueba y revisión de balance (precios de tienda, economía, XP, materiales), finales persistentes entre partidas, pruebas táctiles reales. *(Personajes extra, vender y encantar: hechos en el Hito 9.)*
 **Aceptación 8.5:** *(623 pruebas automáticas; Chromium de escritorio: Ōkane → Campana Mayor → Armonía → pantalla de desenlace, y Tañido con el Gran Eco en combate.)*
 
-## Hito 9 — Beta web
+## Hito 9 — Inventario, armas, alquimia y plantel de 16 **[Completado]**
+Pedido el 17-dic. Detalle en `16_hito9_inventario_armas_plantel.md`.
+- [x] **9.0** Potenciadores en %, cámaras ocultas solo con Buscar (`H`) y aviso de aura, salidas en nicho o escalera, paredes y salidas por zona, auras elementales.
+- [x] **9.1** Inventario por huecos (12 comunes), cinco bolsas de tres niveles, objetos que no caben quedan en el suelo, venta al 40 %.
+- [x] **9.2** Daño base normalizado, efecto propio por arma (rayo, hielo, fuego, viento, piedra, espacio), resonancia con la afinidad, forja porcentual, Kohaku (cristales, encantar, imbuir), siete armas legendarias.
+- [x] **9.3** Alquimia con Ginjirō: 12 ingredientes, 21 recetas que se aprenden por dinero, entregas, encargos o zonas.
+- [x] **9.4** 16 personajes jugables (empiezas con 2), pasivas y kits propios, 22 técnicas de personaje, desbloqueo persistente, guardado v17.
+- [x] **9.5** Documentación y sincronización con el Proyecto.
+**Aceptación 9:** *(736 pruebas automáticas; Chromium: selección de héroe, reclutamiento por regalo y por duelo, sin errores de consola.)*
+**Pendiente tras el Hito 9:** balance de la campaña completa con los 16 héroes, finales persistentes, estado propio para «congelado», pruebas táctiles reales.
+
+## Hito 10 — Beta web
 - [ ] Pruebas en navegadores principales.
 - [ ] Pruebas táctiles. *(Todos los dispositivos móviles son objetivo: hace falta un esquema de control táctil.)*
 - [ ] Guardado y recuperación.
@@ -239,7 +250,7 @@ Pedido el 15-dic. Detalle en `15_hito8_campana_final.md`. *(No confundir con la 
 - [ ] Pruebas con jugadores.
 - [ ] Revisar privacidad y licencias.
 
-## Hito 10 — Posible app
+## Hito 11 — Posible app
 Solo después de validar la web: integrar Capacitor, adaptar safe areas, pausa/reanudación, almacenamiento, iconos, firma y requisitos vigentes de tiendas.
 
 ## No implementar aún
@@ -250,7 +261,7 @@ Multijugador, PvP, ranking online, tienda con dinero real, cuentas, mundo abiert
 - Economía: monedas escasas a propósito; vigilar que la tienda (tras Sōkan y Yūgiri) ofrezca decisiones reales y no sea inalcanzable.
 - Grimorio: con 3 ranuras y un kit fijo por personaje, lo que se aprenda con maestros, manuales o la 2.ª afinidad irá al grimorio; valorar si hacen falta más ranuras desbloqueables en el Hito 7.
 - Un tirador que retrocede puede alargar la persecución si el jugador no tiene kiro; valorar si debe dejar de huir al quedarse sin espacio o tras N retrocesos.
-- Controles táctiles: hay cruceta, barra de acciones pulsables y toque sobre el mapa (mover, atacar, viajar); faltan zoom con pellizco, pulsación larga para inspeccionar y pruebas en dispositivos reales (Hito 9).
+- Controles táctiles: hay cruceta, barra de acciones pulsables y toque sobre el mapa (mover, atacar, viajar); faltan zoom con pellizco, pulsación larga para inspeccionar y pruebas en dispositivos reales (Hito 10).
 - Arte: ya es propio y procedural (ver `05_direccion_artistica_audio.md`). Faltan más fotogramas de animación, altar y sprites de jefe.
 - Audio: desde el Hito 6.10 todo el sonido es **sintetizado por código** (sin archivos). Nadie lo ha escuchado todavía con altavoces: hace falta una pasada de oído (volúmenes, timbres, fatiga de la música) y decidir si se mantiene el sonido generado, se compone música real o se contrata.
 - Sigilo: revisar con jugadores si el alcance de percepción (8) y las 8 rondas de alerta son justos; los arbustos podrían tener un coste adicional.

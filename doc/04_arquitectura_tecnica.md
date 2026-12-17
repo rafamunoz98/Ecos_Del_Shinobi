@@ -84,3 +84,12 @@ TypeScript estricto, lint, formato, pruebas unitarias del core y pruebas de cone
 - `core/engine.ts`: `refreshBoard`/`acceptQuest`/`claimQuest` (encargos), `placeBell`/`chooseEnding`/`finishEnding`/`finaleAid` (final). Comandos nuevos: `Craft`. Eventos nuevos: `EndingReached`. Estado: `WorldState.quests`, `perks`, `ending`, `endings`; `Player.ecos`.
 - `ui/ending.ts`: pantalla de desenlace (`EndingScreen`).
 - **Ciclos de importación:** `story.ts` importa datos de contenido que a su vez importan `story.ts`. Los módulos de contenido no deben leer constantes de otros módulos al cargar (acceso temporal a una constante aún sin inicializar): por eso la Campana Mayor se registra en `story.ts` y no en `finale.ts`.
+
+## 10. Módulos añadidos en el Hito 9
+- **Inventario:** `content/bags.ts` (huecos, pilas, bolsas, precio de venta) y `core/inventory.ts` (reglas puras: caben/no caben, añadir, quitar, comprar bolsas, vender). `ui/slots.ts` pinta la barra de huecos. Todo objeto entra por `collect()`.
+- **Armas y encantamientos:** `content/enchants.ts` (`MODS`, `NATIVE_FX`, `weaponFx`), `content/enchanting.ts` (cristales, encantar, imbuir), `content/gear_legends.ts` (siete legendarias). El motor aplica el efecto en un único punto de golpe (resonancia incluida).
+- **Alquimia:** `content/ingredients.ts` (12 ingredientes, prefijo `ing:`), `content/alchemy.ts` (21 recetas, aprender, botica). Comandos `LearnRecipe`, `Brew`, `BuyIngredient`. `WorldState.recipes`.
+- **Arte:** `presentation/art/auras.ts` (auras elementales), `presentation/art/zonewalls.ts` (paredes y salidas por zona).
+- **Personajes:** `content/heroes.ts` (16 héroes: aspecto y estadísticas), `content/characters.ts` (pasiva y kit), `content/hero_techniques.ts` (22 técnicas `heroOnly`), `content/recruits.ts` (cómo se consigue cada uno). `presentation/heroStore.ts` guarda los héroes desbloqueados (clave `ecos_del_shinobi.unlocked.v1`) y el último elegido.
+- **Modelo:** `HeroId = Affinity | NewHeroId`; `Player.hero`, `CompanionRecord.hero`, `EchoRecord.hero`, `world.heroes`, `NewGameOptions.hero`. **`SCHEMA_VERSION = 17`**: `presentation/saveStore.ts` migra las partidas de la versión 16 (`hero = affinity`).
+- **Pasivas:** helpers en `core/engine.ts` (`boostHeal`, `passiveMult`, `tryDodge`, `statusBonusTurns`, `lifeSeal`). `tryDodge` solo consume números aleatorios si el héroe tiene la pasiva, así que las partidas ya grabadas no cambian.

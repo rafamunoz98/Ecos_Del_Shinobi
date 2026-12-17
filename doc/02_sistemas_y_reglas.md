@@ -308,3 +308,13 @@ Detalle y tablas en `15_hito8_campana_final.md`.
 - **Encargos:** hasta 4 activos (`MAX_ACTIVE_QUESTS`); objetivos cazar, duelo, entregar y despejar; recompensas de monedas, esquirlas, XP, equipo, objetos, técnica, estadística y mejoras de la aldea.
 - **Fabricación:** materiales `mat:<slug>`, recetas, comando `Craft` en la mesa de forja.
 - **Final:** tras vencer a Ōkane, la Campana Mayor ofrece cinco desenlaces con requisitos (`endingAvailable`); el Tañido lanza al Gran Eco (1500 de vida +10 % por Eco no liberado). No se puede abandonar el Campanario sin elegir.
+
+## 21. Reglas del Hito 9 **[Implementado]**
+Detalle, tablas y números en `16_hito9_inventario_armas_plantel.md`.
+- **Potenciadores en %:** Potenciado/Protegido/Vulnerable ±30 % (mínimo 2); veneno y quemadura 4 % de la vida máxima por ronda (1,2 % en jefes).
+- **Inventario por huecos:** 12 huecos comunes; pilas de 4 (pociones y pergaminos), 12 (arrojadizas), 10 (materiales) y 20 (ingredientes). Cinco bolsas de tres niveles que añaden huecos. Lo que no cabe queda en el suelo. Venta al 40 %.
+- **Armas:** daño base normalizado por tramo; cada arma trae un **efecto** de su elemento (electriza, ralentiza o congela, quema, empuja, resquebraja, pliega). **Resonancia** con tu afinidad: ×1,5 de probabilidad, +1 ronda, +20 % de salto. La forja mejora un % de la bonificación.
+- **Encantamientos:** Kohaku talla cristales (siete) y los usa para encantar armas o imbuir arrojadizas. Las siete armas legendarias ya llevan su efecto y no se encantan.
+- **Alquimia:** Ginjirō fabrica 21 recetas con 12 ingredientes; cada receta se aprende una vez por expedición pagando, entregando muestras, cobrando un encargo o despejando una zona.
+- **Cámaras ocultas:** solo con Buscar (`H`); aviso de «aura misteriosa». **Salidas:** 65 % en nicho de pared, el resto en escalera en medio de la sala.
+- **Personajes:** `Player.hero` (identidad, kit, pasiva) separado de `Player.affinity` (elemento). 16 héroes; se empieza con 2 y el resto se desbloquea al reclutarlos. Las técnicas del kit de un héroe se pueden usar aunque su elemento sea otro.

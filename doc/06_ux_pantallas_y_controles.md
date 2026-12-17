@@ -49,3 +49,10 @@ Novedades del Hito 7.4: los **reclutas** (PNJ con la cara de un héroe) esperan 
 - Sección **Ecos** en el menú; las opciones de destino de un Eco muestran qué da cada una.
 - **Campana Mayor:** ventana de elección con cinco opciones (teclas 1–5); las bloqueadas explican qué falta. Tras elegir, diálogo de epílogo y **pantalla de desenlace** (Espacio o Intro para volver al mundo).
 - Modo debug: diez toques seguidos sobre la semilla (HUD o menú).
+
+## 7. Novedades del Hito 9
+- **Selección de héroe:** tarjetas de los héroes desbloqueados y siluetas «???» con la pista de cómo conseguir cada uno; teclas 1–9 para los desbloqueados. Cuando reclutas a alguien nuevo, queda disponible para siempre.
+- **Mercader:** pestañas *Comprar*, *Vender* y *Bolsas*. **Menú de Objetos:** barra de huecos (comunes y de cada bolsa) y secciones de materiales, ingredientes y cristales.
+- **Kohaku** (encantamientos) y **Ginjirō** (botica, tres pestañas): ventanas propias, con lo que falta para cada receta o encantamiento.
+- **Cámaras ocultas:** mensaje de «aura misteriosa» al entrar; se descubren con `H`.
+- **Salidas** como nicho en la pared o escalera central, paredes con aspecto de zona y **auras elementales** en los enemigos.

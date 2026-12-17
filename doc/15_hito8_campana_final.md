@@ -93,10 +93,10 @@ Al vencer a **Ōkane** aparece la **Campana Mayor** en el piso del jefe y **no s
 
 ## 9. Lo que falta (a fecha de 2026-12-15)
 
-- **Personajes jugables extra**: hoy los héroes son los cinco ligados a una afinidad. Desbloquear más protagonistas exige desacoplar `Affinity` del identificador de héroe (`Player.hero`). Es el cambio estructural pendiente (ver sección 8 de `14_hito7_mundo_aldea_circulo.md`).
+- ~~**Personajes jugables extra**~~ — *hecho en el Hito 9.4 (16 héroes, `Player.hero`); ver `16_hito9_inventario_armas_plantel.md`.*
 - **Balance de la campaña completa**: no se ha jugado entera de principio a fin. Hay que revisar precios de la tienda (`weaponBase 18 + bonus × 10` puede ser caro en los tramos altos), economía de monedas, ritmo de experiencia y la tasa de materiales de los encargos de entrega (~0,16 por enemigo).
 - **Finales persistentes entre partidas** (hoy solo se guardan por partida) y perfil permanente (Hito 7.6).
 - **Contenido del Círculo en la tercera zona** (Hito 7.5) más allá de los jefes.
-- **Tienda**: vender objetos y encantar equipo.
+- ~~**Tienda**: vender objetos y encantar equipo.~~ *Hecho en el Hito 9 (venta al 40 %, Kohaku).*
 - **Audio**: sigue sin probarse con altavoces; no hay música ni efectos específicos del final.
 - **Pruebas en dispositivos táctiles reales** y en otros navegadores (Hito de beta web).
