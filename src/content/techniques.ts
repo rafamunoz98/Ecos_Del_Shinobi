@@ -1,5 +1,6 @@
 import type { Affinity, StatusId } from '../core/types';
 import { ECO_TECHNIQUES } from './ecos';
+import { HERO_TECHNIQUES } from './hero_techniques';
 
 /**
  * Forma de la técnica (cómo se apunta y qué casillas afecta):
@@ -33,6 +34,8 @@ export interface TechniqueDef {
   minLevel: number;
   /** Se aprende con un manual o un maestro (no por nivel). */
   learnable?: boolean;
+  /** Técnica propia de un personaje (Hito 9.4): solo sale de su kit, nunca de manuales, maestros ni jefes. */
+  heroOnly?: boolean;
   /** Fusión de dos afinidades: solo la aprende (y usa) quien domina las dos. */
   fusion?: readonly [Affinity, Affinity];
   /** Derriba los muros agrietados pegados a la zona que alcanza. */
@@ -82,6 +85,8 @@ const L = 99; // nivel de las técnicas que solo se aprenden
 
 // Las técnicas «Despertar» de los Ecos sellados (Hito 8.4): no salen por nivel ni en manuales, solo al sellar un Eco en ti.
 for (const t of Object.values(ECO_TECHNIQUES)) TECHNIQUES[t.id] = t;
+// Las técnicas propias de los personajes que se desbloquean durante la expedición (Hito 9.4): solo salen de su kit.
+for (const t of HERO_TECHNIQUES) TECHNIQUES[t.id] = t;
 
 define([
   // ---------- Ascua ----------

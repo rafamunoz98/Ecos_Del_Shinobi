@@ -261,7 +261,7 @@ describe('compañero único', () => {
     expect(talked.state.turn).toBe(s.turn); // hablar es gratis
     const r = applyCommand(s, { type: 'Choose', npcId: 'npc-c', optionId: 'liberar' });
     expect(r.ok).toBe(true);
-    expect(r.state.companion).toMatchObject({ affinity: 'rayo', downed: false });
+    expect(r.state.companion).toMatchObject({ hero: 'rayo', downed: false });
     expect(r.state.allies.some((a) => a.companion && a.kind === companionKind('rayo'))).toBe(true);
     expect(r.state.npcs.some((n) => isCaptiveKind(n.kind))).toBe(false);
     expect(r.events.some((e) => e.type === 'CompanionJoined')).toBe(true);

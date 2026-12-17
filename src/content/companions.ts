@@ -1,5 +1,5 @@
-import type { Affinity, CompanionEngage, CompanionOrders, CompanionRecord, CompanionStyle, EquipSlot, Player, VillageChest } from '../core/types';
-import { AFFINITIES } from './affinities';
+import type { CompanionEngage, CompanionOrders, CompanionRecord, CompanionStyle, EquipSlot, HeroId, Player, VillageChest } from '../core/types';
+import { HERO_IDS } from './heroes';
 import { BALANCE } from './balance';
 import { CHARACTERS } from './characters';
 import { getMod } from './enchants';
@@ -36,13 +36,13 @@ export const defaultOrders = (): CompanionOrders => ({ engage: 'auto', style: 'm
 export const emptyChest = (): VillageChest => ({ weapons: [], armors: [], trinkets: [], items: {} });
 
 /** Personajes que pueden acompañarte: los desbloqueados menos el que juegas. */
-export function companionCandidates(unlocked: readonly Affinity[], hero: Affinity): Affinity[] {
-  return AFFINITIES.filter((a) => a !== hero && unlocked.includes(a));
+export function companionCandidates(unlocked: readonly HeroId[], hero: HeroId): HeroId[] {
+  return HERO_IDS.filter((a) => a !== hero && unlocked.includes(a));
 }
 
 /** Ficha nueva de un compañero: vida y kiro llenos, sin equipo y con las órdenes indicadas (por defecto, las normales). */
-export function newCompanion(affinity: Affinity, level: number, orders: CompanionOrders = defaultOrders()): CompanionRecord {
-  const rec: CompanionRecord = { affinity, hp: 1, kiro: 0, downed: false, orders: { ...orders }, equipment: { weapon: null, armor: null, ring: null, pendant: null }, bag: {}, quiver: {} };
+export function newCompanion(hero: HeroId, level: number, orders: CompanionOrders = defaultOrders()): CompanionRecord {
+  const rec: CompanionRecord = { hero, hp: 1, kiro: 0, downed: false, orders: { ...orders }, equipment: { weapon: null, armor: null, ring: null, pendant: null }, bag: {}, quiver: {} };
   const st = companionStatsOf(level, rec, null);
   rec.hp = st.maxHp;
   rec.kiro = st.maxKiro;
@@ -65,7 +65,7 @@ export interface CompanionStats {
  */
 export function companionStatsOf(level: number, rec: CompanionRecord, owner: Pick<Player, 'weaponLevels' | 'ecos'> | null): CompanionStats {
   const c = BALANCE.companion;
-  const eco = mateBonusFor(owner?.ecos, rec.affinity);
+  const eco = mateBonusFor(owner?.ecos, rec.hero);
   const worn = wornEffects(rec.equipment);
   const weapon = getWeapon(rec.equipment.weapon);
   const forge = owner && rec.equipment.weapon ? forgeBonus(rec.equipment.weapon, owner.weaponLevels[rec.equipment.weapon] ?? 0) : 0;
@@ -79,8 +79,8 @@ export function companionStatsOf(level: number, rec: CompanionRecord, owner: Pic
 }
 
 /** Técnicas del kit del compañero que ya domina a ese nivel (el nivel del jugador) y que sabe usar él solo. */
-export function companionTechniques(affinity: Affinity, level: number): string[] {
-  return CHARACTERS[affinity].kit
+export function companionTechniques(hero: HeroId, level: number): string[] {
+  return CHARACTERS[hero].kit
     .filter((k) => k.level <= level)
     .map((k) => k.techniqueId)
     .filter(supportedByCompanion);

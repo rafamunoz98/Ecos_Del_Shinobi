@@ -107,7 +107,7 @@ export class Hud {
     const weapon = getWeapon(p.equipment.weapon);
     const armor = getEquipment(p.equipment.armor);
     el('meta').textContent = [
-      `${heroFor(p.affinity).name} · ${CHARACTERS[p.affinity].role} · ${AFFINITY_NAMES[p.affinity]}${p.affinity2 ? ` + ${AFFINITY_NAMES[p.affinity2]}` : ''}`,
+      `${heroFor(p.hero).name} · ${CHARACTERS[p.hero].role} · ${AFFINITY_NAMES[p.affinity]}${p.affinity2 ? ` + ${AFFINITY_NAMES[p.affinity2]}` : ''}`,
       `${placeLine(state)} · Turno ${state.turn}`,
       `Arma: ${weapon && p.equipment.weapon ? `${gearLabel(p.equipment.weapon, weaponLevel(p, p.equipment.weapon), state)} (+${weapon.bonus + forgeBonus(p.equipment.weapon, weaponLevel(p, p.equipment.weapon)) + (getMod(p.equipment.weapon)?.power ?? 0)})` : 'Puños'} · Fuerza ${p.strength}`,
       `Vestimenta: ${armor && p.equipment.armor ? `${gearLabel(p.equipment.armor, 0, state)} (+${armor.bonus + (getMod(p.equipment.armor)?.defense ?? 0)})` : '—'}`,
@@ -290,7 +290,7 @@ export class Hud {
     if (p.weapons.length > 0) specs.push({ key: 'B', icon: w?.id ?? 'punos', name: 'Cambiar arma', sub: w?.name ?? 'Puños', action: { type: 'weapon' } });
     specs.push({ key: 'H', icon: 'lupa', name: 'Buscar', sub: 'varias rondas: puertas ocultas', action: { type: 'search' } });
     specs.push({ key: 'X', icon: 'cofre', name: 'Interactuar', sub: 'cofre / puerta / forja / hablar', action: { type: 'interact' } });
-    if (state.companion) specs.push({ key: 'K', icon: state.companion.affinity, name: 'Compañero', sub: `${heroFor(state.companion.affinity).name} · ${ordersSummary(state.companion.orders)}`, action: { type: 'companion' } });
+    if (state.companion) specs.push({ key: 'K', icon: heroFor(state.companion.hero).affinity, name: 'Compañero', sub: `${heroFor(state.companion.hero).name} · ${ordersSummary(state.companion.orders)}`, action: { type: 'companion' } });
     specs.push({ key: 'Tab', icon: 'pergamino', name: 'Menú', sub: 'inventario y técnicas', action: { type: 'menu' } });
 
     const sig = JSON.stringify(specs.map((s) => [s.key, s.icon, s.name, s.sub, s.disabled]));
@@ -342,7 +342,7 @@ function placeLine(state: GameState): string {
 function companionLine(state: GameState): string {
   const rec = state.companion;
   if (!rec) return '';
-  const name = getAllyDef(companionKind(rec.affinity))?.name ?? 'Compañero';
+  const name = getAllyDef(companionKind(rec.hero))?.name ?? 'Compañero';
   const ally = state.allies.find((a) => a.companion);
   return `Compañero: ${name} · ${ally ? `${ally.hp}/${ally.maxHp}` : rec.downed ? 'fuera de combate' : 'te alcanza luego'} · Kiro ${rec.kiro} · ${ordersSummary(rec.orders)}`;
 }

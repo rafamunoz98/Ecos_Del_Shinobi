@@ -36,6 +36,10 @@ export interface GameMap {
 }
 
 export type Affinity = 'ascua' | 'marea' | 'vendaval' | 'piedra' | 'rayo';
+/** Los once personajes que se desbloquean durante la expedición (Hito 9.4). */
+export type NewHeroId = 'gondai' | 'raizo' | 'hanae' | 'kozan' | 'haruki' | 'kagetora' | 'sojiro' | 'sota' | 'hisoka' | 'kaien' | 'senri';
+/** Personajes jugables: los cinco originales (su id coincide con la afinidad con la que nacen) y los nuevos. La afinidad de cada uno está en `content/heroes`. */
+export type HeroId = Affinity | NewHeroId;
 export type StatusId =
   | 'quemadura'
   | 'aturdido'
@@ -58,7 +62,7 @@ export interface StatusEffect {
 }
 
 /** Destino de un Eco Primordial vencido (Hito 8.4): sellado en el protagonista, en un compañero o liberado. */
-export type EcoFate = { fate: 'self' } | { fate: 'mate'; hero: Affinity } | { fate: 'freed' };
+export type EcoFate = { fate: 'self' } | { fate: 'mate'; hero: HeroId } | { fate: 'freed' };
 
 export interface Player {
   pos: Vec;
@@ -74,9 +78,14 @@ export interface Player {
   strength: number;
   level: number;
   xp: number;
+  /** Afinidad de nacimiento (el elemento): la del personaje elegido, ver `hero`. */
   affinity: Affinity;
+  /** Personaje elegido (ver content/heroes): decide aspecto, estadísticas, pasiva y kit. Los cinco originales usan su afinidad como id. */
+  hero: HeroId;
   /** Pasiva del personaje elegido (ver content/characters). Las pruebas la dejan en null para medir las reglas base. */
   passive: PassiveId | null;
+  /** Sello de Vida (Hanae): el sector en que ya se usó su rescate (una vez por sector). */
+  lifeSealFloor?: number;
   /** Segunda afinidad: se aprende como recompensa del primer jefe (null hasta entonces). */
   affinity2: Affinity | null;
   /** Nivel de maestría de la segunda afinidad: empieza en 1 (su técnica más básica) y sube con cada nivel del jugador. */
@@ -149,8 +158,8 @@ export interface CompanionOrders {
 
 /** El compañero de la expedición: quién es y su estado, sus órdenes y todo lo que lleva encima. */
 export interface CompanionRecord {
-  /** Personaje (la afinidad hace de id: ver `Player.affinity`). */
-  affinity: Affinity;
+  /** Personaje compañero (ver `Player.hero`). */
+  hero: HeroId;
   /** Vida con la que dejó el último sector (la de reaparecer se calcula con tu nivel). */
   hp: number;
   /** Kiro actual. */
@@ -509,13 +518,13 @@ export type GameEvent =
   | { type: 'TechniqueLearned'; techniqueId: string; equipped: boolean }
   | { type: 'TechniqueEquipped'; techniqueId: string; replaced: string | null }
   | { type: 'AllySummoned'; allyId: string; pos: Vec }
-  | { type: 'CompanionJoined'; allyId: string; affinity: Affinity }
+  | { type: 'CompanionJoined'; allyId: string; affinity: HeroId }
   /** Eliges (o despides) al compañero en la posada: la interfaz pregunta qué equipo darle. */
-  | { type: 'CompanionChosen'; affinity: Affinity | null }
+  | { type: 'CompanionChosen'; affinity: HeroId | null }
   /** Un shinobi queda disponible como compañero en la posada (lo has convencido, liberado, vencido o pagado). */
-  | { type: 'HeroUnlocked'; hero: Affinity }
+  | { type: 'HeroUnlocked'; hero: HeroId }
   /** Aceptas el duelo: el shinobi se planta delante de ti como rival. */
-  | { type: 'DuelStarted'; hero: Affinity; enemyId: string }
+  | { type: 'DuelStarted'; hero: HeroId; enemyId: string }
   /** Tu compañero lanza una arrojadiza. */
   | { type: 'MateThrew'; itemId: string; from: Vec; to: Vec; hit: boolean }
   /** Tu compañero usa una técnica (`from` es donde está; `cells` las casillas que alcanza). */
@@ -612,7 +621,7 @@ export interface WorldState {
   /** Veces que has despertado en la aldea tras caer. */
   defeats: number;
   /** Personajes desbloqueados: los que pueden acompañarte (menos el que juegas). */
-  heroes: Affinity[];
+  heroes: HeroId[];
   /** El baúl de la aldea. */
   chest: VillageChest;
   /** Encargos del tablón: aceptados y cobrados (ver content/quests). */
@@ -660,8 +669,10 @@ export interface PendingPick {
 
 export interface NewGameOptions {
   seed: number;
-  /** Si se omite, se sortea una de las cinco con la semilla (decisión de diseño). */
-  affinity?: Affinity;
+  /** Personaje con el que se empieza (los cinco originales se identifican por su afinidad). Si se omite, se sortea uno de los cinco con la semilla. */
+  affinity?: HeroId;
+  /** Igual que `affinity`, con un nombre menos confuso para los personajes nuevos. */
+  hero?: HeroId;
   /** Modo debug: la partida empieza marcada y con las acciones de `applyDebug` disponibles. */
   debug?: boolean;
   /** Sala en ASCII (pruebas y prototipos). Sin ella, se genera el sector 1 proceduralmente. */

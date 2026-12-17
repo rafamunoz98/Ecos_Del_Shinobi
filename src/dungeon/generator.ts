@@ -7,7 +7,7 @@ import { GROUND_LOOT, MANUAL_FUSION, MANUAL_ITEM, VAULT_EXTRAS, VAULT_GEAR, coin
 import { echoKind, echoStats, ECHO_FLOORS, type EchoRecord } from '../content/echo';
 import { RECRUITS, recruitKind } from '../content/recruits';
 import { ALTAR_KIND, NPC_BY_FLOOR, altarOffer, captiveKind, notesForFloor } from '../content/story';
-import type { Affinity, ChallengeKind, Chest, Drop, Enemy, GameMap, Hazard, Npc, Scroll, TerrainKind, Vec } from '../core/types';
+import type { Affinity, ChallengeKind, HeroId, Chest, Drop, Enemy, GameMap, Hazard, Npc, Scroll, TerrainKind, Vec } from '../core/types';
 import { arenaLevel } from './arena';
 import { createBoss, createEnemy, pickEnemyDef } from './spawn';
 
@@ -79,7 +79,7 @@ export interface LevelParams {
   /** Eco de la expedición anterior que espera en este sector (solo se pasa donde toca: ver `echoFloorOf`). */
   echo?: EchoRecord;
   /** Shinobi que esperan en este sector para unirse a ti (mundo por zonas; ver `recruitsOnFloor`). */
-  recruits?: readonly Affinity[];
+  recruits?: readonly HeroId[];
   /** Repetición de una zona ya completada: sin los objetos garantizados de la primera vez (sanación, Fuerza, cámara oculta). */
   revisit?: boolean;
   /** Piso propio del jefe (mundo por zonas): una arena fija con el jefe `bossId` y nada más. Sin esto, el jefe vive en un sector normal. */
@@ -865,7 +865,7 @@ export function echoFloorOf(seed: number): number {
 
 /** Deja al eco dormido en la sala más grande que no sea la de entrada ni la de salida, con su propia semilla (no toca el resto). */
 function placeEcho(level: GeneratedLevel, rng: Rng, rec: EchoRecord, floor: number): void {
-  const def = ENEMIES[echoKind(rec.affinity)];
+  const def = ENEMIES[echoKind(rec.hero)];
   if (!def) return;
   const inRoom = (r: Room, p: Vec): boolean => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
   const map = level.map;

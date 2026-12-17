@@ -4,10 +4,10 @@
  * Custodios del Umbral, Círculo de la Campana Hueca, Peregrinos del Pulso). Los diálogos son cortos a propósito.
  */
 
-import type { Affinity } from '../core/types';
+import type { Affinity, HeroId } from '../core/types';
 import { AFFINITIES, AFFINITY_NAMES } from './affinities';
 import { CHARACTERS } from './characters';
-import { HEROES } from './heroes';
+import { HEROES, HERO_IDS } from './heroes';
 import { RECRUITS, recruitKind, recruitWhere } from './recruits';
 import { ECO_DIALOGUES, ECO_NPCS, ECO_RELICS } from './ecos';
 import { CAMPAIGN_DIALOGUES, CAMPAIGN_NOTES, CAMPAIGN_NPCS, CAMPAIGN_NPC_BY_FLOOR, CAMPAIGN_RELICS } from './campaign_story';
@@ -263,13 +263,13 @@ export type Gain =
   /** Solo cuenta algo (la Peregrina): muestra un diálogo cada vez. */
   | { kind: 'dialogue'; id: string }
   /** Posada de la aldea: eliges a tu compañero (null = ir sin compañero). */
-  | { kind: 'companionPick'; hero: Affinity | null }
+  | { kind: 'companionPick'; hero: HeroId | null }
   /** Convences, liberas o pagas a ese héroe: queda disponible como compañero en la posada. */
-  | { kind: 'recruit'; hero: Affinity }
+  | { kind: 'recruit'; hero: HeroId }
   /** Aceptas el duelo con ese héroe: aparece como rival y, si lo vences, queda disponible como compañero. */
-  | { kind: 'duel'; hero: Affinity }
+  | { kind: 'duel'; hero: HeroId }
   /** Eco Primordial aquietado: lo sellas en ti, en un compañero (su héroe) o lo liberas. */
-  | { kind: 'ecoFate'; fate: 'self' | 'free' | Affinity }
+  | { kind: 'ecoFate'; fate: 'self' | 'free' | HeroId }
   /** Tablón de encargos: aceptar, cobrar o consultar el avance de un encargo. */
   | { kind: 'questAccept'; id: string }
   | { kind: 'questClaim'; id: string }
@@ -492,9 +492,9 @@ Object.assign(NPCS, CAMPAIGN_NPCS, ECO_NPCS);
 
 // ---------- La aldea (Hito 7) ----------
 
-export const companionOptionId = (a: Affinity): string => `companero_${a}`;
+export const companionOptionId = (a: HeroId): string => `companero_${a}`;
 /** Opción de la posada que cuenta dónde está un shinobi que aún no se ha unido. */
-export const rumorOptionId = (a: Affinity): string => `rumor_${a}`;
+export const rumorOptionId = (a: HeroId): string => `rumor_${a}`;
 export const COMPANION_NONE = 'companero_ninguno';
 
 export const VILLAGE_NPCS = {
@@ -566,15 +566,15 @@ NPCS[VILLAGE_NPCS.posada] = {
   reusable: true,
   // Un compañero por cada personaje; `npc.offer` (lo gestiona el motor) deja solo los desbloqueados y distintos al tuyo.
   options: [
-    ...AFFINITIES.map((a): NpcOption => ({
+    ...HERO_IDS.map((a): NpcOption => ({
       id: companionOptionId(a),
       label: `Llamar a ${HEROES[a].name}`,
-      description: `${HEROES[a].epithet} · ${CHARACTERS[a].role} · ${AFFINITY_NAMES[a]}. ${CHARACTERS[a].playstyle}`,
+      description: `${HEROES[a].epithet} · ${CHARACTERS[a].role} · ${AFFINITY_NAMES[HEROES[a].affinity]}. ${CHARACTERS[a].playstyle}`,
       gains: [{ kind: 'companionPick', hero: a }],
     })),
     { id: COMPANION_NONE, label: 'Ir sin compañero', description: 'Despide al que te acompaña (su equipo queda en el baúl de la aldea).', gains: [{ kind: 'companionPick', hero: null }] },
     // Los rumores: dónde está cada shinobi que aún no se ha unido (el motor deja solo los de los que faltan).
-    ...AFFINITIES.map((a): NpcOption => ({
+    ...HERO_IDS.map((a): NpcOption => ({
       id: rumorOptionId(a),
       label: `Preguntar por ${HEROES[a].name}`,
       description: `${HEROES[a].epithet} · ${CHARACTERS[a].role}. Aún no lo has conocido: la posadera sabe dónde se le ha visto.`,
@@ -622,7 +622,7 @@ NPCS[VILLAGE_NPCS.tablon] = {
 
 // ---------- Reclutas: los otros shinobi, repartidos por el mundo (ver content/recruits) ----------
 
-for (const a of AFFINITIES) {
+for (const a of HERO_IDS) {
   const r = RECRUITS[a];
   const hero = HEROES[a];
   const kind = recruitKind(a);

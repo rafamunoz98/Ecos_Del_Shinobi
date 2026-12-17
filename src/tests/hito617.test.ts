@@ -12,7 +12,7 @@ import { echoFloorOf, generateLevel } from '../dungeon/generator';
 import { createEnemy } from '../dungeon/spawn';
 import { attack, makeGame } from './helpers';
 
-const REC: EchoRecord = { affinity: 'rayo', affinity2: 'marea', level: 5, floor: 4, weapon: 'hoja_afilada~oxido', armor: 'cota_de_laminas' };
+const REC: EchoRecord = { hero: 'rayo', affinity: 'rayo', affinity2: 'marea', level: 5, floor: 4, weapon: 'hoja_afilada~oxido', armor: 'cota_de_laminas' };
 
 describe('eco de la expedición anterior: contenido', () => {
   it('hay un eco por afinidad, con su nombre, su afinidad y al menos una habilidad', () => {
@@ -80,7 +80,7 @@ describe('eco de la expedición anterior: lo que se guarda', () => {
       s.floor = 3;
       s.player.equipment.weapon = 'hoja_afilada';
     });
-    expect(echoFromState(g)).toEqual({ affinity: 'ascua', affinity2: 'piedra', level: 4, floor: 3, weapon: 'hoja_afilada', armor: null });
+    expect(echoFromState(g)).toEqual({ hero: 'ascua', affinity: 'ascua', affinity2: 'piedra', level: 4, floor: 3, weapon: 'hoja_afilada', armor: null });
   });
 });
 

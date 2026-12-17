@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HEROES, heroFor } from '../content/heroes';
+import { HEROES, HERO_IDS, heroFor } from '../content/heroes';
 import { AFFINITIES } from '../content/affinities';
 import { ENEMIES } from '../content/enemies';
 import { applyCommand } from '../core/engine';
@@ -264,13 +264,15 @@ describe('viaje automático con clic', () => {
 });
 
 describe('protagonistas por afinidad', () => {
-  it('hay un protagonista por cada afinidad, con nombre y apodo propios', () => {
-    expect(Object.keys(HEROES).sort()).toEqual([...AFFINITIES].sort());
-    const names = AFFINITIES.map((a) => heroFor(a).name);
-    expect(new Set(names).size).toBe(AFFINITIES.length);
-    for (const a of AFFINITIES) {
+  it('hay un protagonista por cada personaje (los cinco de siempre y los once nuevos), con nombre y apodo propios', () => {
+    expect(Object.keys(HEROES).sort()).toEqual([...HERO_IDS].sort());
+    const names = HERO_IDS.map((a) => heroFor(a).name);
+    expect(new Set(names).size).toBe(HERO_IDS.length);
+    for (const a of AFFINITIES) expect(heroFor(a).affinity, a).toBe(a);
+    for (const a of HERO_IDS) {
       const h = heroFor(a);
       expect(h.id).toBe(a);
+      expect(AFFINITIES).toContain(h.affinity);
       expect(h.name.length).toBeGreaterThan(3);
       expect(h.epithet.length).toBeGreaterThan(3);
       expect(h.blurb.length).toBeGreaterThan(20);

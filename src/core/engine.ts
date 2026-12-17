@@ -5,11 +5,11 @@ import { ENEMIES, getEnemy, isBossFloor, type EnemyDef, type SkillDef } from '..
 import { CHEST_LOOT, CURRENCY, EQUIPMENT, KEYS, LACQUER_LOOT, MANUAL_FUSION, MANUAL_ITEM, coinAmount, getEquipment, isKey, lootTableFor, type LootEntry } from '../content/items';
 import { itemName } from '../content/names';
 import { AFFINITIES, AFFINITY_NAMES, affinityFactor, companionAffinityFor, scaleDamage } from '../content/affinities';
-import { hasPassive, kitAt, teachableFor } from '../content/characters';
+import { CHARACTERS, hasPassive, kitAt, teachableFor } from '../content/characters';
 import { TECHNIQUES, affinitiesOf, fusionFor, getTechnique, techniquesFor, type TechniqueDef } from '../content/techniques';
 import { companionKind, getAllyDef } from '../content/allies';
 import { companionCandidates, companionStatsOf, companionTechniques, emptyChest, isGear, mateLoad, mateSlotOf, newCompanion, ordersSummary, type CompanionStats } from '../content/companions';
-import { heroFor } from '../content/heroes';
+import { HERO_IDS, heroFor } from '../content/heroes';
 import { MERCHANT_KIND, SHOP_PRICES } from '../content/shop';
 import { BAGS, SLOT_KIND_NAMES, getBag, type BagId } from '../content/bags';
 import { ALCHEMIST_KIND, BATCH_MAX, canLearn, getAlchemyRecipe, getShopItem, knowsRecipe } from '../content/alchemy';
@@ -51,6 +51,7 @@ import type {
   Enemy,
   GameEvent,
   GameState,
+  HeroId,
   InvalidReason,
   Npc,
   Offer,
@@ -269,7 +270,9 @@ function validateTechnique(s: GameState, techniqueId: string, target: Vec): Inva
   if (!def) return 'unknown_technique';
   const p = s.player;
   if (!p.techniques.includes(techniqueId)) return 'not_known';
-  if (def.affinity && !affinitiesOf(p).includes(def.affinity)) return 'wrong_affinity';
+  // Las técnicas del kit de tu personaje siempre se pueden usar, aunque mezclen afinidades (Sōjirō lleva una cura de agua).
+  const inKit = CHARACTERS[p.hero].kit.some((k) => k.techniqueId === techniqueId);
+  if (def.affinity && !inKit && !affinitiesOf(p).includes(def.affinity)) return 'wrong_affinity';
   if (def.fusion && !def.fusion.every((a) => affinitiesOf(p).includes(a))) return 'wrong_affinity'; // una fusión exige dominar sus dos afinidades
   if (p.kiro < def.kiroCost) return 'not_enough_kiro';
   const t = def.target;
@@ -464,8 +467,8 @@ export function optionBlocker(state: GameState, opt: NpcOption): string | null {
   const pick = opt.gains.find((g): g is Extract<typeof g, { kind: 'companionPick' }> => g.kind === 'companionPick');
   if (pick) {
     if (pick.hero === null) return state.companion ? null : 'No llevas compañero.';
-    if (state.companion?.affinity === pick.hero) return 'Ya te acompaña.';
-    if (pick.hero === p.affinity || !state.world?.heroes.includes(pick.hero)) return 'No está disponible.';
+    if (state.companion?.hero === pick.hero) return 'Ya te acompaña.';
+    if (pick.hero === p.hero || !state.world?.heroes.includes(pick.hero)) return 'No está disponible.';
   }
   const trip = opt.gains.find((g) => g.kind === 'travel');
   if (trip && !state.world?.unlocked.includes(trip.zone)) return 'Esa zona aún está cerrada.';
@@ -982,7 +985,57 @@ function damageEnemy(ctx: Ctx, enemy: Enemy, amount: number, source: string, mul
 
 /** Marea Viva: toda curación rinde un 50 % más. */
 function boostHeal(p: Player, amount: number): number {
-  return hasPassive(p, 'marea_viva') ? Math.ceil(amount * 1.5) : amount;
+  let m = 1;
+  if (hasPassive(p, 'marea_viva') || hasPassive(p, 'sello_de_vida')) m *= 1.5;
+  if (hasPassive(p, 'bosque_vivo')) m *= 1.25;
+  return m === 1 ? amount : Math.ceil(amount * m);
+}
+
+/**
+ * Multiplicador de daño de las pasivas de los personajes que se desbloquean durante la expedición (Hito 9.4); los cinco originales
+ * dan ×1. `basic` = golpes y arrojadizas; `tech` = técnicas. Se redondea y nunca baja de 1.
+ */
+function passiveMult(p: Player, enemy: Enemy, kind: 'basic' | 'tech'): number {
+  let m = 1;
+  if (hasPassive(p, 'corazon_desbocado') && p.hp * 2 < p.maxHp) m *= kind === 'basic' ? 1.5 : 1.3;
+  if (hasPassive(p, 'voluntad_de_hierro') && kind === 'tech') m *= 1.2;
+  if (hasPassive(p, 'mente_fria') && enemy.statuses.some((st) => st.id === 'atado' || st.id === 'ralentizado' || st.id === 'aturdido')) m *= 1.3;
+  if (hasPassive(p, 'mira_fulgurante') && chebyshev(p.pos, enemy.pos) >= 3) m *= 1.3;
+  return m;
+}
+const boosted = (dmg: number, m: number): number => (m === 1 ? dmg : Math.max(1, Math.round(dmg * m)));
+
+/** Probabilidad de esquivar un golpe (Marca del Instante 25 %, Ojo del Cuervo 15 %). */
+function dodgeChance(p: Player): number {
+  return (hasPassive(p, 'marca_del_instante') ? 0.25 : 0) + (hasPassive(p, 'ojo_del_cuervo') ? 0.15 : 0);
+}
+
+/** ¿Esquivas el golpe de este enemigo? Solo gasta azar quien tiene una pasiva de esquiva (las partidas de siempre no cambian). */
+function tryDodge(ctx: Ctx, enemy: Enemy): boolean {
+  const chance = dodgeChance(ctx.state.player);
+  if (chance <= 0 || ctx.state.debug?.god) return false;
+  if (rand(ctx) >= chance) return false;
+  say(ctx, `¡Esquivas el golpe de ${enemyName(enemy)}!`);
+  return true;
+}
+
+/** Turnos extra de un estado que provocas, según la pasiva (Mente Fría: atar y frenar; Ojo del Cuervo: ceguera y aturdimiento). */
+function statusBonusTurns(p: Player, status: StatusId): number {
+  if (hasPassive(p, 'mente_fria') && (status === 'atado' || status === 'ralentizado')) return 2;
+  if (hasPassive(p, 'ojo_del_cuervo') && (status === 'aturdido' || status === 'ceguera')) return 2;
+  return 0;
+}
+
+/** Sello de Vida: una vez por sector, al caer por debajo del 30 % de vida recuperas el 40 % de tu vida máxima. */
+function lifeSeal(ctx: Ctx): void {
+  const s = ctx.state;
+  const p = s.player;
+  if (!hasPassive(p, 'sello_de_vida') || p.hp <= 0 || p.hp >= p.maxHp * 0.3 || p.lifeSealFloor === s.floor) return;
+  p.lifeSealFloor = s.floor;
+  const gained = Math.min(Math.ceil(p.maxHp * 0.4), p.maxHp - p.hp);
+  p.hp += gained;
+  ctx.events.push({ type: 'HealApplied', amount: gained, resource: 'hp' });
+  say(ctx, `El Sello de Vida se enciende: recuperas ${gained} de vida.`);
 }
 
 function defeatPlayer(ctx: Ctx): void {
@@ -1022,7 +1075,7 @@ function damagePlayer(ctx: Ctx, rawAmount: number, source: string, mult = 1): vo
   if (p.hp <= 0) {
     ctx.state.stats.defeatedBy = ctx.state.enemies.find((e) => e.id === source)?.kind ?? source;
     defeatPlayer(ctx);
-  }
+  } else lifeSeal(ctx);
 }
 
 /** Un estado no se acumula: volver a aplicarlo refresca su duración al máximo de ambas. */
@@ -1328,7 +1381,7 @@ function levelUp(ctx: Ctx): void {
   p.kiro += BALANCE.levelUp.kiro;
   if (p.level % BALANCE.levelUp.powerEvery === 0) p.power += 1;
   if (p.affinity2) p.tier2 += 1;
-  const unlocked = [...kitAt(p.affinity, p.level), ...(p.affinity2 ? techniquesFor(p.affinity2, p.tier2) : [])];
+  const unlocked = [...kitAt(p.hero, p.level), ...(p.affinity2 ? techniquesFor(p.affinity2, p.tier2) : [])];
   const learned = unlocked.filter((id, i) => unlocked.indexOf(id) === i && !p.techniques.includes(id) && !p.grimoire.includes(id));
   ctx.events.push({ type: 'LevelUp', level: p.level, learned });
   say(ctx, `¡Subes al nivel ${p.level}!`);
@@ -1388,6 +1441,12 @@ function registerKill(ctx: Ctx, e: Enemy): void {
   gainXp(ctx, xpFor(e, s.floor));
   if (def?.summoned) return;
   s.floorKilled += 1;
+  // Voluntad de Hierro (Kagetora): cada enemigo que cae te da vida y kiro.
+  if (hasPassive(s.player, 'voluntad_de_hierro') && s.status === 'playing') {
+    s.player.hp = Math.min(s.player.maxHp, s.player.hp + 2);
+    s.player.kiro = Math.min(s.player.maxKiro, s.player.kiro + 1);
+    ctx.events.push({ type: 'HealApplied', amount: 2, resource: 'hp' });
+  }
   questProgress(ctx, (q) => killCounts(q, e.kind) || (q.objective.kind === 'hunt' && q.objective.enemy === e.kind));
   if (!s.floorCleared && s.floorEnemies > 0 && s.floorKilled >= s.floorEnemies) {
     s.floorCleared = true;
@@ -1702,7 +1761,7 @@ function finishEnding(ctx: Ctx, id: EndingId): void {
 function ecoOffer(s: GameState): string[] {
   const out: string[] = [];
   if (ecosCarriedBy(s.player.ecos, 'self').length < ECO_CAPACITY) out.push('sello_yo');
-  for (const h of s.world?.heroes ?? []) if (h !== s.player.affinity) out.push(ecoMateOption(h));
+  for (const h of s.world?.heroes ?? []) if (h !== s.player.hero) out.push(ecoMateOption(h));
   out.push(ecoFreeOption);
   return out;
 }
@@ -1731,7 +1790,7 @@ function givePackage(p: Player, pk: EcoPackage): void {
 }
 
 /** Decides qué hacer con el Eco: sellarlo en ti, en un compañero o liberarlo. */
-function sealEco(ctx: Ctx, npc: Npc, fate: 'self' | 'free' | Affinity): void {
+function sealEco(ctx: Ctx, npc: Npc, fate: 'self' | 'free' | HeroId): void {
   const s = ctx.state;
   const p = s.player;
   const eco = ecoOfFateKind(npc.kind);
@@ -1989,7 +2048,7 @@ function castTechnique(ctx: Ctx, def: TechniqueDef, target: Vec): void {
     if (!cells.some((c) => equals(c, enemy.pos))) continue;
     if (def.damage) {
       const factor = affinityFactor(def.fusion ?? [def.affinity], enemy.affinity);
-      const dmg = scaleDamage(calcDamage(def.damage.power, levelBonus, def.damage.ignoreDefense ? 0 : defenseOf(enemy)), factor);
+      const dmg = boosted(scaleDamage(calcDamage(def.damage.power, levelBonus, def.damage.ignoreDefense ? 0 : defenseOf(enemy)), factor), passiveMult(p, enemy, 'tech'));
       damageEnemy(ctx, enemy, dmg, def.id, factor);
       say(ctx, `${enemyName(enemy)} recibe ${dmg} de daño.${factorNote(factor, 'enemy')}`);
     }
@@ -1997,8 +2056,9 @@ function castTechnique(ctx: Ctx, def: TechniqueDef, target: Vec): void {
       if (isBoss(enemy) && BOSS_IMMUNE.includes(def.inflict.status)) {
         say(ctx, `${enemyName(enemy)} es inmune a ${STATUS_NAMES[def.inflict.status].toLowerCase()}.`);
       } else {
-        applyStatus(enemy, def.inflict.status, def.inflict.turns);
-        ctx.events.push({ type: 'StatusApplied', targetId: enemy.id, status: def.inflict.status, turns: def.inflict.turns });
+        const turns = def.inflict.turns + statusBonusTurns(p, def.inflict.status);
+        applyStatus(enemy, def.inflict.status, turns);
+        ctx.events.push({ type: 'StatusApplied', targetId: enemy.id, status: def.inflict.status, turns });
       }
     }
     if (def.push && enemy.hp > 0 && !isBoss(enemy)) pushEnemy(ctx, enemy, def.push);
@@ -2408,7 +2468,7 @@ function pickUp(ctx: Ctx, arrived = true): void {
     if (d.owner === 'companion' && s.companion) {
       s.companion.quiver[d.itemId] = (s.companion.quiver[d.itemId] ?? 0) + d.count;
       ctx.events.push({ type: 'ItemPickedUp', itemId: d.itemId, count: d.count });
-      say(ctx, `Recoges ${d.count > 1 ? `${d.count} × ` : ''}${getThrowable(d.itemId)?.name ?? d.itemId} y se lo devuelves a ${heroFor(s.companion.affinity).name}.`);
+      say(ctx, `Recoges ${d.count > 1 ? `${d.count} × ` : ''}${getThrowable(d.itemId)?.name ?? d.itemId} y se lo devuelves a ${heroFor(s.companion.hero).name}.`);
       continue;
     }
     if (d.known && isArcana(d.itemId) && !s.player.known.includes(d.itemId)) s.player.known.push(d.itemId);
@@ -2668,7 +2728,7 @@ function descend(ctx: Ctx, fall = false): void {
   const companion = !w && !revisit && next === BALANCE.companion.floor && !s.companion ? companionAffinityFor(s.player.affinity) : undefined;
   const echo = !revisit && s.echo && next === echoFloorOf(s.seed) ? s.echo : undefined;
   // Los shinobi que esperan en este sector (también al repetir una zona: así no se pierde ninguno).
-  const waiting = w && !bossFloor ? recruitsOnFloor(next, w.heroes, s.player.affinity) : [];
+  const waiting = w && !bossFloor ? recruitsOnFloor(next, w.heroes, s.player.hero) : [];
   const recruits = waiting.length > 0 ? waiting : undefined;
   // Con mundo, el jefe tiene un piso propio (una arena) y las «fases» de los objetos garantizados son las zonas.
   const level = generateLevel({ seed: levelSeed(s), floor: next, boss: bossFloor, companion, echo, recruits, revisit, arena: w ? bossFloor : false, bossId: zone?.bossId, bossFloors: w ? ZONE_BOSS_FLOORS : undefined });
@@ -2695,13 +2755,13 @@ function refreshInn(ctx: Ctx): void {
   const inn = s.npcs.find((n) => n.kind === VILLAGE_NPCS.posada);
   if (inn) {
     // Los que ya conoces, ir sin nadie y, para los que aún no, un rumor de dónde se les ha visto.
-    const rumors = AFFINITIES.filter((a) => a !== s.player.affinity && !w.heroes.includes(a)).map(rumorOptionId);
-    inn.offer = [...companionCandidates(w.heroes, s.player.affinity).map(companionOptionId), COMPANION_NONE, ...rumors];
+    const rumors = HERO_IDS.filter((a) => a !== s.player.hero && !w.heroes.includes(a)).map(rumorOptionId);
+    inn.offer = [...companionCandidates(w.heroes, s.player.hero).map(companionOptionId), COMPANION_NONE, ...rumors];
   }
   // Un shinobi que se contrata en la plaza aparece cuando se completa la zona que lo abre (y se marcha al unirse).
   {
-    const waiting = recruitsInVillage(w.cleared, w.heroes, s.player.affinity);
-    s.npcs = s.npcs.filter((n) => !isRecruitKind(n.kind) || waiting.includes(recruitHeroOf(n.kind) as Affinity));
+    const waiting = recruitsInVillage(w.cleared, w.heroes, s.player.hero);
+    s.npcs = s.npcs.filter((n) => !isRecruitKind(n.kind) || waiting.includes(recruitHeroOf(n.kind) as HeroId));
     for (const a of waiting) {
       if (!s.npcs.some((n) => n.kind === recruitKind(a))) s.npcs.push({ id: `npc-recluta-${a}`, kind: recruitKind(a), pos: { ...VISITOR_SPOT }, used: false });
     }
@@ -2860,7 +2920,8 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       ctx.events.push({ type: 'PlayerAttacked', weaponId: plan.weapon.id, cells: plan.cells, targets: plan.hits.map((e) => e.pos) });
       for (const enemy of plan.hits) {
         const factor = affinityFactor([weaponFx(p.equipment.weapon)?.mod.affinity], enemy.affinity);
-        const normal = scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor);
+        const mult = passiveMult(p, enemy, 'basic');
+        const normal = boosted(scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor), mult);
         let dmg = normal;
         if (enemy.alert === 0) {
           dmg *= hasPassive(p, 'relampago_blanco') ? BALANCE.sneakMultiplier + 1 : BALANCE.sneakMultiplier;
@@ -2872,9 +2933,20 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
         }
         damageEnemy(ctx, enemy, dmg, 'ataque_basico', factor);
         applyWeaponMod(ctx, enemy, normal, factor);
+        // Sed de Marea (Kaien): cada golpe cuerpo a cuerpo te cura 1 de vida y te devuelve 1 de kiro.
+        if (hasPassive(p, 'sed_de_marea') && chebyshev(p.pos, enemy.pos) <= 1) {
+          if (p.hp < p.maxHp) {
+            p.hp += 1;
+            ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'hp' });
+          }
+          if (p.kiro < p.maxKiro) {
+            p.kiro += 1;
+            ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'kiro' });
+          }
+        }
         // Hojas gemelas: un segundo golpe (no es furtivo: el primero ya alertó al enemigo).
         if (plan.weapon.kind === 'twin' && enemy.hp > 0) {
-          const second = scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor);
+          const second = boosted(scaleDamage(calcDamage(effectivePower(p), 0, defenseOf(enemy)), factor), mult);
           say(ctx, `Y otra vez (${second} de daño).`);
           damageEnemy(ctx, enemy, second, 'ataque_basico', factor);
           applyWeaponMod(ctx, enemy, second, factor);
@@ -2897,7 +2969,7 @@ function resolvePlayerAction(ctx: Ctx, cmd: Command): void {
       ctx.events.push({ type: 'ItemThrown', itemId: def.id, from: p.pos, to: landing, hit: Boolean(victim) });
       if (victim) {
         const bonus = Math.floor((p.level - 1) / 2);
-        let dmg = calcDamage(def.damage, bonus, def.ignoreDefense ? 0 : defenseOf(victim));
+        let dmg = boosted(calcDamage(def.damage, bonus, def.ignoreDefense ? 0 : defenseOf(victim)), passiveMult(p, victim, 'basic'));
         if (victim.alert === 0) {
           dmg *= hasPassive(p, 'relampago_blanco') ? BALANCE.sneakMultiplier + 1 : BALANCE.sneakMultiplier;
           ctx.state.stats.sneakAttacks += 1;
@@ -3292,7 +3364,7 @@ function enemyCanEnter(s: GameState, self: Enemy, p: Vec): boolean {
 
 // ---------- Compañero ----------
 
-const mateName = (rec: { affinity: Affinity }): string => heroFor(rec.affinity).name;
+const mateName = (rec: { hero: HeroId }): string => heroFor(rec.hero).name;
 const atBase = (s: GameState): boolean => !!s.world && s.floor === 0;
 
 /** Pone al día las estadísticas del compañero (nivel, equipo): su vida máxima sube o baja con lo que lleva. */
@@ -3316,7 +3388,7 @@ function refreshMate(s: GameState): void {
 // ----- Reclutamiento (Hito 7.4): los otros shinobi se ganan por el camino -----
 
 /** El shinobi queda disponible en la posada. Si lo conocías por un PNJ del mapa, ese PNJ se marcha hacia la aldea. */
-function unlockHero(ctx: Ctx, hero: Affinity): void {
+function unlockHero(ctx: Ctx, hero: HeroId): void {
   const w = ctx.state.world;
   if (!w || w.heroes.includes(hero)) return;
   w.heroes.push(hero);
@@ -3326,14 +3398,14 @@ function unlockHero(ctx: Ctx, hero: Affinity): void {
 }
 
 /** Convences, liberas o pagas a un shinobi: se une a tu causa y su PNJ desaparece del sector. */
-function recruitHero(ctx: Ctx, hero: Affinity, npc: Npc): void {
+function recruitHero(ctx: Ctx, hero: HeroId, npc: Npc): void {
   ctx.state.npcs = ctx.state.npcs.filter((n) => n.id !== npc.id);
   ctx.events.push({ type: 'Dialogue', id: `${recruitKind(hero)}_ok` });
   unlockHero(ctx, hero);
 }
 
 /** Aceptas el duelo: el shinobi ocupa su sitio como rival (con la fuerza que toca a este piso) y te ataca. */
-function startDuel(ctx: Ctx, hero: Affinity, npc: Npc): void {
+function startDuel(ctx: Ctx, hero: HeroId, npc: Npc): void {
   const s = ctx.state;
   const def = getEnemy(rivalKind(hero));
   if (!def) return;
@@ -3366,7 +3438,7 @@ function placeCompanion(ctx: Ctx, hp: number): boolean {
   const st = companionStatsOf(s.player.level, rec, s.player);
   const ally: Ally = {
     id: `ally-companion`,
-    kind: companionKind(rec.affinity),
+    kind: companionKind(rec.hero),
     pos: cells[0],
     hp: Math.max(1, Math.min(st.maxHp, hp)),
     maxHp: st.maxHp,
@@ -3378,7 +3450,7 @@ function placeCompanion(ctx: Ctx, hp: number): boolean {
   s.allies.push(ally);
   rec.downed = false;
   rec.kiro = Math.min(rec.kiro, st.maxKiro);
-  ctx.events.push({ type: 'CompanionJoined', allyId: ally.id, affinity: rec.affinity });
+  ctx.events.push({ type: 'CompanionJoined', allyId: ally.id, affinity: rec.hero });
   return true;
 }
 
@@ -3548,7 +3620,7 @@ function healMate(ctx: Ctx): void {
 }
 
 /** Elige (o despide, con null) al compañero en la posada: lo que llevaba el anterior queda en el baúl. */
-function chooseCompanion(ctx: Ctx, hero: Affinity | null): void {
+function chooseCompanion(ctx: Ctx, hero: HeroId | null): void {
   const s = ctx.state;
   const prev = s.companion;
   if (prev) {
@@ -3560,7 +3632,7 @@ function chooseCompanion(ctx: Ctx, hero: Affinity | null): void {
   s.companion = hero ? newCompanion(hero, s.player.level, prev?.orders) : null;
   if (s.companion) {
     placeCompanion(ctx, s.companion.hp);
-    say(ctx, `${mateName(s.companion)} será tu compañero: ${heroFor(hero as Affinity).epithet}. Equípalo antes de partir (botón Compañero o tecla K).`);
+    say(ctx, `${mateName(s.companion)} será tu compañero: ${heroFor(hero as HeroId).epithet}. Equípalo antes de partir (botón Compañero o tecla K).`);
   } else say(ctx, 'Partirás sin compañero.');
   ctx.events.push({ type: 'CompanionChosen', affinity: hero });
 }
@@ -3631,7 +3703,7 @@ function summonAllies(ctx: Ctx, kind: string, count: number, turns: number, at?:
       hp: def.maxHp,
       maxHp: def.maxHp,
       power: def.power + Math.floor((s.player.level - 1) / 2) + (hasPassive(s.player, 'mil_sombras') ? 1 : 0),
-      turns: hasPassive(s.player, 'mil_sombras') ? Math.ceil(turns * 1.5) : turns,
+      turns: hasPassive(s.player, 'mil_sombras') || hasPassive(s.player, 'modo_ermitano') ? Math.ceil(turns * 1.5) : turns,
     };
     s.allies.push(ally);
     ctx.events.push({ type: 'AllySummoned', allyId: ally.id, pos: cells[i] });
@@ -3645,7 +3717,7 @@ function placeDecoy(ctx: Ctx, pos: Vec, turns: number): void {
   const s = ctx.state;
   const def = getAllyDef('tronco_senuelo');
   if (!def || !inBounds(s.map, pos) || s.allies.some((a) => equals(a.pos, pos)) || enemyAt(s, pos)) return;
-  const decoy = { id: `ally-${s.turn}-${s.allies.length}-tronco`, kind: def.id, pos: { ...pos }, hp: def.maxHp, maxHp: def.maxHp, power: 0, turns: hasPassive(s.player, 'mil_sombras') ? Math.ceil(turns * 1.5) : turns };
+  const decoy = { id: `ally-${s.turn}-${s.allies.length}-tronco`, kind: def.id, pos: { ...pos }, hp: def.maxHp, maxHp: def.maxHp, power: 0, turns: hasPassive(s.player, 'mil_sombras') || hasPassive(s.player, 'modo_ermitano') ? Math.ceil(turns * 1.5) : turns };
   s.allies.push(decoy);
   ctx.events.push({ type: 'AllySummoned', allyId: decoy.id, pos: decoy.pos });
   say(ctx, 'Un tronco ocupa tu lugar: los que te persiguen se ensañarán con él.');
@@ -3778,7 +3850,7 @@ function mateDrink(ctx: Ctx, ally: Ally, rec: CompanionRecord): boolean {
     return true;
   }
   const kiro = potion('kiro');
-  const cheapest = Math.min(Infinity, ...companionTechniques(rec.affinity, p.level).map((id) => getTechnique(id)?.kiroCost ?? Infinity));
+  const cheapest = Math.min(Infinity, ...companionTechniques(rec.hero, p.level).map((id) => getTechnique(id)?.kiroCost ?? Infinity));
   if (kiro && rec.orders.style !== 'fisico' && cheapest < Infinity && rec.kiro < cheapest && mateFoes(ctx, ally, rec).length > 0) {
     dec(rec.bag, kiro.id, 1);
     const max = companionStatsOf(p.level, rec, p).maxKiro;
@@ -3795,7 +3867,7 @@ function mateSupport(ctx: Ctx, ally: Ally, rec: CompanionRecord, foes: Enemy[]):
   const s = ctx.state;
   const p = s.player;
   const danger = foes.some((e) => chebyshev(e.pos, ally.pos) <= 3 || chebyshev(e.pos, p.pos) <= 3);
-  for (const id of companionTechniques(rec.affinity, p.level)) {
+  for (const id of companionTechniques(rec.hero, p.level)) {
     const def = getTechnique(id);
     if (!def || rec.kiro < def.kiroCost) continue;
     if (def.heal) {
@@ -3853,7 +3925,7 @@ interface TechPlan {
 function mateBestTechnique(ctx: Ctx, ally: Ally, rec: CompanionRecord, foes: Enemy[]): TechPlan | null {
   const s = ctx.state;
   let best: TechPlan | null = null;
-  for (const id of companionTechniques(rec.affinity, s.player.level)) {
+  for (const id of companionTechniques(rec.hero, s.player.level)) {
     const def = getTechnique(id);
     if (!def?.damage || rec.kiro < def.kiroCost) continue;
     const t = def.target;
@@ -3958,7 +4030,7 @@ function mateMelee(ctx: Ctx, ally: Ally, rec: CompanionRecord, st: CompanionStat
   const dir = { x: Math.sign(hits[0].pos.x - ally.pos.x), y: Math.sign(hits[0].pos.y - ally.pos.y) };
   ctx.events.push({ type: 'MateStruck', allyId: ally.id, dir });
   for (const foe of hits) {
-    const factor = affinityFactor([rec.affinity], foe.affinity);
+    const factor = affinityFactor([heroFor(rec.hero).affinity], foe.affinity);
     const dmg = scaleDamage(calcDamage(st.power + st.weaponPower, 0, defenseOf(foe)), factor);
     damageEnemy(ctx, foe, dmg, 'aliado', factor);
     say(ctx, `${mateName(rec)} golpea a ${enemyName(foe)} con ${rec.equipment.weapon ? itemName(rec.equipment.weapon, s) : 'los puños'} (${dmg} de daño${factor > 1 ? ', ¡su punto débil!' : factor < 1 ? ', resiste' : ''}).`);
@@ -4184,6 +4256,7 @@ function startTelegraph(ctx: Ctx, enemy: Enemy, sk: SkillDef, cells: Vec[], powe
 /** Daño de una habilidad y el estado que deja; lo usan los ataques anunciados al liberarse y los disparos inmediatos. */
 function hitPlayerWithSkill(ctx: Ctx, enemy: Enemy, name: string, power: number, inflict?: { status: StatusId; turns: number }, fx?: Telegraph['fx']): void {
   const p = ctx.state.player;
+  if (tryDodge(ctx, enemy)) return;
   const factor = incomingFactor(ctx.state, enemy);
   const dmg = scaleDamage(calcDamage(power, 0, effectiveDefense(p)), factor);
   damagePlayer(ctx, dmg, enemy.id, factor);
@@ -4314,10 +4387,17 @@ function enemyStep(ctx: Ctx, enemy: Enemy, def: EnemyDef, sees: boolean): StepRe
   const dist = manhattan(enemy.pos, p.pos);
 
   const hit = (verb: string): StepResult => {
+    if (tryDodge(ctx, enemy)) return 'attacked';
     const factor = incomingFactor(s, enemy);
     const dmg = scaleDamage(calcDamage(enemy.power, 0, effectiveDefense(p)), factor);
     damagePlayer(ctx, dmg, enemy.id, factor);
     say(ctx, `${enemyName(enemy)} ${verb} (${dmg} de daño).${factorNote(factor, 'you')}`);
+    // Armadura de Trueno (Raizō): una descarga contra quien te golpea cuerpo a cuerpo.
+    if (hasPassive(p, 'armadura_de_trueno') && s.status === 'playing' && enemy.hp > 0 && chebyshev(enemy.pos, p.pos) <= 1) {
+      const zap = 2 + Math.floor(p.level / 3);
+      damageEnemy(ctx, enemy, zap, 'descarga');
+      say(ctx, `Tu armadura descarga un trueno contra ${enemyName(enemy)} (${zap} de daño).`);
+    }
     const thorns = getMod(p.equipment.armor)?.thorns;
     if (thorns && s.status === 'playing' && enemy.hp > 0 && chebyshev(enemy.pos, p.pos) <= 1) {
       damageEnemy(ctx, enemy, thorns, 'espinas');
@@ -4525,6 +4605,15 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
       s.player.hp += 1;
       ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'hp' });
     }
+    // Bosque Vivo (Sōjirō): 1 de vida cada 3 rondas. Modo Ermitaño (Kōzan): 1 de kiro cada 3 rondas.
+    if (s.status === 'playing' && hasPassive(s.player, 'bosque_vivo') && (s.turn + 1) % 3 === 0 && s.player.hp < s.player.maxHp) {
+      s.player.hp += 1;
+      ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'hp' });
+    }
+    if (s.status === 'playing' && hasPassive(s.player, 'modo_ermitano') && (s.turn + 1) % 3 === 0 && s.player.kiro < s.player.maxKiro) {
+      s.player.kiro += 1;
+      ctx.events.push({ type: 'HealApplied', amount: 1, resource: 'kiro' });
+    }
     const armorMod = getMod(s.player.equipment.armor);
     if (s.status === 'playing' && armorMod?.regenEvery && (s.turn + 1) % armorMod.regenEvery === 0 && s.player.hp < s.player.maxHp) {
       s.player.hp += 1;
@@ -4657,7 +4746,7 @@ export function applyDebug(state: GameState, action: DebugAction): { state: Game
     case 'unlockHeroes': {
       const w = s.world;
       if (w) {
-        for (const a of AFFINITIES) if (a !== p.affinity && !w.heroes.includes(a)) w.heroes.push(a);
+        for (const a of HERO_IDS) if (a !== p.hero && !w.heroes.includes(a)) w.heroes.push(a);
         refreshInn(ctx);
         say(ctx, '[debug] Todos los shinobi esperan en la posada.');
       }

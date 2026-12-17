@@ -1,7 +1,6 @@
 import type { Affinity, StatusId } from '../core/types';
-import { AFFINITIES } from './affinities';
 import { echoKind } from './echo';
-import { HEROES } from './heroes';
+import { HEROES, HERO_IDS } from './heroes';
 import { rivalKind } from './recruits';
 import { CAMPAIGN_BOSSES, CAMPAIGN_SUMMONS } from './campaign_bosses';
 import { CAMPAIGN_ENEMIES } from './campaign_enemies';
@@ -263,10 +262,10 @@ const ECHO_SKILLS: Record<Affinity, SkillDef[]> = {
   rayo: [{ id: 'eco_relampago_en_cruz', name: 'Relámpago en Cruz', shape: { kind: 'cross', length: 4, range: 6 }, power: 6, delay: 2, cooldown: 4 }],
 };
 
-for (const a of AFFINITIES) {
+for (const a of HERO_IDS) {
   ENEMIES[echoKind(a)] = E({
-    id: echoKind(a), name: `Eco de ${HEROES[a].name}`, affinity: a, family: 'echo', maxHp: 30, power: 6, defense: 1, aggroRange: 11, xp: 25, behavior: 'melee', actionsPerTurn: 1, actEvery: 1, minFloor: 99, weight: 0,
-    skills: ECHO_SKILLS[a],
+    id: echoKind(a), name: `Eco de ${HEROES[a].name}`, affinity: HEROES[a].affinity, family: 'echo', maxHp: 30, power: 6, defense: 1, aggroRange: 11, xp: 25, behavior: 'melee', actionsPerTurn: 1, actEvery: 1, minFloor: 99, weight: 0,
+    skills: ECHO_SKILLS[HEROES[a].affinity],
   });
 }
 
@@ -277,10 +276,10 @@ for (const a of AFFINITIES) {
  * despeja el sector (aparece al aceptar el reto) y no suelta botín (se despide con un regalo al perder; ver `winDuel`).
  * Su vida, poder y defensa los fija `rivalStats` según el piso.
  */
-for (const a of AFFINITIES) {
+for (const a of HERO_IDS) {
   ENEMIES[rivalKind(a)] = E({
-    id: rivalKind(a), name: HEROES[a].name, affinity: a, family: 'shinobi', maxHp: 30, power: 6, defense: 1, aggroRange: 14, xp: 20, behavior: 'melee', actionsPerTurn: 1, actEvery: 1, minFloor: 99, weight: 0,
-    noLoot: true, summoned: true, skills: ECHO_SKILLS[a],
+    id: rivalKind(a), name: HEROES[a].name, affinity: HEROES[a].affinity, family: 'shinobi', maxHp: 30, power: 6, defense: 1, aggroRange: 14, xp: 20, behavior: 'melee', actionsPerTurn: 1, actEvery: 1, minFloor: 99, weight: 0,
+    noLoot: true, summoned: true, skills: ECHO_SKILLS[HEROES[a].affinity],
   });
 }
 

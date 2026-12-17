@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { getTechnique, needsAim, techniqueAffinity } from '../content/techniques';
 import { echoFromState } from '../content/echo';
 import { clearEcho, loadEcho, saveEcho } from './echoStore';
-import { loadHero, saveHero } from './heroStore';
+import { loadHero, loadUnlocked, saveHero, unlockHeroForever } from './heroStore';
 import { loadSave, saveGame, summarize } from './saveStore';
 import { DIALOGUES, VILLAGE_NPCS, getNpc } from '../content/story';
 import { heroFor } from '../content/heroes';
@@ -22,7 +22,7 @@ import { AffinityBox } from '../ui/affinityBox';
 import { CharacterSelect } from '../ui/characterSelect';
 import { PickBox } from '../ui/pickBox';
 import { CHARACTER_ORDER } from '../content/characters';
-import type { Affinity } from '../core/types';
+import type { HeroId } from '../core/types';
 import { ChoiceBox } from '../ui/choice';
 import { ConfirmBox } from '../ui/confirm';
 import { EndingScreen } from '../ui/ending';
@@ -301,7 +301,10 @@ export class GameScene extends Phaser.Scene {
       this.startRun(seed, forced);
       return;
     }
-    this.startRun(seed, loadHero() ?? undefined, true);
+    const unlocked = this.debug ? CHARACTER_ORDER : loadUnlocked();
+    const lastHero = loadHero();
+    // Si el último personaje elegido ya no está disponible (p. ej. se borraron los datos), se parte de uno desbloqueado.
+    this.startRun(seed, lastHero && unlocked.includes(lastHero) ? lastHero : undefined, true);
     const save = this.linear || this.debug ? null : loadSave();
     this.select.open(
       loadHero(),
@@ -310,12 +313,13 @@ export class GameScene extends Phaser.Scene {
         this.startRun(seed, hero);
       },
       save ? { summary: summarize(save), onResume: () => this.startRun(seed, undefined, false, save) } : null,
+      this.debug ? CHARACTER_ORDER : loadUnlocked(),
     );
   }
 
   /** `selecting`: partida provisional que se ve detrás de la pantalla de selección (sin prólogo ni música de juego). */
-  private startRun(seed: number, hero?: Affinity, selecting = false, resume?: GameState): void {
-    this.state = resume ?? createGame({ seed, echo: this.debug ? null : loadEcho(), affinity: hero, world: !this.linear, debug: this.debug });
+  private startRun(seed: number, hero?: HeroId, selecting = false, resume?: GameState): void {
+    this.state = resume ?? createGame({ seed, echo: this.debug ? null : loadEcho(), hero, world: !this.linear, debug: this.debug });
     this.aim = null;
     this.travel = null;
     this.hoverFor = null;
@@ -691,9 +695,11 @@ export class GameScene extends Phaser.Scene {
     }
     this.world.resetPan();
     const joined = this.lastEvents.find((e): e is Extract<GameEvent, { type: 'HeroUnlocked' }> => e.type === 'HeroUnlocked');
+    // Cada shinobi reclutado se queda desbloqueado para elegirlo como protagonista en las próximas expediciones.
+    const newlyOpen = !this.debug && joined ? unlockHeroForever(joined.hero) : false;
     this.hud.notice(
       effectivenessNotice(this.lastEvents) ??
-        (joined ? `¡${heroFor(joined.hero).name} puede acompañarte! Búscalo en la posada de la aldea.` : this.lastEvents.some((e) => e.type === 'CheckpointSaved') ? 'Partida guardada.' : ''),
+        (joined ? `¡${heroFor(joined.hero).name} puede acompañarte! Búscalo en la posada de la aldea.${newlyOpen ? ' Ya puedes elegirlo al empezar una expedición.' : ''}` : this.lastEvents.some((e) => e.type === 'CheckpointSaved') ? 'Partida guardada.' : ''),
     );
     this.world.setState(this.state, result.events as GameEvent[], now());
     this.refreshHud();

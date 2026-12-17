@@ -1,6 +1,6 @@
-import { AFFINITIES, AFFINITY_NAMES } from './affinities';
-import { HEROES } from './heroes';
-import type { Affinity } from '../core/types';
+import { AFFINITY_NAMES } from './affinities';
+import { HEROES, HERO_IDS } from './heroes';
+import type { HeroId } from '../core/types';
 
 /** Aliados invocables (técnica Clon de Sombra, pergaminos de invocación): luchan unas rondas y desaparecen. */
 export interface AllyDef {
@@ -14,7 +14,7 @@ export interface AllyDef {
   /** Señuelo: no ataca; los enemigos alertados lo persiguen y golpean en lugar de a ti. */
   decoy?: boolean;
   /** Compañero rescatable: su afinidad (daña con ella y tiene ventaja o desventaja según el enemigo). */
-  companion?: Affinity;
+  companion?: HeroId;
 }
 
 export const ALLY_KINDS: Record<string, AllyDef> = {
@@ -24,9 +24,9 @@ export const ALLY_KINDS: Record<string, AllyDef> = {
   cuervo_aliado: { id: 'cuervo_aliado', name: 'Cuervo mensajero', maxHp: 6, power: 3, actions: 2, description: 'Un cuervo veloz que se lanza dos veces por ronda.' },
 };
 
-/** Un compañero por cada afinidad: son los otros protagonistas (los cinco shinobi originales del juego). */
-export const companionKind = (a: Affinity): string => `companero_${a}`;
-for (const a of AFFINITIES) {
+/** Un compañero por cada personaje: son los otros protagonistas (los cinco shinobi originales y los once que se unen después). */
+export const companionKind = (a: HeroId): string => `companero_${a}`;
+for (const a of HERO_IDS) {
   ALLY_KINDS[companionKind(a)] = {
     id: companionKind(a),
     name: HEROES[a].name,
@@ -34,7 +34,7 @@ for (const a of AFFINITIES) {
     power: 4,
     actions: 1,
     companion: a,
-    description: `${HEROES[a].epithet}: domina ${AFFINITY_NAMES[a]} y lucha a tu lado.`,
+    description: `${HEROES[a].epithet}: domina ${AFFINITY_NAMES[HEROES[a].affinity]} y lucha a tu lado.`,
   };
 }
 

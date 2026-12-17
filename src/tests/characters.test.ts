@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../content/balance';
 import { CHARACTERS, CHARACTER_ORDER, hasPassive, kitAt, startingStats, teachableFor } from '../content/characters';
 import { ENEMIES } from '../content/enemies';
-import { HEROES } from '../content/heroes';
+import { HEROES, HERO_IDS } from '../content/heroes';
 import { getTechnique } from '../content/techniques';
 import { effectiveDefense, xpToNext } from '../core/combat';
 import { applyCommand } from '../core/engine';
@@ -23,9 +23,10 @@ function withHero(rows: string[], hero: Affinity, tweak?: (s: GameState) => void
 const foe = (id: string, x: number, y: number, extra: Partial<Enemy> = {}): Enemy => ({ ...createEnemy(ENEMIES.larva_de_piedra, id, { x, y }, 1), alert: 12, lastSeen: null, ...extra });
 
 describe('el reparto de personajes', () => {
-  it('hay cinco, todos con héroe, rol, pasiva y un kit de exactamente 3 técnicas que existen', () => {
-    expect([...CHARACTER_ORDER].sort()).toEqual([...AFFS].sort());
-    for (const a of AFFS) {
+  it('hay dieciséis, todos con héroe, rol, pasiva y un kit de exactamente 3 técnicas que existen', () => {
+    expect([...CHARACTER_ORDER].sort()).toEqual([...HERO_IDS].sort());
+    expect(CHARACTER_ORDER).toHaveLength(16);
+    for (const a of HERO_IDS) {
       const c = CHARACTERS[a];
       expect(HEROES[a].name.length).toBeGreaterThan(0);
       expect(c.role.length).toBeGreaterThan(0);
@@ -37,9 +38,9 @@ describe('el reparto de personajes', () => {
     }
   });
 
-  it('los cinco roles y pasivas son distintos', () => {
-    expect(new Set(AFFS.map((a) => CHARACTERS[a].role)).size).toBe(5);
-    expect(new Set(AFFS.map((a) => CHARACTERS[a].passive.id)).size).toBe(5);
+  it('los dieciséis roles y pasivas son distintos', () => {
+    expect(new Set(HERO_IDS.map((a) => CHARACTERS[a].role)).size).toBe(16);
+    expect(new Set(HERO_IDS.map((a) => CHARACTERS[a].passive.id)).size).toBe(16);
   });
 
   it('el máximo de técnicas equipadas es 3', () => {
@@ -98,13 +99,13 @@ describe('arranque con cada personaje', () => {
 describe('lo que enseñan maestros y manuales', () => {
   it('nunca es una técnica de tu kit, ni de fusión, e incluye lo que antes salía por nivel', () => {
     for (const a of AFFS) {
-      const t = teachableFor({ affinity: a, affinity2: null });
+      const t = teachableFor({ hero: a, affinity: a, affinity2: null });
       const kit = CHARACTERS[a].kit.map((k) => k.techniqueId);
       for (const id of kit) expect(t, `${a}:${id}`).not.toContain(id);
       for (const id of t) expect(getTechnique(id)?.fusion, id).toBeUndefined();
       expect(t.length, a).toBeGreaterThanOrEqual(4);
     }
-    expect(teachableFor({ affinity: 'ascua', affinity2: null })).toContain('aliento_ardiente');
+    expect(teachableFor({ hero: 'ascua', affinity: 'ascua', affinity2: null })).toContain('aliento_ardiente');
   });
 });
 

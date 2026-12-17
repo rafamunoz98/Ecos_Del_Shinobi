@@ -13,9 +13,9 @@ import { visionRadiusOf } from './sight';
 import { ALWAYS_KNOWN, shuffleAppearances, STARTING_KNOWN } from '../content/arcana';
 import { trinketAppearances } from '../content/trinkets';
 import { nextRandom } from './rng';
-import type { GameState, NewGameOptions, RunStats } from './types';
+import type { GameState, HeroId, NewGameOptions, RunStats } from './types';
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 export const emptyStats = (): RunStats => ({
   kills: 0,
@@ -35,19 +35,20 @@ export const emptyStats = (): RunStats => ({
 export function createGame(opts: NewGameOptions): GameState {
   let rngState = opts.seed >>> 0;
 
-  // La afinidad inicial se sortea con la semilla, salvo que se fije (pruebas).
-  let affinity = opts.affinity;
-  if (!affinity) {
+  // El personaje inicial se sortea (entre los cinco originales) con la semilla, salvo que se fije (pruebas y selección).
+  let hero: HeroId | undefined = opts.hero ?? opts.affinity;
+  if (!hero) {
     const r = nextRandom(rngState);
     rngState = r.state;
-    affinity = AFFINITIES[Math.floor(r.value * AFFINITIES.length)];
+    hero = AFFINITIES[Math.floor(r.value * AFFINITIES.length)];
   }
+  const affinity = heroFor(hero).affinity;
 
   const world = opts.world && !opts.room ? initialWorld() : null;
   const maxFloor = world ? 0 : (opts.floors ?? (opts.room ? 1 : BALANCE.maxFloors));
   const level = world ? villageLevel() : opts.room ? levelFromRoom(opts.room) : generateLevel({ seed: opts.seed, floor: 1, boss: maxFloor <= 1 || isBossFloor(1) });
 
-  const start = startingStats(affinity);
+  const start = startingStats(hero);
   const state: GameState = {
     schemaVersion: SCHEMA_VERSION,
     seed: opts.seed >>> 0,
@@ -68,10 +69,11 @@ export function createGame(opts: NewGameOptions): GameState {
       level: 1,
       xp: 0,
       affinity,
-      passive: CHARACTERS[affinity].passive.id,
+      hero,
+      passive: CHARACTERS[hero].passive.id,
       affinity2: null,
       tier2: 0,
-      techniques: kitAt(affinity, 1),
+      techniques: kitAt(hero, 1),
       grimoire: [],
       weapons: [],
       armors: [],
@@ -115,7 +117,7 @@ export function createGame(opts: NewGameOptions): GameState {
     seenDialogues: [],
     explored: new Array<boolean>(level.map.width * level.map.height).fill(false),
     status: 'playing',
-    log: [world ? `${heroFor(affinity).name}, ${heroFor(affinity).epithet}, llega a la Aldea de Hotaru.` : `${heroFor(affinity).name}, ${heroFor(affinity).epithet}, entra en la cripta. El aire huele a ceniza.`],
+    log: [world ? `${heroFor(hero).name}, ${heroFor(hero).epithet}, llega a la Aldea de Hotaru.` : `${heroFor(hero).name}, ${heroFor(hero).epithet}, entra en la cripta. El aire huele a ceniza.`],
   };
 
   state.appearance = shuffleAppearances(() => {

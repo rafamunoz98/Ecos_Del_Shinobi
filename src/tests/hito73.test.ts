@@ -81,12 +81,14 @@ describe('Hito 7.3: elegir compañero en la posada', () => {
     expect(inn.offer).toContain(companionOptionId('piedra'));
     expect(inn.offer).not.toContain(companionOptionId('ascua'));
     expect(inn.offer).toContain(COMPANION_NONE);
-    expect(inn.offer).toHaveLength(5);
+    // Cuatro compañeros conocidos + ir solo; los once nuevos aún no se han conocido: solo salen como rumores.
+    expect(inn.offer?.filter((o) => o.startsWith('companero_'))).toHaveLength(5);
+    expect(inn.offer?.filter((o) => o.startsWith('rumor_'))).toHaveLength(11);
   });
 
   it('elegir a alguien lo coloca a tu lado, con vida y kiro llenos y sin equipo', () => {
     const s = pickMate(village(), 'marea');
-    expect(s.companion).toMatchObject({ affinity: 'marea', downed: false, orders: { engage: 'auto', style: 'mixto' } });
+    expect(s.companion).toMatchObject({ hero: 'marea', downed: false, orders: { engage: 'auto', style: 'mixto' } });
     expect(s.companion?.equipment).toEqual({ weapon: null, armor: null, ring: null, pendant: null });
     const ally = s.allies.find((a) => a.companion);
     expect(ally).toBeDefined();
@@ -120,7 +122,7 @@ describe('Hito 7.3: elegir compañero en la posada', () => {
     expect(s.companion?.equipment.weapon).toBe('kunai_de_hierro');
     expect(s.companion?.quiver.shuriken).toBe(3);
     s = pickMate(s, 'rayo');
-    expect(s.companion).toMatchObject({ affinity: 'rayo', orders: { engage: 'assist', style: 'tecnicas' } });
+    expect(s.companion).toMatchObject({ hero: 'rayo', orders: { engage: 'assist', style: 'tecnicas' } });
     expect(s.companion?.equipment).toEqual({ weapon: null, armor: null, ring: null, pendant: null });
     expect(s.companion?.bag).toEqual({});
     expect(s.companion?.quiver).toEqual({});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AFFINITIES } from '../content/affinities';
+import { HERO_IDS } from '../content/heroes';
 import { BALANCE } from '../content/balance';
 import { getEnemy } from '../content/enemies';
 import { RECRUITS, isRecruitKind, isRivalKind, recruitFloor, recruitHeroOf, recruitKind, recruitWhere, recruitsInVillage, recruitsOnFloor, rivalKind, rivalStats } from '../content/recruits';
@@ -10,7 +10,7 @@ import { VISITOR_SPOT } from '../dungeon/village';
 import { applyCommand, applyDebug, optionBlocker } from '../core/engine';
 import { isWalkable } from '../core/grid';
 import { createGame } from '../core/newGame';
-import type { Affinity, Command, GameEvent, GameState, Npc, Vec } from '../core/types';
+import type { Affinity, Command, GameEvent, GameState, HeroId, Npc, Vec } from '../core/types';
 
 // ---------- Utilidades ----------
 
@@ -33,7 +33,7 @@ const beside = (s: GameState, kind: string): Npc => {
   s.player.pos = { x: n.pos.x - 1, y: n.pos.y };
   return n;
 };
-const heroes = (s: GameState): Affinity[] => s.world?.heroes ?? [];
+const heroes = (s: GameState): HeroId[] => s.world?.heroes ?? [];
 const choose = (s: GameState, kind: string, optionId: string) => {
   const n = beside(s, kind);
   return run(s, { type: 'Choose', npcId: n.id, optionId });
@@ -59,15 +59,15 @@ function reachable(level: ReturnType<typeof generateLevel>): number {
 // ---------- Los datos ----------
 
 describe('Hito 7.4: los datos del reclutamiento', () => {
-  it('cada héroe tiene su encuentro, y cada uno se gana de una forma distinta', () => {
-    expect(Object.keys(RECRUITS).sort()).toEqual([...AFFINITIES].sort());
-    const methods = AFFINITIES.map((a) => RECRUITS[a].method);
-    expect(new Set(methods).size).toBe(5);
+  it('cada héroe tiene su encuentro, y se ganan de cinco formas distintas (ninguna sola domina)', () => {
+    expect(Object.keys(RECRUITS).sort()).toEqual([...HERO_IDS].sort());
+    const methods = HERO_IDS.map((a) => RECRUITS[a].method);
     expect(new Set(methods)).toEqual(new Set(['talk', 'duel', 'rescue', 'gift', 'pay']));
+    for (const m of ['talk', 'duel', 'rescue', 'gift', 'pay'] as const) expect(methods.filter((x) => x === m).length, m).toBeLessThanOrEqual(6);
   });
 
   it('los pisos están dentro de su zona (nunca la arena del jefe) y no empiezan hasta un poco avanzado el juego', () => {
-    for (const a of AFFINITIES) {
+    for (const a of HERO_IDS) {
       const def = RECRUITS[a];
       if (def.place.kind === 'village') {
         expect(ZONES.some((z) => z.id === (def.place as { after: string }).after)).toBe(true);
@@ -83,9 +83,9 @@ describe('Hito 7.4: los datos del reclutamiento', () => {
   });
 
   it('las dos primeras misiones (zonas) reparten uno o dos, y ninguna más de dos, juegues con quien juegues', () => {
-    for (const own of AFFINITIES) {
+    for (const own of HERO_IDS) {
       for (const z of ZONES) {
-        const inZone = AFFINITIES.filter((a) => a !== own && RECRUITS[a].place.kind === 'floor' && (RECRUITS[a].place as { zone: string }).zone === z.id);
+        const inZone = HERO_IDS.filter((a) => a !== own && RECRUITS[a].place.kind === 'floor' && (RECRUITS[a].place as { zone: string }).zone === z.id);
         if (z.id === 'umbral' || z.id === 'raices') expect(inZone.length).toBeGreaterThanOrEqual(1);
         expect(inZone.length).toBeLessThanOrEqual(2);
       }
@@ -93,7 +93,7 @@ describe('Hito 7.4: los datos del reclutamiento', () => {
   });
 
   it('cada recluta tiene su PNJ, su presentación y su despedida; las charlas tienen una sola respuesta correcta', () => {
-    for (const a of AFFINITIES) {
+    for (const a of HERO_IDS) {
       const kind = recruitKind(a);
       expect(isRecruitKind(kind)).toBe(true);
       expect(recruitHeroOf(kind)).toBe(a);
@@ -119,7 +119,7 @@ describe('Hito 7.4: los datos del reclutamiento', () => {
   });
 
   it('los rivales existen para las cinco afinidades, no cuentan para despejar el sector y se escalan con el piso', () => {
-    for (const a of AFFINITIES) {
+    for (const a of HERO_IDS) {
       const def = getEnemy(rivalKind(a));
       expect(def?.summoned).toBe(true);
       expect(def?.noLoot).toBe(true);
@@ -149,7 +149,7 @@ describe('Hito 7.4: la posada solo ofrece a quienes ya has conocido', () => {
     const s = world(7, 'ascua');
     expect(heroes(s)).toEqual([]);
     const inn = npcOfKind(s, VILLAGE_NPCS.posada);
-    expect(inn.offer).toEqual([COMPANION_NONE, ...AFFINITIES.filter((a) => a !== 'ascua').map(rumorOptionId)]);
+    expect(inn.offer).toEqual([COMPANION_NONE, ...HERO_IDS.filter((a) => a !== 'ascua').map(rumorOptionId)]);
   });
 
   it('no se puede llamar a quien no se ha conocido', () => {
@@ -172,9 +172,9 @@ describe('Hito 7.4: la posada solo ofrece a quienes ya has conocido', () => {
     let s = world(7, 'ascua');
     s = applyDebug(s, { kind: 'unlockHeroes' }).state;
     const inn = npcOfKind(s, VILLAGE_NPCS.posada);
-    expect(inn.offer).toEqual([...AFFINITIES.filter((a) => a !== 'ascua').map(companionOptionId), COMPANION_NONE]);
+    expect(inn.offer).toEqual([...HERO_IDS.filter((a) => a !== 'ascua').map(companionOptionId), COMPANION_NONE]);
     const r = choose(s, VILLAGE_NPCS.posada, companionOptionId('rayo'));
-    expect(r.state.companion?.affinity).toBe('rayo');
+    expect(r.state.companion?.hero).toBe('rayo');
   });
 });
 
@@ -467,12 +467,12 @@ describe('Hito 7.4: de punta a punta', () => {
     expect(npcOfKind(s, VILLAGE_NPCS.posada).offer?.[0]).toBe(companionOptionId('marea'));
     expect(npcOfKind(s, VILLAGE_NPCS.posada).offer).not.toContain(rumorOptionId('marea'));
     const r = choose(s, VILLAGE_NPCS.posada, companionOptionId('marea'));
-    expect(r.state.companion?.affinity).toBe('marea');
+    expect(r.state.companion?.hero).toBe('marea');
   });
 
   it('desbloquear a todos con la depuración los pone en la posada y respeta al que juegas', () => {
     const s = applyDebug(world(1, 'piedra'), { kind: 'unlockHeroes' }).state;
-    expect(heroes(s).sort()).toEqual(AFFINITIES.filter((a) => a !== 'piedra').sort());
+    expect(heroes(s).sort()).toEqual(HERO_IDS.filter((a) => a !== 'piedra').sort());
   });
 
   it('los números de siempre no cambian: el compañero sigue costando lo mismo', () => {

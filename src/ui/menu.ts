@@ -198,13 +198,13 @@ export class Menu {
       c.fill();
       c.translate(110, 110);
       c.scale(170, 170);
-      drawNinja(c, { t: 0.3, walk: 0, phase: 0, dir: 'down', hero: heroFor(p.affinity), weapon: getWeapon(p.equipment.weapon)?.kind, protected: p.statuses.some((x) => x.id === 'protegido') });
+      drawNinja(c, { t: 0.3, walk: 0, phase: 0, dir: 'down', hero: heroFor(p.hero), weapon: getWeapon(p.equipment.weapon)?.kind, protected: p.statuses.some((x) => x.id === 'protegido') });
     }
-    left.append(cv, h('h3', undefined, heroFor(p.affinity).name), h('div', 'epithet', heroFor(p.affinity).epithet), h('div', 'sub', `Nivel ${p.level} · ${AFFINITY_NAMES[p.affinity]}${p.affinity2 ? ` + ${AFFINITY_NAMES[p.affinity2]}` : ''}`));
+    left.append(cv, h('h3', undefined, heroFor(p.hero).name), h('div', 'epithet', heroFor(p.hero).epithet), h('div', 'sub', `Nivel ${p.level} · ${AFFINITY_NAMES[p.affinity]}${p.affinity2 ? ` + ${AFFINITY_NAMES[p.affinity2]}` : ''}`));
     const aff = h('div', 'aff');
     aff.append(icon(p.affinity, 40), h('span', undefined, `Afinidad ${AFFINITY_NAMES[p.affinity]}`));
     left.append(aff);
-    const ch = CHARACTERS[p.affinity];
+    const ch = CHARACTERS[p.hero];
     left.append(h('div', 'sub', ch.role), h('div', 'muted', p.passive ? `Pasiva · ${ch.passive.name}: ${ch.passive.description}` : ''));
     if (p.affinity2) {
       const aff2 = h('div', 'aff');
@@ -408,9 +408,9 @@ export class Menu {
     }
 
     const known = new Set([...p.techniques, ...p.grimoire]);
-    const kit = CHARACTERS[p.affinity].kit;
+    const kit = CHARACTERS[p.hero].kit;
     const unlocked2 = new Set(p.affinity2 ? techniquesFor(p.affinity2, p.tier2) : []);
-    const byLevel = Object.values(TECHNIQUES).filter((t) => p.affinity2 !== null && t.affinity === p.affinity2 && !t.learnable && !known.has(t.id) && !unlocked2.has(t.id));
+    const byLevel = Object.values(TECHNIQUES).filter((t) => p.affinity2 !== null && t.affinity === p.affinity2 && !t.learnable && !t.heroOnly && !known.has(t.id) && !unlocked2.has(t.id));
     const kitLocked = kit.filter((k) => k.level > p.level && !known.has(k.techniqueId));
     if (kitLocked.length > 0 || byLevel.length > 0) {
       out.push(h('h4', undefined, 'Por desbloquear con el nivel'));

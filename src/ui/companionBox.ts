@@ -94,7 +94,7 @@ export class CompanionBox {
     const s = this.state;
     const rec = s?.companion;
     if (!s || !rec) return;
-    const hero = heroFor(rec.affinity);
+    const hero = heroFor(rec.hero);
     const st = companionStatsOf(s.player.level, rec, s.player);
     const ally = s.allies.find((a) => a.companion);
     const base = s.world && s.floor === 0;
@@ -102,11 +102,11 @@ export class CompanionBox {
     const panel = h('div', 'choice-panel mate-panel');
     const head = h('div', 'choice-head');
     const t = h('div');
-    t.append(h('b', undefined, `${hero.name} · ${hero.epithet}`), h('span', 'muted', `${CHARACTERS[rec.affinity].role} · ${AFFINITY_NAMES[rec.affinity]} · Nv ${s.player.level}`));
+    t.append(h('b', undefined, `${hero.name} · ${hero.epithet}`), h('span', 'muted', `${CHARACTERS[rec.hero].role} · ${AFFINITY_NAMES[hero.affinity]} · Nv ${s.player.level}`));
     const close = h('button', 'close', '✕');
     close.type = 'button';
     close.addEventListener('click', () => this.close());
-    head.append(img(rec.affinity, 48), t, close);
+    head.append(img(hero.affinity, 48), t, close);
     panel.append(head);
 
     if (this.prompt) panel.append(h('div', 'mate-prompt', this.prompt));
@@ -143,7 +143,7 @@ export class CompanionBox {
       group<CompanionEngage>('¿Cuándo ataca?', ENGAGES, ENGAGE_LABELS, rec.orders.engage, (engage) => ({ type: 'CompanionOrder', engage })),
       group<CompanionStyle>('¿Con qué ataca?', STYLES, STYLE_LABELS, rec.orders.style, (style) => ({ type: 'CompanionOrder', style })),
     );
-    const techs = companionTechniques(rec.affinity, s.player.level);
+    const techs = companionTechniques(rec.hero, s.player.level);
     orders.append(h('i', 'muted', techs.length > 0 ? `Técnicas que usa: ${techs.map((id) => `${getTechnique(id)?.name} (${getTechnique(id)?.kiroCost} kiro)`).join(', ')}.` : 'Aún no domina ninguna técnica que sepa usar él solo.'));
     panel.append(orders);
 

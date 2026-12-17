@@ -1,4 +1,4 @@
-import type { Affinity, EcoFate, GameState } from '../core/types';
+import type { EcoFate, GameState, HeroId } from '../core/types';
 import { ECOS } from './ecos';
 import { HEROES } from './heroes';
 import { QUESTS, questBook } from './quests';
@@ -20,14 +20,14 @@ export const ENDING_ORDER: readonly EndingId[] = ['silencio', 'portador', 'armon
 
 /** Lo que el desenlace necesita saber de la partida. */
 export interface EndingFacts {
-  hero: Affinity;
-  heroes: readonly Affinity[];
+  hero: HeroId;
+  heroes: readonly HeroId[];
   sealedSelf: number;
   sealedMate: number;
   freed: number;
   decided: number;
   questsDone: number;
-  companion: Affinity | null;
+  companion: HeroId | null;
   level: number;
   perks: readonly string[];
 }
@@ -36,14 +36,14 @@ export function endingFacts(s: Pick<GameState, 'player' | 'world' | 'companion'>
   const fates: EcoFate[] = Object.values(s.player.ecos ?? {});
   const w = s.world;
   return {
-    hero: s.player.affinity,
+    hero: s.player.hero,
     heroes: w?.heroes ?? [],
     sealedSelf: fates.filter((f) => f.fate === 'self').length,
     sealedMate: fates.filter((f) => f.fate === 'mate').length,
     freed: fates.filter((f) => f.fate === 'freed').length,
     decided: fates.length,
     questsDone: w ? Object.values(questBook(w)).filter((q) => q.status === 'done').length : 0,
-    companion: s.companion?.affinity ?? null,
+    companion: s.companion?.hero ?? null,
     level: s.player.level,
     perks: w?.perks ?? [],
   };
@@ -155,7 +155,7 @@ export const ENDINGS: Record<EndingId, EndingDef> = {
 
 export const getEnding = (id: string): EndingDef | undefined => (Object.hasOwn(ENDINGS, id) ? ENDINGS[id as EndingId] : undefined);
 
-const HERO_EPILOGUE: Record<Affinity, Record<EndingDef['tone'], string>> = {
+const HERO_EPILOGUE: Record<HeroId, Record<EndingDef['tone'], string>> = {
   marea: {
     luz: 'Mizuna abre una casa de curación en Hotaru: «Ahora sí sé por qué peleaba».',
     quietud: 'Mizuna vuelve a curar sin prisa a quien llega. Dice que el silencio también cura.',
@@ -180,6 +180,61 @@ const HERO_EPILOGUE: Record<Affinity, Record<EndingDef['tone'], string>> = {
     luz: 'Ren reparte cartas por todos los valles. Dice que la campana por fin le trae noticias a él.',
     quietud: 'Ren corre por los tejados sin rumbo, con las gafas de vuelo en la frente.',
     sombra: 'Ren sale volando sin avisar. No vuelve a la posada.',
+  },
+  gondai: {
+    luz: 'Gōdai entrena a los niños de Hotaru al amanecer: «¡Cuatrocientos uno, y mañana, cuatrocientos dos!».',
+    quietud: 'Gōdai entrena en silencio, por una vez sin contar los golpes. Se ríe solo.',
+    sombra: 'Gōdai se planta ante ti, sin sonreír: «Tu camino es otro. El mío es no moverme de aquí».',
+  },
+  raizo: {
+    luz: 'Raizō planta un herrero en la plaza de Hotaru y lo atiende él mismo. Sus «hijos» (los puños) ahora forjan.',
+    quietud: 'Raizō duerme tres días seguidos. Después se levanta, se estira y pide comer por diez.',
+    sombra: 'Raizō cruza los brazos sin apartarse del pasillo: «Para pasar por aquí, primero aguanta mi golpe».',
+  },
+  hanae: {
+    luz: 'Hanae abre una casa de curación y de juego, en ese orden y a medias. Nadie sale peor de lo que entró.',
+    quietud: 'Hanae reparte curas sin cobrar y se queda mirando una baraja sin tocarla. Por primera vez no apuesta.',
+    sombra: 'Hanae baraja con parsimonia: «Esta mano la pierdes. Y no la curo».',
+  },
+  kozan: {
+    luz: 'Kōzan escribe por fin su libro, aunque el sapo se queja de que el final no es suyo. Mucha gente lo lee.',
+    quietud: 'Kōzan se sienta con el sapo junto al pozo de Hotaru y le cuenta chistes a los niños que pasan.',
+    sombra: 'Kōzan guarda silencio, con los ojos tristes: «Yo ya había visto esto en otra ocasión. Ojalá me equivoque».',
+  },
+  haruki: {
+    luz: 'Haruki lleva noticias entre aldeas más deprisa que el viento. Siempre llega antes que la respuesta.',
+    quietud: 'Haruki se sienta por fin en un banco de Hotaru, sin prisa. Es la primera vez que no llega nadie antes que él.',
+    sombra: 'Haruki desaparece sin mirar atrás. Cuando te giras, ya no está.',
+  },
+  kagetora: {
+    luz: 'Kagetora deja la guerra a quienes vienen detrás y pasa sus días en la plaza, mirando cómo juegan los niños.',
+    quietud: 'Kagetora apaga las brasas de su trono y se sienta a contemplar la ceniza: «Basta de guerras».',
+    sombra: 'Kagetora se levanta del trono de bronce: «Quien manda sobre las campanas, manda sobre esto. Demuéstralo».',
+  },
+  sojiro: {
+    luz: 'Sōjirō planta un bosque pequeño en la plaza de Hotaru. En primavera, florece entero de un día para otro.',
+    quietud: 'Sōjirō duerme bajo un árbol que antes no estaba allí, tranquilo, con el brote nuevo en el hombro.',
+    sombra: 'Sōjirō pone una mano sobre una raíz: «El bosque lo ha visto todo. Y no está de acuerdo».',
+  },
+  sota: {
+    luz: 'Sōta vuelve a ver a su hermano: no lo cuenta, pero sonríe. Los cuervos se posan en su hombro sin ruido.',
+    quietud: 'Sōta mira el cielo. Un cuervo se posa junto a él y se quedan los dos, callados, hasta el anochecer.',
+    sombra: 'Sōta clava en ti sus ojos rojos: «Pediste ayuda para no cargar con todo... y aun así lo cargaste todo tú».',
+  },
+  hisoka: {
+    luz: 'Hisoka gana una partida que llevaba cuarenta jugadas. Se queda mirando las nubes. «Qué pereza ganar», murmura.',
+    quietud: 'Hisoka mueve una ficha, bosteza y duerme una siesta de tres días bajo un aguacero.',
+    sombra: 'Hisoka mueve una ficha sin mirarte: «Jaque. Y no era necesario que lo supieras».',
+  },
+  kaien: {
+    luz: 'Kaien abre una taberna junto al río de Hotaru. Se ríe tan fuerte que la gente viene de otras aldeas solo a oírlo.',
+    quietud: 'Kaien se tumba en la orilla, con los pies en el agua, y deja que la corriente decida el día.',
+    sombra: 'Kaien enseña los dientes en una sonrisa sin gracia: «Hoy te muerdo yo».',
+  },
+  senri: {
+    luz: 'Senri enseña a los niños de Hotaru a mirar lo que hay detrás del blanco. Falla el primero a propósito.',
+    quietud: 'Senri sigue una luciérnaga con la mirada sin levantar el arco. Ya no tiene a quién apuntar.',
+    sombra: 'Senri te apunta desde una viga sin decir palabra. Después, baja el arco. Pero no se va contigo.',
   },
 };
 

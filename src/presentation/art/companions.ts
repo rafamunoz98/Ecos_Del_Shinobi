@@ -1,4 +1,4 @@
-import type { Affinity } from '../../core/types';
+import type { HeroId } from '../../core/types';
 import { RECRUITS, recruitHeroOf, type RecruitMethod } from '../../content/recruits';
 import { isCaptiveKind } from '../../content/story';
 import { HEROES } from '../../content/heroes';
@@ -7,7 +7,7 @@ import { drawNpc } from './bosses';
 import { type Ctx, INK } from './draw';
 
 /** Prisionero atado: el protagonista de otra casa con cuerdas cruzadas sobre el pecho y las manos a la espalda. */
-export function drawCaptive(ctx: Ctx, affinity: Affinity, t: number, freed = false): void {
+export function drawCaptive(ctx: Ctx, affinity: HeroId, t: number, freed = false): void {
   drawNinja(ctx, { t: t * 0.5, walk: 0, phase: 0, dir: 'down', hero: HEROES[affinity] });
   if (freed) return;
   ctx.save();
@@ -59,7 +59,7 @@ function wantsSomething(ctx: Ctx, t: number, method: RecruitMethod): void {
 }
 
 /** Un shinobi que espera para unirse a ti: atado si hay que liberarlo; en pie y con un globo si quiere algo. */
-export function drawRecruit(ctx: Ctx, hero: Affinity, t: number): void {
+export function drawRecruit(ctx: Ctx, hero: HeroId, t: number): void {
   const method = RECRUITS[hero].method;
   if (method === 'rescue') {
     drawCaptive(ctx, hero, t, false);
@@ -72,7 +72,7 @@ export function drawRecruit(ctx: Ctx, hero: Affinity, t: number): void {
 /** Figura de un PNJ: los prisioneros y los reclutas se dibujan con el arte de los protagonistas; el resto, con el de siempre. */
 export function drawNpcFigure(ctx: Ctx, kind: string, t: number, used: boolean): void {
   const hero = recruitHeroOf(kind);
-  if (isCaptiveKind(kind)) drawCaptive(ctx, kind.slice('cautivo_'.length) as Affinity, t, used);
+  if (isCaptiveKind(kind)) drawCaptive(ctx, kind.slice('cautivo_'.length) as HeroId, t, used);
   else if (hero) drawRecruit(ctx, hero, t);
   else drawNpc(ctx, kind, t, used);
 }

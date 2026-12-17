@@ -1042,7 +1042,7 @@ export class WorldRenderer {
         draw: () =>
           this.drawActor(ctx, px + 0.5, py + 0.5, flashOf(pd), (c) =>
             drawNinja(c, {
-              t: now, walk: pp.moving ? 1 : 0, phase: now * 16, dir: pd.dir, weapon, hero: heroFor(s.player.affinity),
+              t: now, walk: pp.moving ? 1 : 0, phase: now * 16, dir: pd.dir, weapon, hero: heroFor(s.player.hero),
               protected: s.player.statuses.some((st) => st.id === 'protegido'), alpha: inBush ? 0.92 : 1,
             }),
           ),

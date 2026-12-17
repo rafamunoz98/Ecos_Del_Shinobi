@@ -1,6 +1,5 @@
-import type { Affinity, EcoFate } from '../core/types';
-import { AFFINITIES } from './affinities';
-import { HEROES } from './heroes';
+import type { Affinity, EcoFate, HeroId } from '../core/types';
+import { HEROES, HERO_IDS } from './heroes';
 import type { TechniqueDef } from './techniques';
 import type { DialogueDef, NpcDef, NpcOption, RelicDef } from './story';
 
@@ -78,7 +77,7 @@ export function sumPackages(...ps: (EcoPackage | undefined)[]): Required<EcoPack
 }
 
 /** Lo que aporta a un compañero ser portador de Ecos: la suma de sus paquetes ampliados. */
-export function mateBonusFor(ecos: Record<string, EcoFate> | undefined, hero: Affinity): Required<EcoPackage> {
+export function mateBonusFor(ecos: Record<string, EcoFate> | undefined, hero: HeroId): Required<EcoPackage> {
   const owned = Object.entries(ecos ?? {}).filter(([, f]) => f.fate === 'mate' && f.hero === hero);
   return sumPackages(...owned.map(([id]) => getEco(id)?.mate));
 }
@@ -218,7 +217,7 @@ export const ECO_NPCS: Record<string, NpcDef> = {};
 /** Opciones de la decisión de un Eco (el motor deja solo las posibles con `npc.offer`). */
 export const ecoSelfOption = 'sello_yo';
 export const ecoFreeOption = 'sello_libre';
-export const ecoMateOption = (a: Affinity): string => `sello_${a}`;
+export const ecoMateOption = (a: HeroId): string => `sello_${a}`;
 
 for (const e of ECOS) {
   const tx = TEXTS[e.id];
@@ -243,7 +242,7 @@ for (const e of ECOS) {
       description: `${describePackage(e.gift)} y la técnica «Despertar: ${e.name}» (estallido y unas rondas de poder; luego, agotamiento). Capacidad: ${ECO_CAPACITY} Ecos.`,
       gains: [{ kind: 'ecoFate', fate: 'self' }],
     },
-    ...AFFINITIES.map((a): NpcOption => ({
+    ...HERO_IDS.map((a): NpcOption => ({
       id: ecoMateOption(a),
       label: `Sellar a ${e.name} en ${HEROES[a].name}`,
       description: `${HEROES[a].name} será su portador: cuando te acompañe tendrá ${describePackage(e.mate)}.`,
@@ -260,7 +259,7 @@ for (const e of ECOS) {
 }
 
 /** Eco concretos que lleva el protagonista y de qué le sirve a cada compañero (para el menú). */
-export function ecosCarriedBy(ecos: Record<string, EcoFate> | undefined, who: 'self' | Affinity): EcoDef[] {
+export function ecosCarriedBy(ecos: Record<string, EcoFate> | undefined, who: 'self' | HeroId): EcoDef[] {
   return Object.entries(ecos ?? {})
     .filter(([, f]) => (who === 'self' ? f.fate === 'self' : f.fate === 'mate' && f.hero === who))
     .map(([id]) => getEco(id))

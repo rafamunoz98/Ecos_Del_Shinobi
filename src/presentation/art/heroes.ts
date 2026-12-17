@@ -53,9 +53,28 @@ function poly(ctx: Ctx, pts: [number, number][]): void {
  * en la vista trasera la melena tapa la espalda y se dibuja con la cabeza.
  */
 export function drawHeroHairBehind(ctx: Ctx, hero: Hero, view: HeroView, t: number, walk: number): void {
-  if (view === 'back' || (hero.hairStyle !== 'long' && hero.hairStyle !== 'wave')) return;
+  if (view === 'back') return;
   const hy = -0.15;
   const sway = Math.sin(t * 3) * 0.012 + walk * 0.03;
+  if (hero.hairStyle === 'tail') {
+    // Coleta alta: nace en la coronilla y cae por detrás de la cabeza, meciéndose al caminar.
+    ctx.beginPath();
+    if (view === 'front') {
+      ctx.moveTo(-0.05, hy - 0.2);
+      ctx.bezierCurveTo(-0.1 - sway, hy - 0.04, -0.12 - sway, hy + 0.2, -0.05 - sway, hy + 0.27);
+      ctx.lineTo(0.05 + sway, hy + 0.27);
+      ctx.bezierCurveTo(0.12 + sway, hy + 0.2, 0.1 + sway, hy - 0.04, 0.05, hy - 0.2);
+    } else {
+      ctx.moveTo(-0.12, hy - 0.18);
+      ctx.bezierCurveTo(-0.3 - sway * 2, hy - 0.14, -0.33 - sway * 3, hy + 0.12, -0.27 - sway * 4, hy + 0.34);
+      ctx.lineTo(-0.2 - sway * 3, hy + 0.3);
+      ctx.bezierCurveTo(-0.22, hy + 0.1, -0.2, hy - 0.04, -0.1, hy - 0.08);
+    }
+    ctx.closePath();
+    hairPaint(ctx, hero, hy - 0.2, hy + 0.34);
+    return;
+  }
+  if (hero.hairStyle !== 'long' && hero.hairStyle !== 'wave') return;
   const len = hero.hairStyle === 'long' ? 0.27 : 0.2;
   if (view === 'front') {
     ctx.beginPath();
@@ -266,6 +285,79 @@ function topHair(ctx: Ctx, hero: Hero, view: HeroView, hy: number): void {
       }
       break;
     }
+    case 'short':
+    case 'tail': {
+      // Pelo corto en casquete (con coleta si es 'tail'; la coleta cuelga por detrás, ver drawHeroHairBehind).
+      const tail = hero.hairStyle === 'tail';
+      if (back) {
+        ctx.beginPath();
+        ctx.arc(0, hy, 0.215, 0, Math.PI * 2);
+        hairPaint(ctx, hero, hy - 0.2, hy + 0.2);
+        if (tail) {
+          // Vista trasera: la coleta cae por la espalda, justo en el centro.
+          ctx.beginPath();
+          ctx.moveTo(-0.045, hy - 0.12);
+          ctx.bezierCurveTo(-0.11, hy + 0.1, -0.09, 0.2, -0.04, 0.36);
+          ctx.lineTo(0.04, 0.36);
+          ctx.bezierCurveTo(0.09, 0.2, 0.11, hy + 0.1, 0.045, hy - 0.12);
+          ctx.closePath();
+          hairPaint(ctx, hero, hy - 0.12, 0.36);
+          ctx.fillStyle = hero.trim.main;
+          roundRectPath(ctx, -0.075, hy - 0.06, 0.15, 0.04, 0.02);
+          ctx.fill();
+          outline(ctx, 0.022);
+        } else {
+          ctx.strokeStyle = hero.hair.light;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 0.028;
+          ctx.lineCap = 'round';
+          for (const sx of [-0.1, 0, 0.1]) {
+            ctx.beginPath();
+            ctx.moveTo(sx, hy - 0.14);
+            ctx.lineTo(sx * 1.2, hy + 0.1);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+        break;
+      }
+      if (side) {
+        ctx.beginPath();
+        ctx.moveTo(0.19, hy - 0.07);
+        ctx.bezierCurveTo(0.2, hy - 0.2, -0.2, hy - 0.26, -0.21, hy + 0.04);
+        ctx.lineTo(-0.15, hy + 0.11);
+        ctx.lineTo(-0.1, hy + 0.04);
+        ctx.bezierCurveTo(-0.04, hy - 0.02, 0.08, hy - 0.1, 0.19, hy - 0.07);
+        ctx.closePath();
+        hairPaint(ctx, hero, hy - 0.22, hy + 0.1);
+        if (tail) {
+          ctx.fillStyle = hero.trim.main;
+          roundRectPath(ctx, -0.2, hy - 0.16, 0.05, 0.1, 0.02);
+          ctx.fill();
+          outline(ctx, 0.02);
+        }
+        break;
+      }
+      ctx.beginPath();
+      ctx.moveTo(-0.215, hy + 0.05);
+      ctx.bezierCurveTo(-0.25, hy - 0.22, 0.25, hy - 0.22, 0.215, hy + 0.05);
+      ctx.lineTo(0.19, hy - 0.01);
+      for (const [x, y] of [[0.13, -0.06], [0.07, -0.03], [0.0, -0.075], [-0.07, -0.03], [-0.13, -0.06], [-0.19, -0.01]] as const) ctx.lineTo(x, hy + y);
+      ctx.closePath();
+      hairPaint(ctx, hero, hy - 0.22, hy + 0.05);
+      if (tail) {
+        // Se ve el nudo de la coleta sobre la coronilla.
+        circle(ctx, 0, hy - 0.215, 0.05);
+        ctx.fillStyle = hero.hair.main;
+        ctx.fill();
+        outline(ctx, 0.025);
+        ctx.fillStyle = hero.trim.main;
+        roundRectPath(ctx, -0.06, hy - 0.185, 0.12, 0.034, 0.016);
+        ctx.fill();
+        outline(ctx, 0.02);
+      }
+      break;
+    }
     case 'buns': {
       // Dos moños sobre una melena corta con flequillo.
       const bun = (bx: number): void => {
@@ -399,6 +491,157 @@ function accessory(ctx: Ctx, hero: Hero, view: HeroView, hy: number): void {
       }
       break;
     }
+    case 'headband': {
+      // Cinta con placa metálica atada a la frente; los cabos cuelgan por detrás.
+      const y = hy - 0.085;
+      ctx.fillStyle = hero.trim.main;
+      if (view === 'back') {
+        roundRectPath(ctx, -0.21, y, 0.42, 0.045, 0.02);
+        ctx.fill();
+        outline(ctx, 0.022);
+        for (const sx of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(0, y + 0.02);
+          ctx.quadraticCurveTo(sx * 0.1, y + 0.1, sx * 0.14, y + 0.19);
+          ctx.lineTo(sx * 0.09, y + 0.18);
+          ctx.quadraticCurveTo(sx * 0.05, y + 0.1, 0, y + 0.04);
+          ctx.closePath();
+          ctx.fill();
+          outline(ctx, 0.02);
+        }
+        break;
+      }
+      roundRectPath(ctx, view === 'side' ? -0.2 : -0.215, y, view === 'side' ? 0.4 : 0.43, 0.045, 0.02);
+      ctx.fill();
+      outline(ctx, 0.022);
+      if (view === 'front') {
+        ctx.fillStyle = vGrad(ctx, y - 0.01, y + 0.05, '#eef2f6', '#8a96a4');
+        roundRectPath(ctx, -0.075, y - 0.006, 0.15, 0.058, 0.015);
+        ctx.fill();
+        outline(ctx, 0.02);
+        ctx.fillStyle = hero.trim.dark;
+        circle(ctx, 0, y + 0.023, 0.012);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = hero.trim.main;
+        ctx.beginPath();
+        ctx.moveTo(-0.2, y + 0.02);
+        ctx.quadraticCurveTo(-0.3, y + 0.06, -0.34, y + 0.17);
+        ctx.lineTo(-0.28, y + 0.14);
+        ctx.quadraticCurveTo(-0.24, y + 0.07, -0.19, y + 0.04);
+        ctx.closePath();
+        ctx.fill();
+        outline(ctx, 0.02);
+      }
+      break;
+    }
+    case 'beard': {
+      // Barba y bigote blancos de ermitaño; la boca queda a la vista.
+      if (view === 'back') break;
+      ctx.beginPath();
+      if (view === 'front') {
+        ctx.moveTo(-0.175, hy + 0.06);
+        ctx.bezierCurveTo(-0.19, hy + 0.25, -0.08, hy + 0.37, 0, hy + 0.38);
+        ctx.bezierCurveTo(0.08, hy + 0.37, 0.19, hy + 0.25, 0.175, hy + 0.06);
+        ctx.quadraticCurveTo(0.1, hy + 0.15, 0.03, hy + 0.15);
+        ctx.quadraticCurveTo(0, hy + 0.17, -0.03, hy + 0.15);
+        ctx.quadraticCurveTo(-0.1, hy + 0.15, -0.175, hy + 0.06);
+      } else {
+        ctx.moveTo(0.02, hy + 0.1);
+        ctx.bezierCurveTo(0.1, hy + 0.08, 0.17, hy + 0.1, 0.19, hy + 0.14);
+        ctx.bezierCurveTo(0.19, hy + 0.27, 0.08, hy + 0.36, -0.02, hy + 0.33);
+        ctx.bezierCurveTo(-0.12, hy + 0.28, -0.12, hy + 0.16, -0.07, hy + 0.08);
+        ctx.quadraticCurveTo(-0.02, hy + 0.14, 0.02, hy + 0.1);
+      }
+      ctx.closePath();
+      hairPaint(ctx, hero, hy + 0.06, hy + 0.38);
+      break;
+    }
+    case 'scar': {
+      // Cicatriz diagonal en la mejilla, con dos puntadas.
+      if (view === 'back') break;
+      const x0 = view === 'side' ? 0.09 : -0.12;
+      const dx = view === 'side' ? 0.04 : 0.06;
+      ctx.strokeStyle = '#b4584c';
+      ctx.lineWidth = 0.026;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x0, hy + 0.0);
+      ctx.lineTo(x0 + dx, hy + 0.115);
+      ctx.stroke();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 0.012;
+      for (const f of [0.35, 0.7]) {
+        ctx.beginPath();
+        ctx.moveTo(x0 + dx * f - 0.025, hy + 0.115 * f + 0.008);
+        ctx.lineTo(x0 + dx * f + 0.025, hy + 0.115 * f - 0.008);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'pin': {
+      // Flor de jade sujeta al pelo.
+      const x = view === 'side' ? -0.02 : -0.15;
+      const y = hy - 0.1;
+      ctx.fillStyle = hero.tunic.light;
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+        circle(ctx, x + Math.cos(a) * 0.04, y + Math.sin(a) * 0.04, 0.026);
+        ctx.fill();
+        outline(ctx, 0.016);
+      }
+      circle(ctx, x, y, 0.022);
+      ctx.fillStyle = hero.trim.main;
+      ctx.fill();
+      outline(ctx, 0.016);
+      break;
+    }
+    case 'sprout': {
+      // Un brote de dos hojas que le nace de la coronilla.
+      const x = view === 'side' ? 0.0 : 0.0;
+      const y = hy - (hero.hairStyle === 'long' ? 0.205 : 0.235);
+      ctx.strokeStyle = '#2f7a34';
+      ctx.lineWidth = 0.026;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y + 0.02);
+      ctx.lineTo(x, y - 0.05);
+      ctx.stroke();
+      for (const sx of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 0.04);
+        ctx.bezierCurveTo(x + sx * 0.05, y - 0.13, x + sx * 0.17, y - 0.1, x + sx * 0.17, y - 0.04);
+        ctx.bezierCurveTo(x + sx * 0.12, y + 0.0, x + sx * 0.03, y - 0.01, x, y - 0.04);
+        ctx.closePath();
+        ctx.fillStyle = vGrad(ctx, y - 0.13, y, '#8be06e', '#3f9a3e');
+        ctx.fill();
+        outline(ctx, 0.022);
+      }
+      break;
+    }
+    case 'feather': {
+      // Pluma negra de cuervo prendida detrás de la oreja, con la punta roja.
+      const x = view === 'side' ? -0.1 : 0.19;
+      const y = hy - 0.02;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(view === 'side' ? 0.5 : -0.4);
+      ctx.beginPath();
+      ctx.ellipse(0, 0.07, 0.035, 0.12, 0, 0, Math.PI * 2);
+      ctx.fillStyle = vGrad(ctx, -0.05, 0.19, '#3a3a52', '#14141e');
+      ctx.fill();
+      outline(ctx, 0.022);
+      ctx.strokeStyle = hero.trim.main;
+      ctx.lineWidth = 0.014;
+      ctx.beginPath();
+      ctx.moveTo(0, -0.03);
+      ctx.lineTo(0, 0.19);
+      ctx.stroke();
+      ctx.restore();
+      break;
+    }
+    case 'none':
+      break;
   }
 }
 

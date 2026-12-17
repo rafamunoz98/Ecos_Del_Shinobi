@@ -1,5 +1,6 @@
-import type { Affinity, GameState } from '../core/types';
+import type { Affinity, GameState, HeroId } from '../core/types';
 import { AFFINITIES } from './affinities';
+import { HEROES, HERO_IDS, isHeroId } from './heroes';
 
 /*
  * El eco de la expedición anterior. Cuando una expedición termina en derrota, la cripta recuerda a quien cayó: en la
@@ -9,6 +10,8 @@ import { AFFINITIES } from './affinities';
 
 /** Lo que se recuerda de una expedición caída (se guarda en el navegador; ver presentation/echoStore). */
 export interface EchoRecord {
+  /** Personaje que cayó (los cinco originales se llaman como su afinidad; ver `Player.hero`). */
+  hero: HeroId;
   affinity: Affinity;
   affinity2: Affinity | null;
   /** Nivel con el que cayó. */
@@ -23,8 +26,8 @@ export interface EchoRecord {
 /** Sectores sin jefe donde puede esperar el eco. */
 export const ECHO_FLOORS: readonly number[] = [2, 4, 5];
 
-export const echoKind = (a: Affinity): string => `eco_${a}`;
-export const isEchoKind = (kind: string): boolean => kind.startsWith('eco_') && AFFINITIES.includes(kind.slice(4) as Affinity);
+export const echoKind = (a: HeroId): string => `eco_${a}`;
+export const isEchoKind = (kind: string): boolean => kind.startsWith('eco_') && (HERO_IDS as readonly string[]).includes(kind.slice(4));
 
 /** Vida, poder y defensa del eco según el nivel con el que cayó quien fue. */
 export function echoStats(rec: EchoRecord): { maxHp: number; power: number; defense: number } {
@@ -35,7 +38,7 @@ export function echoStats(rec: EchoRecord): { maxHp: number; power: number; defe
 /** Lo que se guarda al caer. */
 export function echoFromState(s: GameState): EchoRecord {
   const p = s.player;
-  return { affinity: p.affinity, affinity2: p.affinity2, level: p.level, floor: s.floor, weapon: p.equipment.weapon, armor: p.equipment.armor };
+  return { hero: p.hero, affinity: p.affinity, affinity2: p.affinity2, level: p.level, floor: s.floor, weapon: p.equipment.weapon, armor: p.equipment.armor };
 }
 
 const isAffinity = (v: unknown): v is Affinity => typeof v === 'string' && AFFINITIES.includes(v as Affinity);
@@ -45,6 +48,10 @@ export function parseEcho(raw: unknown): EchoRecord | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
   if (!isAffinity(r.affinity)) return null;
+  // Los ecos guardados antes del Hito 9.4 no llevan `hero`: el personaje era su afinidad.
+  const rawHero = r.hero === undefined ? r.affinity : r.hero;
+  if (typeof rawHero !== 'string' || !isHeroId(rawHero) || HEROES[rawHero].affinity !== r.affinity) return null;
+  const hero: HeroId = rawHero;
   if (r.affinity2 !== null && !isAffinity(r.affinity2)) return null;
   const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
   if (!num(r.level) || !num(r.floor)) return null;
@@ -52,5 +59,5 @@ export function parseEcho(raw: unknown): EchoRecord | null {
   const weapon = gear(r.weapon);
   const armor = gear(r.armor);
   if (weapon === undefined || armor === undefined) return null;
-  return { affinity: r.affinity, affinity2: r.affinity2 as Affinity | null, level: Math.max(1, Math.min(Math.floor(r.level), 99)), floor: Math.max(1, Math.min(Math.floor(r.floor), 99)), weapon, armor };
+  return { hero, affinity: r.affinity, affinity2: r.affinity2 as Affinity | null, level: Math.max(1, Math.min(Math.floor(r.level), 99)), floor: Math.max(1, Math.min(Math.floor(r.floor), 99)), weapon, armor };
 }

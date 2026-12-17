@@ -1,4 +1,4 @@
-import type { Affinity } from '../../core/types';
+import type { HeroId } from '../../core/types';
 import { HEROES, type Hero } from '../../content/heroes';
 import type { WeaponKind } from '../../content/weapons';
 import { echoWisp, explosiveDoll, hollowMonk, sealTablet } from './bosses';
@@ -448,15 +448,15 @@ export function drawEnemy(ctx: Ctx, kind: string, o: EnemyPose): void {
       sporeBloom(ctx, o);
       break;
     default:
-      if (kind.startsWith('eco_') && Object.hasOwn(HEROES, kind.slice(4))) echoOfHero(ctx, kind.slice(4) as Affinity, o);
-      else if (kind.startsWith('rival_') && Object.hasOwn(HEROES, kind.slice(6))) rivalHero(ctx, kind.slice(6) as Affinity, o);
+      if (kind.startsWith('eco_') && Object.hasOwn(HEROES, kind.slice(4))) echoOfHero(ctx, kind.slice(4) as HeroId, o);
+      else if (kind.startsWith('rival_') && Object.hasOwn(HEROES, kind.slice(6))) rivalHero(ctx, kind.slice(6) as HeroId, o);
       else if (!drawShinobiEnemy(ctx, kind, o) && !drawCreature(ctx, kind, o) && !drawBossObject(ctx, kind, o)) stalker(ctx, o);
   }
   ctx.restore();
 }
 
 /** El eco de una expedición caída: el protagonista de esa afinidad, transparente, desvaído y con un halo violeta que tiembla. */
-function echoOfHero(ctx: Ctx, a: Affinity, o: EnemyPose): void {
+function echoOfHero(ctx: Ctx, a: HeroId, o: EnemyPose): void {
   ctx.save();
   const flick = 0.5 + Math.sin(o.t * 5) * 0.08;
   ctx.fillStyle = radial(ctx, 0, 0.0, 0.05, 0.6, 'rgba(176,120,255,0.45)', 'rgba(176,120,255,0)');
@@ -469,7 +469,7 @@ function echoOfHero(ctx: Ctx, a: Affinity, o: EnemyPose): void {
 }
 
 /** El shinobi de un duelo: el protagonista de esa afinidad, entero y con un resplandor rojo de desafío a sus pies. */
-function rivalHero(ctx: Ctx, a: Affinity, o: EnemyPose): void {
+function rivalHero(ctx: Ctx, a: HeroId, o: EnemyPose): void {
   ctx.save();
   ctx.fillStyle = radial(ctx, 0, 0.12, 0.04, 0.55, 'rgba(214,69,58,0.4)', 'rgba(214,69,58,0)');
   circle(ctx, 0, 0.12, 0.55);
@@ -827,7 +827,7 @@ export function drawAlly(ctx: Ctx, kind: string, o: EnemyPose): void {
     crow(ctx, o);
   } else if (kind.startsWith('companero_') && Object.hasOwn(HEROES, kind.slice(10))) {
     // Tu compañero: el protagonista de otra casa, sin transparencia (no es una invocación).
-    drawNinja(ctx, { ...o, dir: o.face === 1 ? 'right' : 'left', hero: HEROES[kind.slice(10) as Affinity] });
+    drawNinja(ctx, { ...o, dir: o.face === 1 ? 'right' : 'left', hero: HEROES[kind.slice(10) as HeroId] });
   } else {
     ctx.globalAlpha *= 0.65;
     drawNinja(ctx, { ...o, dir: o.face === 1 ? 'right' : 'left' });
